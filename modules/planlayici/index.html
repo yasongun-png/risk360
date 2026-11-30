@@ -130,6 +130,17 @@
           <div><label for="gTarih">Planlanan Bitiş Tarihi</label><input type="date" id="gTarih"></div>
         </div>
         <div class="alan-hatasi" id="gTarihHata" style="color:var(--hata); font-size:12px; margin-top:-12px; margin-bottom:10px;"></div>
+        <!-- Kullanıcı isteği (2026-11-30): bitiş tarihini hızlı erteleme (bkz. ui.js _plErtelemeKur). -->
+        <div id="gErteleSatiri" style="display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin:-4px 0 12px;">
+          <span style="font-size:12.5px; color:var(--metin-soluk);">⏩ Ertele:</span>
+          <button type="button" class="tablo-buton" data-ertele="7g">1 hafta</button>
+          <button type="button" class="tablo-buton" data-ertele="14g">2 hafta</button>
+          <button type="button" class="tablo-buton" data-ertele="21g">3 hafta</button>
+          <button type="button" class="tablo-buton" data-ertele="1a">1 ay</button>
+          <button type="button" class="tablo-buton" data-ertele="2a">2 ay</button>
+          <button type="button" class="tablo-buton" data-ertele="3a">3 ay</button>
+          <span id="gErteleBilgi" style="font-size:12px; color:#15803d;"></span>
+        </div>
         <div class="form-satir-ikili">
           <div><label for="gTekrar">Tekrar</label><select id="gTekrar" title="Tekrarlayan iş tamamlandığında bir sonraki tarih için otomatik yeniden eklenir"></select></div>
           <div><label for="gSaat">Saat <span style="color:var(--metin-soluk); font-weight:400;">(isteğe bağlı)</span></label><input type="time" id="gSaat"></div>
@@ -185,7 +196,7 @@
   <script src="model.js?v=5"></script>
   <script src="repository.js?v=2"></script>
   <script src="service.js?v=5"></script>
-  <script src="ui.js?v=17"></script>
+  <script src="ui.js?v=18"></script>
   <script>
     const kullanici = girisGerekliModul('planlayici');
 

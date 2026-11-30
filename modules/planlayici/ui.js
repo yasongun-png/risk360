@@ -371,8 +371,46 @@ function gorevModalAc(id) {
   document.getElementById('sorumluListesiKutu').innerHTML = planSorumluDatalistHtml('sorumluListesi');
   document.getElementById('gDurum').value = g ? g.durum : 'Yapılacak';
   document.getElementById('gBaslikHata').textContent = '';
+  _plErtelemeKur(!!g);
   document.getElementById('gorevModalKatman').classList.add('acik');
   document.getElementById('gBaslik').focus();
+}
+
+// Kullanıcı isteği (2026-11-30): "1 hafta, 2 hafta, 3 hafta, 1 ay, 2 ay, 3 ay
+// gibi erteleme seçenekleri". Planlanan Bitiş Tarihi, mevcut bitiş tarihinden
+// (geçmişte kaldıysa bugünden) itibaren ileri alınır; ay eklemede ayın son
+// günü taşmaz (31 Ocak + 1 ay = 28/29 Şubat). Kaydet'e basınca kaydedilir.
+function _plTariheEkle(iso, kod) {
+  const [y, a, g] = iso.split('-').map(Number);
+  const miktar = parseInt(kod, 10);
+  let d;
+  if (/g$/.test(kod)) {
+    d = new Date(y, a - 1, g + miktar);
+  } else {
+    const sonGun = new Date(y, a - 1 + miktar + 1, 0).getDate();
+    d = new Date(y, a - 1 + miktar, Math.min(g, sonGun));
+  }
+  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+}
+
+function _plErtelemeKur(duzenlemeMi) {
+  const satir = document.getElementById('gErteleSatiri');
+  const bilgi = document.getElementById('gErteleBilgi');
+  if (!satir) return;
+  satir.style.display = duzenlemeMi ? 'flex' : 'none';
+  bilgi.textContent = '';
+  satir.onclick = e => {
+    const b = e.target.closest('[data-ertele]');
+    if (!b) return;
+    const alan = document.getElementById('gTarih');
+    const bugun = bugunIso();
+    const taban = alan.value && alan.value > bugun ? alan.value : bugun;
+    alan.value = _plTariheEkle(taban, b.getAttribute('data-ertele'));
+    const bas = document.getElementById('gBaslangic');
+    if (bas.value && bas.value > alan.value) bas.value = alan.value;
+    document.getElementById('gTarihHata').textContent = '';
+    bilgi.textContent = `Yeni bitiş: ${gunAyYil(alan.value)} — kaydetmek için Kaydet'e basın`;
+  };
 }
 
 function gorevModalKapat() {
