@@ -569,3 +569,23 @@ function yukleniciGirebilecegiSonTarihHesapla(kisi, referansTarih) {
     ilkGiris: false
   };
 }
+
+// Kullanıcı isteği (2026-11-30): "neden eksik evrak gösteriliyor, onu bul" —
+// İSG Onaylı Listede (PDF) "Eksik evrak" yazmasının nedenleri, yukarıdaki
+// yukleniciGirebilecegiSonTarihHesapla ile AYNI kontroller (SGK, Adli Sicil,
+// Sağlık, Temel İSG, yüksekte çalışan firmada Yüksekte Çalışma Eğitimi).
+function yukleniciPdfEksikSebepleri(kisi, referansTarih) {
+  const bugun = referansTarih || bugunIso();
+  const belgeler = kisi.belgeler || {};
+  const tehlike = kisi.tehlikeSinifi || 'az';
+  const sebepler = [];
+  if (!yukleniciBelgeVarMi(belgeler.sgk)) sebepler.push('SGK İşe Giriş Bildirgesi yok');
+  if (!yukleniciBelgeVarMi(belgeler.adliSicil)) sebepler.push('Adli Sicil Kaydı yok');
+  [['saglik', 'Sağlık Raporu'], ['temelIsg', 'Temel İSG Eğitimi']].forEach(([id, ad]) => {
+    const exp = yukleniciBelgeBitisTarihiHesapla(yukleniciBelgeTanimiGetir(id), belgeler[id] || {}, tehlike);
+    if (!exp) sebepler.push(`${ad} yok`);
+    else if (exp < bugun) sebepler.push(`${ad} süresi dolmuş (${typeof formatTarihGoster === 'function' ? formatTarihGoster(exp) : exp})`);
+  });
+  if (yukleniciYuksekteEgitimiEksikMi(kisi)) sebepler.push('Yüksekte Çalışma Eğitimi yok');
+  return sebepler;
+}

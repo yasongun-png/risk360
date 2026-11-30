@@ -168,63 +168,57 @@ function _ykIlkGirisHatirlat(sonra) {
   katman.querySelector('[data-ilk-giris-sonra]').addEventListener('click', () => bitir(false));
 }
 
-// Kullanıcı isteği: "haftada bir de eksik evrakları olanların listesi uyarı
-// şeklinde çıksın" — aktif personelden (İlk Giriş hariç) geçerli belgesi
-// eksik/süresi dolmuş olanlar, eksik belge adlarıyla listelenir. Son
-// gösterim zamanı bu tarayıcıda tutulur (her kullanıcı haftada bir görür).
+// Eksik evrak uyarısı (ilk hali haftalıktı). Kullanıcı isteği (2026-11-30):
+// "İSG onaylı listede eksik evrak olarak gösterilenler ve eğitim verilecek
+// olanlar bunlar olsun", "neden eksik evrak gösteriliyor onu bul". Liste artık
+// İSG Onaylı Yüklenici Personel Listesi (PDF) ile birebir aynı kuralı
+// kullanır (yukleniciGirebilecegiSonTarihHesapla): "Eksik evrak" olanlar
+// (nedenleriyle: yukleniciPdfEksikSebepleri) ve "Eğitim Verilecek" (İlk
+// Giriş) olanlar. PDF'te "Uygun" görünen İSG geçici onaylılar ve Geçici
+// Görevlendirme / Firma Eğitimi / MYK / Diploma eksikleri listeye girmez.
+// Kullanıcı düzeltmesi: "hayır, uygulama açıldığında gösterilsin" (saat
+// koşulu yok). Uygulama her açıldığında (tarayıcı oturumu başına) bir kez
+// gösterilir; aynı oturumda modüller arasında gezinirken tekrar çıkmaz.
 function _ykEksikEvrakHatirlat() {
+  const bugun = bugunIso();
   let anahtar = null;
   try {
-    anahtar = tenantAnahtar('yuklenici_eksik_uyari_son');
-    const son = anahtar && localStorage.getItem(anahtar);
-    if (son && Date.now() - new Date(son).getTime() < _YK_ILK_GIRIS_GUN * 86400000) return;
+    anahtar = tenantAnahtar('yuklenici_eksik_uyari_oturum');
+    if (anahtar && sessionStorage.getItem(anahtar)) return;
   } catch (e) { /* depolama yoksa her açılışta gösterilir */ }
+  if (document.querySelector('[data-eksik-uyari-tamam]')) return;
 
-  const bugun = bugunIso();
-  // Kullanıcı isteği (2026-11-30): bu uyarıda Geçici Görevlendirme, Firma
-  // Eğitimi, MYK ve Diploma eksikleri gösterilmesin (yalnızca bu uyarı;
-  // giriş durumu ve personel kartı değişmez). Sadece bunları eksik olan
-  // personel listeye hiç girmez.
-  const haric = new Set(['geciciGorev', 'firmaEgitimi', 'myk', 'diploma']);
-  const haricAd = /^(geçici görevlendirme|firma eğitimi|myk|diploma)/i;
-  const haricMi = b => haric.has(b.id) || haricAd.test(String(b.ad || '').trim().toLocaleLowerCase('tr'));
-  const liste = yukleniciKisileriTumunuGetir().filter(k => !k.pasif && !k.ilkGiris).map(k => ({
-    kisi: k,
-    eksikler: yukleniciGecerliBelgeTanimlari(k.personelTuru, k.firmaId).filter(b => !haricMi(b) && !yukleniciBelgeUygunMu(b, (k.belgeler || {})[b.id], k.tehlikeSinifi, bugun)).map(b => b.ad)
-  })).filter(x => x.eksikler.length)
-    .sort((a, b) => _yukleniciNormalizeText(a.kisi.firmaAdi).localeCompare(_yukleniciNormalizeText(b.kisi.firmaAdi)) || _yukleniciNormalizeText(a.kisi.adSoyad).localeCompare(_yukleniciNormalizeText(b.kisi.adSoyad)));
-  const kaydet = () => { try { if (anahtar) localStorage.setItem(anahtar, new Date().toISOString()); } catch (e) { /* yok say */ } };
+  const sirala = (a, b) => _yukleniciNormalizeText(a.kisi.firmaAdi).localeCompare(_yukleniciNormalizeText(b.kisi.firmaAdi)) || _yukleniciNormalizeText(a.kisi.adSoyad).localeCompare(_yukleniciNormalizeText(b.kisi.adSoyad));
+  const satirlar = yukleniciKisileriTumunuGetir().filter(k => !k.pasif)
+    .map(k => ({ kisi: k, sonuc: yukleniciGirebilecegiSonTarihHesapla(k, bugun) }));
+  const egitim = satirlar.filter(x => x.sonuc.ilkGiris).sort(sirala);
+  const eksik = satirlar.filter(x => !x.sonuc.ilkGiris && !x.sonuc.uygunMu)
+    .map(x => Object.assign(x, { eksikler: yukleniciPdfEksikSebepleri(x.kisi, bugun) })).sort(sirala);
+  const liste = egitim.concat(eksik);
+  const kaydet = () => { try { if (anahtar) sessionStorage.setItem(anahtar, new Date().toISOString()); } catch (e) { /* yok say */ } };
   if (!liste.length) { kaydet(); return; }
 
-  // Kullanıcı isteği: "İSG onaylılar da listede olsun, evrak eksikti ama onay
-  // verdiniz, evrakları tamamlamak için firmayla görüşün gibi hatırlatma".
-  const onaylilar = liste.filter(x => x.kisi.isgOnayBypass);
-  const digerleri = liste.filter(x => !x.kisi.isgOnayBypass);
-  const tablo = (satirlar, ek) => `
+  const tablo = (satirlar, sonSutun, hucre) => `
         <table class="veri-tablosu" style="margin:0;">
-          <thead><tr><th style="width:30px;"><input type="checkbox" data-eksik-tumu style="width:auto; margin:0;" title="Tümünü seç"></th><th>Firma</th><th>Personel</th><th>Eksik / Süresi Dolan Evrak</th></tr></thead>
+          <thead><tr><th style="width:30px;"><input type="checkbox" data-eksik-tumu style="width:auto; margin:0;" title="Tümünü seç"></th><th>Firma</th><th>Personel</th><th>${sonSutun}</th></tr></thead>
           <tbody>${satirlar.map(x => `<tr>
             <td><input type="checkbox" data-eksik-kisi="${x.kisi.id}" style="width:auto; margin:0;"></td>
             <td>${_ykKacir(x.kisi.firmaAdi || '-')}</td>
-            <td>${_ykKacir(x.kisi.adSoyad)}${ek(x)}</td>
-            <td style="color:#b91c1c; font-size:12px;">${x.eksikler.map(_ykKacir).join(', ')}</td>
+            <td>${_ykKacir(x.kisi.adSoyad)}</td>
+            <td style="font-size:12px;">${hucre(x)}</td>
           </tr>`).join('')}</tbody>
         </table>`;
+  const bolumBasi = (renk, zemin, metin) => `<div style="background:${zemin}; color:${renk}; padding:8px 10px; font-size:13px; font-weight:600;">${metin}</div>`;
 
   const katman = document.createElement('div');
   katman.className = 'modal-katman acik';
   katman.innerHTML = `
-    <div class="modal-kutu" style="max-width:640px;">
-      <h3 style="margin-top:0;">⚠️ Haftalık Uyarı — Eksik Evrakı Olan Personel (${liste.length})</h3>
+    <div class="modal-kutu" style="max-width:680px;">
+      <h3 style="margin-top:0;">⚠️ Günlük Uyarı — İSG Onaylı Listede Uygun Olmayan Personel (${liste.length})</h3>
+      <p style="font-size:12.5px; color:var(--metin-soluk); margin:-6px 0 8px;">İSG Onaylı Yüklenici Personel Listesi (PDF) ile aynı kural: bu kişiler listede "Eksik evrak" ya da "Eğitim Verilecek" görünüyor.</p>
       <div style="max-height:420px; overflow:auto; border:1px solid var(--kenarlik, #e5e7eb); border-radius:6px;">
-        ${onaylilar.length ? `
-        <div style="background:#fef3c7; color:#92400e; padding:8px 10px; font-size:13px; border-bottom:1px solid #fde68a;">
-          <b>🔔 İSG geçici onay verilenler (${onaylilar.length}):</b> Bu kişilerin evrakı eksikti ama İSG geçici onay verdiniz; İSG Onaylı Listede "Uygun" görünüyorlar. Evrakları tamamlamak için firmayla görüşün.
-        </div>
-        ${tablo(onaylilar, x => `<div style="color:#92400e; font-size:11px; margin-top:2px;">Onay: ${_ykKacir(x.kisi.isgOnayVeren || 'bilinmiyor')} · ${_ykOnayZamani(x.kisi.isgOnayTarihi)}</div>`)}` : ''}
-        ${digerleri.length ? `
-        ${onaylilar.length ? `<div style="background:#fee2e2; color:#991b1b; padding:8px 10px; font-size:13px; font-weight:600;">Eksik evrakı olan diğer personel (${digerleri.length})</div>` : ''}
-        ${tablo(digerleri, () => '')}` : ''}
+        ${eksik.length ? bolumBasi('#991b1b', '#fee2e2', `Eksik evrak (${eksik.length})`) + tablo(eksik, 'Neden Eksik Evrak', x => `<span style="color:#b91c1c;">${x.eksikler.map(_ykKacir).join(', ') || 'Girebileceği son tarih geçmiş'}</span>`) : ''}
+        ${egitim.length ? bolumBasi('#92400e', '#fef3c7', `Eğitim verilecek — İlk Giriş (${egitim.length})`) + tablo(egitim, 'Durum', x => `<span style="color:#b45309;">Eğitim Verilecek${x.kisi.ilkGirisTarihi ? ' · ' + _ykKacir(formatTarihGoster(String(x.kisi.ilkGirisTarihi).slice(0, 10))) : ''}</span>`) : ''}
       </div>
       <p style="font-size:13px; color:var(--metin-soluk); margin:8px 0 0;">Artık çalışmayanları işaretleyip pasife alabilirsiniz (kayıt silinmez, istenirse tekrar aktif yapılır).</p>
       <div class="modal-eylemler">
