@@ -168,84 +168,23 @@ function _ykIlkGirisHatirlat(sonra) {
   katman.querySelector('[data-ilk-giris-sonra]').addEventListener('click', () => bitir(false));
 }
 
-// Eksik evrak uyarısı (ilk hali haftalıktı). Kullanıcı isteği (2026-11-30):
-// "İSG onaylı listede eksik evrak olarak gösterilenler ve eğitim verilecek
-// olanlar bunlar olsun", "neden eksik evrak gösteriliyor onu bul". Liste artık
-// İSG Onaylı Yüklenici Personel Listesi (PDF) ile birebir aynı kuralı
-// kullanır (yukleniciGirebilecegiSonTarihHesapla): "Eksik evrak" olanlar
-// (nedenleriyle: yukleniciPdfEksikSebepleri) ve "Eğitim Verilecek" (İlk
-// Giriş) olanlar. PDF'te "Uygun" görünen İSG geçici onaylılar ve Geçici
-// Görevlendirme / Firma Eğitimi / MYK / Diploma eksikleri listeye girmez.
-// Kullanıcı düzeltmesi: "hayır, uygulama açıldığında gösterilsin" (saat
-// koşulu yok). Uygulama her açıldığında (tarayıcı oturumu başına) bir kez
-// gösterilir; aynı oturumda modüller arasında gezinirken tekrar çıkmaz.
-function _ykEksikEvrakHatirlat() {
-  const bugun = bugunIso();
-  let anahtar = null;
-  try {
-    anahtar = tenantAnahtar('yuklenici_eksik_uyari_oturum');
-    if (anahtar && sessionStorage.getItem(anahtar)) return;
-  } catch (e) { /* depolama yoksa her açılışta gösterilir */ }
-  if (document.querySelector('[data-eksik-uyari-tamam]')) return;
-
-  const sirala = (a, b) => _yukleniciNormalizeText(a.kisi.firmaAdi).localeCompare(_yukleniciNormalizeText(b.kisi.firmaAdi)) || _yukleniciNormalizeText(a.kisi.adSoyad).localeCompare(_yukleniciNormalizeText(b.kisi.adSoyad));
-  const satirlar = yukleniciKisileriTumunuGetir().filter(k => !k.pasif)
-    .map(k => ({ kisi: k, sonuc: yukleniciGirebilecegiSonTarihHesapla(k, bugun) }));
-  const egitim = satirlar.filter(x => x.sonuc.ilkGiris).sort(sirala);
-  const eksik = satirlar.filter(x => !x.sonuc.ilkGiris && !x.sonuc.uygunMu)
-    .map(x => Object.assign(x, { eksikler: yukleniciPdfEksikSebepleri(x.kisi, bugun) })).sort(sirala);
-  const liste = egitim.concat(eksik);
-  const kaydet = () => { try { if (anahtar) sessionStorage.setItem(anahtar, new Date().toISOString()); } catch (e) { /* yok say */ } };
-  if (!liste.length) { kaydet(); return; }
-
-  const tablo = (satirlar, sonSutun, hucre) => `
-        <table class="veri-tablosu" style="margin:0;">
-          <thead><tr><th style="width:30px;"><input type="checkbox" data-eksik-tumu style="width:auto; margin:0;" title="Tümünü seç"></th><th>Firma</th><th>Personel</th><th>${sonSutun}</th></tr></thead>
-          <tbody>${satirlar.map(x => `<tr>
-            <td><input type="checkbox" data-eksik-kisi="${x.kisi.id}" style="width:auto; margin:0;"></td>
-            <td>${_ykKacir(x.kisi.firmaAdi || '-')}</td>
-            <td>${_ykKacir(x.kisi.adSoyad)}</td>
-            <td style="font-size:12px;">${hucre(x)}</td>
-          </tr>`).join('')}</tbody>
-        </table>`;
-  const bolumBasi = (renk, zemin, metin) => `<div style="background:${zemin}; color:${renk}; padding:8px 10px; font-size:13px; font-weight:600;">${metin}</div>`;
-
-  const katman = document.createElement('div');
-  katman.className = 'modal-katman acik';
-  katman.innerHTML = `
-    <div class="modal-kutu" style="max-width:680px;">
-      <h3 style="margin-top:0;">⚠️ Günlük Uyarı — İSG Onaylı Listede Uygun Olmayan Personel (${liste.length})</h3>
-      <p style="font-size:12.5px; color:var(--metin-soluk); margin:-6px 0 8px;">İSG Onaylı Yüklenici Personel Listesi (PDF) ile aynı kural: bu kişiler listede "Eksik evrak" ya da "Eğitim Verilecek" görünüyor.</p>
-      <div style="max-height:420px; overflow:auto; border:1px solid var(--kenarlik, #e5e7eb); border-radius:6px;">
-        ${eksik.length ? bolumBasi('#991b1b', '#fee2e2', `Eksik evrak (${eksik.length})`) + tablo(eksik, 'Neden Eksik Evrak', x => `<span style="color:#b91c1c;">${x.eksikler.map(_ykKacir).join(', ') || 'Girebileceği son tarih geçmiş'}</span>`) : ''}
-        ${egitim.length ? bolumBasi('#92400e', '#fef3c7', `Eğitim verilecek — İlk Giriş (${egitim.length})`) + tablo(egitim, 'Durum', x => `<span style="color:#b45309;">Eğitim Verilecek${x.kisi.ilkGirisTarihi ? ' · ' + _ykKacir(formatTarihGoster(String(x.kisi.ilkGirisTarihi).slice(0, 10))) : ''}</span>`) : ''}
-      </div>
-      <p style="font-size:13px; color:var(--metin-soluk); margin:8px 0 0;">Artık çalışmayanları işaretleyip pasife alabilirsiniz (kayıt silinmez, istenirse tekrar aktif yapılır).</p>
-      <div class="modal-eylemler">
-        <button type="button" class="ikincil" data-eksik-pasif>İşaretlileri Pasife Al</button>
-        <button type="button" class="birincil" data-eksik-uyari-tamam>Tamam</button>
-      </div>
-    </div>`;
-  document.body.appendChild(katman);
-  katman.querySelectorAll('[data-eksik-tumu]').forEach(t => t.addEventListener('change', e => {
-    e.target.closest('table').querySelectorAll('[data-eksik-kisi]').forEach(cb => { cb.checked = e.target.checked; });
-  }));
-  katman.querySelector('[data-eksik-uyari-tamam]').addEventListener('click', () => { kaydet(); katman.remove(); });
-  // Kullanıcı isteği: "pasife alınsın mı diye sorsun".
-  katman.querySelector('[data-eksik-pasif]').addEventListener('click', async () => {
-    const idler = Array.from(katman.querySelectorAll('[data-eksik-kisi]:checked')).map(cb => cb.getAttribute('data-eksik-kisi'));
-    if (!idler.length) { alert('Pasife almak için personel işaretleyin.'); return; }
-    if (!(await onayModali(`İşaretli ${idler.length} personel pasife alınsın mı?`, 'Pasife Al'))) return;
-    yukleniciKayitlariTopluPasifDurumunuDegistir(idler.map(id => ({ kind: 'personel', id })), true);
-    idler.forEach(id => { const tr = katman.querySelector(`[data-eksik-kisi="${id}"]`).closest('tr'); tr.remove(); });
-    if (typeof kayitlariCiz === 'function' && document.getElementById('kayitAramaKutusu')) kayitlariCiz(document.getElementById('kayitAramaKutusu').value);
-    if (typeof dashboardCiz === 'function' && document.getElementById('dashToplamPersonel')) dashboardCiz();
-    if (!katman.querySelector('[data-eksik-kisi]')) { kaydet(); katman.remove(); alert(`${idler.length} personel pasife alındı.`); }
-  });
-}
+// Eksik evrak / eğitim verilecek uyarısı: eksik-uyari.js (_ykEksikEvrakHatirlat) —
+// ana sayfada da gösterildiği için ayrı dosyaya taşındı (2026-11-30).
 
 function yukleniciSayfasiniBaslat() {
-  setTimeout(() => _ykIlkGirisHatirlat(_ykEksikEvrakHatirlat), 500);
+  // Ana sayfadaki uyarıda kişi adına tıklanınca bu sayfa ?kisi=<id> ile
+  // açılır: o kişinin düzenleme formu doğrudan açılır (hatırlatmalar atlanır).
+  let _ykAcilacakKisiId = null;
+  try { _ykAcilacakKisiId = new URLSearchParams(location.search).get('kisi'); } catch (e) { /* yok say */ }
+  if (_ykAcilacakKisiId) {
+    try { history.replaceState(null, '', location.pathname); } catch (e) { /* yok say */ }
+    setTimeout(() => {
+      const kisi = yukleniciKisiIdIleGetirRepo(_ykAcilacakKisiId);
+      if (kisi) kisiModalAc(kisi); else alert('Personel kaydı bulunamadı.');
+    }, 500);
+  } else {
+    setTimeout(() => _ykIlkGirisHatirlat(_ykEksikEvrakHatirlat), 500);
+  }
   document.querySelectorAll('[data-sekme]').forEach(btn => btn.addEventListener('click', () => gorunumDegistir(btn.getAttribute('data-sekme'))));
 
   document.querySelectorAll('select.yk-siralama').forEach(el => {

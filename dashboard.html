@@ -87,6 +87,11 @@
   <script src="core/data.js?v=6"></script>
   <script src="core/auth.js"></script>
   <script src="core/tenant.js"></script>
+  <!-- Yüklenici eksik evrak / eğitim verilecek uyarısı ana sayfada da çıksın
+       (kullanıcı isteği 2026-11-30) — bkz. modules/yuklenici/eksik-uyari.js. -->
+  <script src="modules/yuklenici/model.js?v=20261130b"></script>
+  <script src="modules/yuklenici/repository.js?v=20261030a"></script>
+  <script src="modules/yuklenici/eksik-uyari.js?v=20261130a"></script>
   <script>
     function _dbKacir(v) {
       return String(v ?? '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
@@ -390,6 +395,9 @@
           grid.appendChild(kart);
         });
         _planHatirlatmasiniGoster();
+        if (typeof yukleniciEksikUyariPanelde === 'function' && kullaniciModuleErisebilirMi(kullanici)) {
+          yukleniciEksikUyariPanelde('modules/yuklenici/index.html');
+        }
       }
       });
     }
