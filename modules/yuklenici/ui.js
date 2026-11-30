@@ -181,9 +181,16 @@ function _ykEksikEvrakHatirlat() {
   } catch (e) { /* depolama yoksa her açılışta gösterilir */ }
 
   const bugun = bugunIso();
+  // Kullanıcı isteği (2026-11-30): bu uyarıda Geçici Görevlendirme, Firma
+  // Eğitimi, MYK ve Diploma eksikleri gösterilmesin (yalnızca bu uyarı;
+  // giriş durumu ve personel kartı değişmez). Sadece bunları eksik olan
+  // personel listeye hiç girmez.
+  const haric = new Set(['geciciGorev', 'firmaEgitimi', 'myk', 'diploma']);
+  const haricAd = /^(geçici görevlendirme|firma eğitimi|myk|diploma)/i;
+  const haricMi = b => haric.has(b.id) || haricAd.test(String(b.ad || '').trim().toLocaleLowerCase('tr'));
   const liste = yukleniciKisileriTumunuGetir().filter(k => !k.pasif && !k.ilkGiris).map(k => ({
     kisi: k,
-    eksikler: yukleniciGecerliBelgeTanimlari(k.personelTuru, k.firmaId).filter(b => !yukleniciBelgeUygunMu(b, (k.belgeler || {})[b.id], k.tehlikeSinifi, bugun)).map(b => b.ad)
+    eksikler: yukleniciGecerliBelgeTanimlari(k.personelTuru, k.firmaId).filter(b => !haricMi(b) && !yukleniciBelgeUygunMu(b, (k.belgeler || {})[b.id], k.tehlikeSinifi, bugun)).map(b => b.ad)
   })).filter(x => x.eksikler.length)
     .sort((a, b) => _yukleniciNormalizeText(a.kisi.firmaAdi).localeCompare(_yukleniciNormalizeText(b.kisi.firmaAdi)) || _yukleniciNormalizeText(a.kisi.adSoyad).localeCompare(_yukleniciNormalizeText(b.kisi.adSoyad)));
   const kaydet = () => { try { if (anahtar) localStorage.setItem(anahtar, new Date().toISOString()); } catch (e) { /* yok say */ } };
