@@ -634,11 +634,14 @@ function toplantiKazaIstatistikleriHesapla(toplanti) {
     .filter(k => !toplanti.tarih || !k.kazaTarihi || k.kazaTarihi <= toplanti.tarih);
 
   const sayac = tip => kayitlar.filter(k => k.olayTipi === tip).length;
-  const lti = sayac('Kayıp Gün (LTI)');
   const dart = sayac('Kısıtlı İş / Transfer (DART)');
   const tibbi = sayac('Tıbbi Tedavi');
   const olum = sayac('Ölüm');
-  const kazaSayisi = lti + dart + tibbi + olum;
+  const kazaSayisi = sayac('Kayıp Gün (LTI)') + dart + tibbi + olum;
+  // Kayıp günlü kaza = tipi LTI YA DA kayıp günü > 0 olan kaza (bkz. core/kaza-istatistik.js
+  // kazaKayipGunluMu) — kullanıcı bildirdi: kayıp günlü kaza sayısı gün kaybıyla çelişiyordu.
+  const KAZA_TIPLERI = ['Kayıp Gün (LTI)', 'Kısıtlı İş / Transfer (DART)', 'Tıbbi Tedavi', 'Ölüm'];
+  const lti = kayitlar.filter(k => KAZA_TIPLERI.includes(k.olayTipi) && k.olayTipi !== 'Ölüm' && (k.olayTipi === 'Kayıp Gün (LTI)' || Number(k.kayipGun) > 0)).length;
   const toplamKayipGun = kayitlar.reduce((t, k) => t + (Number(k.kayipGun) || 0), 0);
 
   // Kullanıcı isteği: "bagfaş, servis ve tekniğin toplamını dikkate al" --

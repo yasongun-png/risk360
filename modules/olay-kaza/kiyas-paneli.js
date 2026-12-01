@@ -57,7 +57,12 @@ function kazaKiyasHesapla(yil, sonAy, sinirTarih) {
     const kayitlar = donem(y);
     const kazalar = kayitlar.filter(kazaMi);
     const say = tip => kayitlar.filter(k => k.olayTipi === tip).length;
-    const lti = say('Kayıp Gün (LTI)') + say('Ölüm'), dart = say('Kısıtlı İş / Transfer (DART)'), tibbi = say('Tıbbi Tedavi');
+    // Kayıp günü > 0 olan DART / Tıbbi Tedavi kazaları da kayıp günlü sayılır (bkz.
+    // core/kaza-istatistik.js kazaKayipGunluMu); lti+dart+tibbi toplamı değişmez.
+    const ltiTipli = k => k.olayTipi === 'Kayıp Gün (LTI)' || (['Kısıtlı İş / Transfer (DART)', 'Tıbbi Tedavi'].includes(k.olayTipi) && gun(k) > 0);
+    const lti = kayitlar.filter(ltiTipli).length + say('Ölüm');
+    const dart = kayitlar.filter(k => k.olayTipi === 'Kısıtlı İş / Transfer (DART)' && !(gun(k) > 0)).length;
+    const tibbi = kayitlar.filter(k => k.olayTipi === 'Tıbbi Tedavi' && !(gun(k) > 0)).length;
     const kayipGun = kazalar.reduce((t, k) => t + gun(k), 0);
     const esaw = kazalar.filter(k => gun(k) > 3).length;
     const { saat, kaynak } = _kkSaatBul(y, sonAy, ayarlar);

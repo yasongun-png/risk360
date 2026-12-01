@@ -76,6 +76,14 @@ function kazaTipiGorunen(tip) {
   return t || '-';
 }
 
+// Kayıp günlü kaza: olay tipi "Kayıp Gün (LTI)" YA DA kayıp günü > 0 olan kaza
+// (ölüm ayrı sayılır). Kullanıcı bildirdi (2026-12-01): kayıp gün girilip Tıbbi
+// Tedavi vb. tipte kaydedilen kazalar sayılmıyordu.
+function kazaKayipGunluMu(k) {
+  if (!k || k.olayTipi === 'Ölüm') return false;
+  return k.olayTipi === 'Kayıp Gün (LTI)' || Number(k.kayipGun) > 0;
+}
+
 // ==================== HESAP ====================
 // Kullanıcı isteği: yıllık/aylık iş kazası istatistikleri — kaza türleri, iş günü
 // kaybı ve önceki yıllarla kıyaslama. Karşılaştırma ADİL olsun diye geçmiş yıllar
@@ -107,7 +115,9 @@ function kazaIstatistikleriHesapla(yil, sonAy, sinirTarih) {
     const kayitlar = donemKayitlari(y);
     const sayac = tip => kayitlar.filter(k => k.olayTipi === tip).length;
     const kazalar = kayitlar.filter(k => KAZA_TIPLERI.includes(k.olayTipi));
-    const lti = sayac('Kayıp Gün (LTI)');
+    // Kullanıcı bildirdi (2026-12-01): "2026 yılında daha fazla iş günü kayıplı
+    // kaza var" — bkz. kazaKayipGunluMu (Toplam İş Günü Kaybı ile çelişiyordu).
+    const lti = kazalar.filter(kazaKayipGunluMu).length;
     const toplamKayipGun = kayitlar.reduce((t, k) => t + (Number(k.kayipGun) || 0), 0);
     let saat = kayitliSaat(y);
     // Kullanıcı isteği: önceki yılın çalışma saati girilmemişse tahmin et — bu yılın aynı
@@ -205,11 +215,34 @@ function kazaIstatistikleriHesapla(yil, sonAy, sinirTarih) {
     aylikKaza: { bu: aylik(bu, kazaMi), onceki: aylik(onceki, kazaMi) },
     // Kullanıcı isteği: "ölüm" ifadesi hiçbir yerde geçmesin.
     olayTurleri: dagilim(k => (/ölüm/i.test(k.olayTipi || '') ? '' : kazaTipiGorunen(k.olayTipi)), bu.kayitlar, 10),
-    yaralanmaTurleri: dagilim(k => (/ölüm/i.test(k.yaralanmaTuru || '') ? '' : k.yaralanmaTuru), bu.kayitlar, 8),
-    yaralananUzuvlar: dagilim(k => k.yaralananUzuv, bu.kayitlar, 8),
-    bolumler: bolumDagilimi(bu.kayitlar, 8),
+    // Kullanıcı sorusu (2026-12-01): "diğer olanlar neden diğer, yaralanma türü
+    // yazılmamış mı?" — pastada ilk 6'dan sonrası "Diğer"de toplanır; artık tüm
+    // türler döner (eskiden 8'den sonrası tamamen düşüyordu) ve türü/uzvu hiç
+    // girilmemiş kaza sayısı ayrıca verilir (grafik altında gösterilir).
+    // Kullanıcı bildirdi (2026-12-01): "kaza sayısı toplam 11 ama burada sayı daha
+    // fazla" — dağılımlar ilk yardım / maddi hasar / tehlike bildirimi kayıtlarını
+    // da sayıyordu; artık yalnızca iş kazaları (İş Kazası Sayısı ile aynı küme).
+    yaralanmaTurleri: dagilim(k => (/ölüm/i.test(k.yaralanmaTuru || '') ? '' : k.yaralanmaTuru), bu.kayitlar.filter(kazaMi), 100),
+    yaralananUzuvlar: dagilim(k => k.yaralananUzuv, bu.kayitlar.filter(kazaMi), 100),
+    yaralanmaBelirtilmemis: bu.kayitlar.filter(k => kazaMi(k) && !String(k.yaralanmaTuru || '').trim()).length,
+    uzuvBelirtilmemis: bu.kayitlar.filter(k => kazaMi(k) && !String(k.yaralananUzuv || '').trim()).length,
+    bolumler: bolumDagilimi(bu.kayitlar.filter(kazaMi), 12),
     sonKazaTarihi, kazasizGun
   };
+}
+
+// Pasta grafiklerinde ilk 6 dilim ayrı, kalanı "Diğer"; "Diğer" etiketinde
+// içindeki türler yazılır (sığmazsa tür sayısı) — kullanıcı "Diğer neden diğer"
+// diye sordu. Word (aşağıda) ve kurul PPTX'i aynı gruplamayı kullanır.
+function kazaPastaGrupla(liste, enFazlaDilim) {
+  const n = enFazlaDilim || 6;
+  const ilk = (liste || []).slice(0, n);
+  const kalanlar = (liste || []).slice(n);
+  if (!kalanlar.length) return ilk;
+  const sayi = kalanlar.reduce((t, k) => t + k.sayi, 0);
+  const adlar = kalanlar.map(k => k.sayi > 1 ? `${k.etiket} (${k.sayi})` : k.etiket).join(', ');
+  const etiket = adlar.length <= 60 ? `Diğer: ${adlar}` : `Diğer (${kalanlar.length} tür: ${kalanlar.slice(0, 2).map(k => k.etiket).join(', ')}…)`;
+  return ilk.concat([{ etiket, sayi }]);
 }
 
 // ==================== GRAFİKLER ====================
@@ -280,11 +313,7 @@ function _ikiPastaGrafikCiz(baslikSol, kayitSol, baslikSag, kayitSag) {
   tuval.width = G; tuval.height = Y;
   const c = tuval.getContext('2d');
   c.fillStyle = '#ffffff'; c.fillRect(0, 0, G, Y);
-  const grupla = (liste) => {
-    const ilk = liste.slice(0, 6);
-    const kalan = liste.slice(6).reduce((t, k) => t + k.sayi, 0);
-    return kalan ? ilk.concat([{ etiket: 'Diğer', sayi: kalan }]) : ilk;
-  };
+  const grupla = (liste) => kazaPastaGrupla(liste, 6);
   const ciz = (x0, baslik, liste) => {
     c.textAlign = 'left'; c.fillStyle = '#0f172a'; c.font = 'bold 34px Arial';
     c.fillText(baslik, x0 + 20, 56);

@@ -332,9 +332,12 @@ function guvenlikOranlariniHesapla(kayitlar, yillikCalismaSaati) {
   const saat = Number(yillikCalismaSaati || 0);
   const sayac = (tip) => kayitlar.filter(k => k.olayTipi === tip).length;
 
-  const lti = sayac('Kayıp Gün (LTI)');
-  const dart = sayac('Kısıtlı İş / Transfer (DART)');
-  const tibbi = sayac('Tıbbi Tedavi');
+  // Kayıp günü > 0 olan DART / Tıbbi Tedavi kazaları da kayıp günlü (LTI) sayılır
+  // (bkz. core/kaza-istatistik.js kazaKayipGunluMu); toplam kaza sayısı değişmez.
+  const gunlu = k => Number(k.kayipGun) > 0;
+  const lti = kayitlar.filter(k => k.olayTipi === 'Kayıp Gün (LTI)' || (['Kısıtlı İş / Transfer (DART)', 'Tıbbi Tedavi'].includes(k.olayTipi) && gunlu(k))).length;
+  const dart = kayitlar.filter(k => k.olayTipi === 'Kısıtlı İş / Transfer (DART)' && !gunlu(k)).length;
+  const tibbi = kayitlar.filter(k => k.olayTipi === 'Tıbbi Tedavi' && !gunlu(k)).length;
   const olum = sayac('Ölüm');
   const ilkYardim = sayac('İlk Yardım');
   const ramakKala = sayac('Ramak Kala');

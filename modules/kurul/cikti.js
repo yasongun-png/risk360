@@ -912,6 +912,10 @@ async function kurulRaporuWordOlustur() {
       BR(),
       H('Kaza Dağılımı'),
       resim(dagilimResmi),
+      ...((kd.yaralanmaBelirtilmemis || kd.uzuvBelirtilmemis) ? [P([
+        kd.yaralanmaBelirtilmemis ? `${kd.yaralanmaBelirtilmemis} kazada yaralanma türü` : '',
+        kd.uzuvBelirtilmemis ? `${kd.uzuvBelirtilmemis} kazada yaralanan uzuv` : ''
+      ].filter(Boolean).join(', ') + ' girilmemiştir (grafiklere dahil değildir).', { italics: true })] : []),
       ...(kd.bolumler.length ? [
         P('Bölüm / Birim Dağılımı', { bold: true }),
         table(['Bölüm / Birim', 'Adet'], kd.bolumler.map(b => [b.etiket, String(b.sayi)]))
@@ -2227,13 +2231,12 @@ async function pptxOlustur() {
       kartBasligi(sl, 'İSG İSTATİSTİKLERİ', `${kdPptx.yil} Yılı Kaza Dağılımı (Ocak–${kdPptx.sonAyAdi})`);
       const PASTA_RENKLERI = ['1D4ED8', 'DC2626', '16A34A', 'F59E0B', '7C3AED', '0891B2', '94A3B8'];
       const kolonW = (SW - 2 * M - 0.6) / 3;
-      const pastaGrup = (liste) => {
-        const ilk = liste.slice(0, 6);
-        const kalan = liste.slice(6).reduce((t, k) => t + k.sayi, 0);
-        return kalan ? ilk.concat([{ etiket: 'Diğer', sayi: kalan }]) : ilk;
-      };
-      [[M, 'Kaza / Yaralanma Türleri', kdPptx.yaralanmaTurleri], [M + kolonW + 0.3, 'Yaralanan Uzuv', kdPptx.yaralananUzuvlar]].forEach(([x, baslik, ham]) => {
+      // "Diğer" diliminde içindeki türler yazılır; türü/uzvu girilmemiş kaza sayısı
+      // grafiğin altında gösterilir (kullanıcı: "diğer olanlar neden diğer").
+      const pastaGrup = (liste) => kazaPastaGrupla(liste, 6);
+      [[M, 'Kaza / Yaralanma Türleri', kdPptx.yaralanmaTurleri, kdPptx.yaralanmaBelirtilmemis, 'yaralanma türü'], [M + kolonW + 0.3, 'Yaralanan Uzuv', kdPptx.yaralananUzuvlar, kdPptx.uzuvBelirtilmemis, 'yaralanan uzuv']].forEach(([x, baslik, ham, eksik, eksikAd]) => {
         sl.addText(baslik, { x, y: 1.3, w: kolonW, h: 0.35, fontSize: 13, bold: true, color: R.baslik, align: 'center' });
+        if (eksik) sl.addText(`${eksik} kazada ${eksikAd} girilmemiş (grafiğe dahil değil).`, { x, y: 6.6, w: kolonW, h: 0.3, fontSize: 9, italic: true, color: R.soluk, align: 'center' });
         const veri = pastaGrup(ham);
         if (!veri.length) {
           sl.addText('Kayıt bulunmamaktadır.', { x, y: 1.8, w: kolonW, h: 0.6, fontSize: 12, color: R.soluk, align: 'center' });
