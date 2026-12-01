@@ -17,11 +17,14 @@ function kimyasallariGetir(aramaMetni, filtreler) {
   if (f.kritik === 'Kritik') liste = liste.filter(k => k.kritikMi);
   if (f.kritik === 'Kritik Değil') liste = liste.filter(k => !k.kritikMi);
   if (f.durum) liste = liste.filter(k => k.durum === f.durum);
+  if (f.kaynak === 'proses') liste = liste.filter(kimyasalProsesteOlusanMi);
+  if (f.kaynak === 'depo') liste = liste.filter(k => !kimyasalProsesteOlusanMi(k));
 
   if (aramaMetni) {
     const kucuk = aramaMetni.trim().toLowerCase();
     liste = liste.filter(k =>
       k.ad.toLowerCase().includes(kucuk) ||
+      (k.olustuguProses || '').toLowerCase().includes(kucuk) ||
       (k.casNo || '').toLowerCase().includes(kucuk) ||
       (k.bolum || '').toLowerCase().includes(kucuk) ||
       (k.kimyasalNo || '').toLowerCase().includes(kucuk)
@@ -76,10 +79,36 @@ function kimyasalGuncelle(id, veriler) {
     riskDegerlendirmeBaglantisi: (veriler.riskDegerlendirmeBaglantisi || '').trim(),
     depolamaNotu: (veriler.depolamaNotu || '').trim(),
     notlar: (veriler.notlar || '').trim(),
+    kaynakTuru: KIMYASAL_KAYNAK_TURLERI.includes(veriler.kaynakTuru) ? veriler.kaynakTuru : KIMYASAL_KAYNAK_TURLERI[0],
+    olustuguProses: (veriler.olustuguProses || '').trim(),
+    maruziyetSenaryosu: (veriler.maruziyetSenaryosu || '').trim(),
     durum: veriler.durum || 'Aktif'
   });
   if (!guncellenen) return { basarili: false, hata: 'Kayıt bulunamadı.' };
   return { basarili: true, kayit: guncellenen };
+}
+
+// "Proses Ara Ürünleri Ekle": seçilen hazır kayıtları (KIMYASAL_PROSES_HAZIR_KAYITLARI)
+// verilen bölümlere ekler. Aynı bölümde aynı CAS numaralı kayıt varsa atlanır.
+function kimyasalProsesHazirlariniEkle(secimler) {
+  const sonuc = { eklenen: [], atlanan: [] };
+  (secimler || []).forEach(({ kod, bolum }) => {
+    const h = KIMYASAL_PROSES_HAZIR_KAYITLARI.find(x => x.kod === kod);
+    if (!h || !String(bolum || '').trim()) return;
+    const ayni = kimyasalTumunuGetir().find(k => k.durum !== 'İptal' && k.casNo === h.casNo && (k.bolum || '').trim().toLocaleLowerCase('tr') === bolum.trim().toLocaleLowerCase('tr'));
+    if (ayni) { sonuc.atlanan.push(`${h.ad} (${bolum} — zaten var: ${ayni.kimyasalNo})`); return; }
+    const s = kimyasalEkle({
+      ad: h.ad, casNo: h.casNo, ecNo: h.ecNo, bolum: bolum.trim(), lokasyon: '',
+      depolamaGrubu: 'Genel', ozellikler: h.ozellikler, fizikselHali: h.fizikselHali,
+      ghsPiktogramlari: h.ghsPiktogramlari, hKodlari: h.hKodlari, pKodlari: h.pKodlari,
+      nfpaSaglik: h.nfpa[0], nfpaYanicilik: h.nfpa[1], nfpaKararsizlik: h.nfpa[2], nfpaOzelKod: h.nfpa[3],
+      kaynakTuru: KIMYASAL_KAYNAK_TURLERI[1], olustuguProses: h.olustuguProses, maruziyetSenaryosu: h.maruziyet,
+      notlar: 'Hazır kayıttan eklendi; sınıflandırma ve sınır değerleri SDS ve yönetmelik Ek-1 ile teyit edin.',
+      durum: 'Aktif'
+    });
+    if (s.basarili) sonuc.eklenen.push(`${s.kayit.kimyasalNo} ${h.ad}`);
+  });
+  return sonuc;
 }
 
 function kimyasalSil(id) {
@@ -100,8 +129,10 @@ function kimyasalOzetiHesapla() {
     toplam: liste.length,
     kritik: liste.filter(k => k.kritikMi).length,
     yuksekVeUstuRisk: liste.filter(k => k.riskSeviyesi === 'Yüksek' || k.riskSeviyesi === 'Kritik').length,
-    sdsEksik: liste.filter(k => !k.sdsRevizyonTarihi).length,
-    sdsEski: liste.filter(k => k.sdsRevizyonTarihi && k.sdsSuresiGecmisMi).length,
+    // Proseste oluşan ara ürünler satın alınıp depolanmadığından GBF/SDS sayılarına girmez.
+    sdsEksik: liste.filter(k => !kimyasalProsesteOlusanMi(k) && !k.sdsRevizyonTarihi).length,
+    sdsEski: liste.filter(k => !kimyasalProsesteOlusanMi(k) && k.sdsRevizyonTarihi && k.sdsSuresiGecmisMi).length,
+    prosesteOlusan: liste.filter(kimyasalProsesteOlusanMi).length,
     nfpaKritik: liste.filter(k => k.nfpaGenelSeviye === 'Kritik').length,
     depolamaUyumsuzluklari: kimyasalDepolamaUyumsuzluklariBul(liste),
     bolumeGore: grupla(k => k.bolum),

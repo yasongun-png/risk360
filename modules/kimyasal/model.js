@@ -29,6 +29,73 @@ const KIMYASAL_OZELLIKLERI = [
 ];
 
 const KIMYASAL_RISK_SEVIYELERI = ['Düşük', 'Orta', 'Yüksek', 'Kritik'];
+
+// Kullanıcı isteği (2026-12-01): "normalde kimyasal olarak bulunmayan ama ara
+// reaksiyonlarda sistemde oluşan, ör. sülfürik asit üretiminde SO3, SO2, nitrik
+// asit üretiminde NO2, NOx'ler — bunları da belirterek ekle" + "bunlar ancak
+// gaz kaçaklarında ortaya çıkar ve maruziyet söz konusu olabilir".
+// Proseste oluşan kayıtlar depolanmadığı için GBF/SDS eksik/eski sayılarına ve
+// depolama uyumsuzluğu / matris hesabına girmez; maruziyet senaryosu ayrı tutulur.
+const KIMYASAL_KAYNAK_TURLERI = ['Depolanan / Kullanılan', 'Proseste Oluşan (Ara Ürün / Emisyon)'];
+
+function kimyasalProsesteOlusanMi(k) {
+  return !!k && k.kaynakTuru === KIMYASAL_KAYNAK_TURLERI[1];
+}
+
+const _KIM_KACAK_MARUZIYET = 'Normal işletmede kapalı proses içinde bulunur, depolanmaz. Maruziyet yalnızca gaz kaçağında söz konusudur: flanş/conta, vana salmastrası, kanal/boru sızıntısı, devreye alma-durdurma ve bakım/arıza müdahalesi.';
+
+// "Proses Ara Ürünleri Ekle" penceresindeki hazır kayıtlar. Sınıflandırma
+// CLP uyumlu tedarikçi SDS'lerine göre başlangıç verisidir; sınır değerler
+// Kimyasal Maddelerle Çalışmalarda Sağlık ve Güvenlik Önlemleri Hakkında
+// Yönetmelik Ek-1'den teyit edilmelidir. GHS04/H280 (basınçlı gaz) tüpte
+// satılan gaz içindir; proseste oluşan gazda kullanılmamıştır.
+const KIMYASAL_PROSES_HAZIR_KAYITLARI = [
+  {
+    kod: 'so2', grup: 'sulfurik', secili: true,
+    ad: 'Kükürt Dioksit (SO₂)', casNo: '7446-09-5', ecNo: '231-195-2', fizikselHali: 'Gaz',
+    ghsPiktogramlari: ['GHS05 Korozif', 'GHS06 Akut Toksisite'], hKodlari: ['H331', 'H314'],
+    pKodlari: ['P260', 'P271', 'P280', 'P284', 'P304+P340', 'P305+P351+P338', 'P310'],
+    ozellikler: ['Akut Toksisite', 'Aşındırıcı Madde', 'Asit'], nfpa: [3, 0, 0, []],
+    olustuguProses: 'Sülfürik asit üretimi — kükürt yakma fırını, atık ısı kazanı, konvertör girişi (S + O₂ → SO₂).',
+    maruziyet: _KIM_KACAK_MARUZIYET + ' Keskin, boğucu kokulu renksiz gaz; göz ve solunum yolu tahrişi, yüksek konsantrasyonda bronkospazm ve akciğer ödemi. Sınır değer: 8 saat 0,5 ppm (1,3 mg/m³), 15 dk 1 ppm (2,7 mg/m³).'
+  },
+  {
+    kod: 'so3', grup: 'sulfurik', secili: true,
+    ad: 'Kükürt Trioksit (SO₃)', casNo: '7446-11-9', ecNo: '231-197-3', fizikselHali: 'Gaz',
+    ghsPiktogramlari: ['GHS05 Korozif', 'GHS07 Zararlı / Tahriş Edici'], hKodlari: ['H314', 'H335', 'EUH014'],
+    pKodlari: ['P260', 'P280', 'P303+P361+P353', 'P304+P340', 'P305+P351+P338', 'P310'],
+    ozellikler: ['Aşındırıcı Madde', 'Asit', 'Su ile Reaktif'], nfpa: [3, 0, 2, ['W']],
+    olustuguProses: 'Sülfürik asit üretimi — konvertör (2SO₂ + O₂ → 2SO₃, V₂O₅ katalizör), ara/son absorpsiyon kulesi girişi, oleum hattı.',
+    maruziyet: _KIM_KACAK_MARUZIYET + ' Havadaki nemle anında sülfürik asit sisi (beyaz duman) oluşturur; göz, cilt ve solunum yolunda ağır yanık. Ayrı sınır değeri yoktur; sülfürik asit sisi sınır değeri (8 saat 0,05 mg/m³, torasik fraksiyon) esas alınır.'
+  },
+  {
+    kod: 'no', grup: 'nitrik', secili: true,
+    ad: 'Azot Monoksit (NO)', casNo: '10102-43-9', ecNo: '233-271-0', fizikselHali: 'Gaz',
+    ghsPiktogramlari: ['GHS03 Oksitleyici', 'GHS05 Korozif', 'GHS06 Akut Toksisite'], hKodlari: ['H270', 'H330', 'H314', 'EUH071'],
+    pKodlari: ['P220', 'P260', 'P280', 'P284', 'P304+P340', 'P310', 'P370+P376'],
+    ozellikler: ['Oksitleyici Madde', 'Akut Toksisite', 'Aşındırıcı Madde'], nfpa: [3, 0, 0, ['OX']],
+    olustuguProses: 'Nitrik asit üretimi — amonyak oksidasyon reaktörü (Pt-Rh katalizör, 4NH₃ + 5O₂ → 4NO + 6H₂O), proses gazı soğutucusu ve kompresör hattı.',
+    maruziyet: _KIM_KACAK_MARUZIYET + ' Kaçakta havayla hızla azot dioksite (NO₂) dönüşür; belirtiler gecikmeli olabilir. Sınır değer: 8 saat 2 ppm (2,5 mg/m³).'
+  },
+  {
+    kod: 'no2', grup: 'nitrik', secili: true,
+    ad: 'Azot Dioksit (NO₂) / NOx', casNo: '10102-44-0', ecNo: '233-272-6', fizikselHali: 'Gaz',
+    ghsPiktogramlari: ['GHS03 Oksitleyici', 'GHS05 Korozif', 'GHS06 Akut Toksisite'], hKodlari: ['H270', 'H330', 'H314', 'EUH071'],
+    pKodlari: ['P220', 'P260', 'P280', 'P284', 'P304+P340', 'P310', 'P370+P376'],
+    ozellikler: ['Oksitleyici Madde', 'Akut Toksisite', 'Aşındırıcı Madde'], nfpa: [3, 0, 0, ['OX']],
+    olustuguProses: 'Nitrik asit üretimi — NO oksidasyonu (2NO + O₂ → 2NO₂), absorpsiyon kulesi girişi, kuyruk gazı (tail gas) ve baca; kırmızı-kahverengi duman.',
+    maruziyet: _KIM_KACAK_MARUZIYET + ' Kırmızı-kahverengi, keskin kokulu gaz. Akciğer ödemi 4–48 saat gecikmeli gelişebilir; belirti olmasa da maruz kalan herkes tıbbi gözetime alınmalıdır. Sınır değer: 8 saat 0,5 ppm (0,96 mg/m³), 15 dk 1 ppm (1,91 mg/m³).'
+  },
+  {
+    kod: 'n2o', grup: 'nitrik', secili: false,
+    ad: 'Diazot Monoksit (N₂O)', casNo: '10024-97-2', ecNo: '233-032-0', fizikselHali: 'Gaz',
+    ghsPiktogramlari: ['GHS03 Oksitleyici', 'GHS07 Zararlı / Tahriş Edici'], hKodlari: ['H270', 'H336'],
+    pKodlari: ['P220', 'P261', 'P304+P340', 'P370+P376'],
+    ozellikler: ['Oksitleyici Madde', 'Sağlık Tehlikesi'], nfpa: [2, 0, 0, ['OX']],
+    olustuguProses: 'Nitrik asit üretimi — amonyak oksidasyonunda yan ürün; kuyruk gazında bulunur.',
+    maruziyet: _KIM_KACAK_MARUZIYET + ' Renksiz, hafif tatlımsı kokulu gaz; yüksek konsantrasyonda baş dönmesi, uyuşukluk ve oksijen yetersizliği.'
+  }
+];
 const KIMYASAL_DURUMLARI = ['Aktif', 'Pasif', 'Kullanım Dışı', 'İptal'];
 
 const GHS_PIKTOGRAMLARI = [
@@ -315,7 +382,7 @@ function kimyasalEfektifOzellikleri(k) {
 // Aynı lokasyondaki, aktif kayıtları ikili karşılaştırarak birlikte
 // depolanmaması gereken çiftleri tespit eder.
 function kimyasalDepolamaUyumsuzluklariBul(kayitlar) {
-  const aktifler = (kayitlar || []).filter(k => k.durum !== 'İptal' && k.lokasyon);
+  const aktifler = (kayitlar || []).filter(k => k.durum !== 'İptal' && k.lokasyon && !kimyasalProsesteOlusanMi(k));
   const kurallar = kimyasalMatrisKurallariGetir();
   const sonuc = [];
   for (let i = 0; i < aktifler.length; i++) {
@@ -377,6 +444,10 @@ function kimyasalKaydiOlustur(veriler) {
     riskDegerlendirmeBaglantisi: (veriler.riskDegerlendirmeBaglantisi || '').trim(),
     depolamaNotu: (veriler.depolamaNotu || '').trim(),
     notlar: (veriler.notlar || '').trim(),
+
+    kaynakTuru: KIMYASAL_KAYNAK_TURLERI.includes(veriler.kaynakTuru) ? veriler.kaynakTuru : KIMYASAL_KAYNAK_TURLERI[0],
+    olustuguProses: (veriler.olustuguProses || '').trim(),
+    maruziyetSenaryosu: (veriler.maruziyetSenaryosu || '').trim(),
 
     durum: veriler.durum || 'Aktif',
     olusturmaTarihi: veriler.olusturmaTarihi || new Date().toISOString()

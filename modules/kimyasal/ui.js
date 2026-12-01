@@ -46,6 +46,11 @@ function kimyasalSayfasiniBaslat() {
   document.getElementById('depolamaGrubuFiltre').addEventListener('change', () => kimyasallariCiz(document.getElementById('kimyasalAramaKutusu').value));
   document.getElementById('riskSeviyesiFiltre').addEventListener('change', () => kimyasallariCiz(document.getElementById('kimyasalAramaKutusu').value));
   document.getElementById('kritikFiltre').addEventListener('change', () => kimyasallariCiz(document.getElementById('kimyasalAramaKutusu').value));
+  document.getElementById('kaynakFiltre').addEventListener('change', () => kimyasallariCiz(document.getElementById('kimyasalAramaKutusu').value));
+  document.getElementById('kaynakTuru').addEventListener('change', _kimProsesAlanlariniGoster);
+  document.getElementById('prosesHazirBtn').addEventListener('click', _kimProsesHazirAc);
+  document.getElementById('prosesHazirIptal').addEventListener('click', () => document.getElementById('prosesHazirKatman').classList.remove('acik'));
+  document.getElementById('prosesHazirKaydet').addEventListener('click', _kimProsesHazirKaydet);
   document.getElementById('formAyarlariBtn').addEventListener('click', () => formAyarlariModalAc('kimyasal', 'Kimyasal'));
 
   document.getElementById('nfpaTahminBtn').addEventListener('click', () => {
@@ -189,6 +194,9 @@ const KIMYASAL_EXPORT_KOLONLARI = [
   { anahtar: 'pKodlariMetin', baslik: 'P Kodları' },
   { anahtar: 'riskSeviyesi', baslik: 'Risk Seviyesi' },
   { anahtar: 'sdsRevizyonTarihi', baslik: 'GBF/SDS Revizyon Tarihi' },
+  { anahtar: 'kaynakTuru', baslik: 'Kaynak' },
+  { anahtar: 'olustuguProses', baslik: 'Oluştuğu Proses / Nokta' },
+  { anahtar: 'maruziyetSenaryosu', baslik: 'Maruziyet Senaryosu' },
   { anahtar: 'durum', baslik: 'Durum' }
 ];
 
@@ -196,8 +204,63 @@ function _kimyasalFiltreleriOku() {
   return {
     depolamaGrubu: document.getElementById('depolamaGrubuFiltre').value,
     riskSeviyesi: document.getElementById('riskSeviyesiFiltre').value,
-    kritik: document.getElementById('kritikFiltre').value
+    kritik: document.getElementById('kritikFiltre').value,
+    kaynak: document.getElementById('kaynakFiltre').value
   };
+}
+
+// ==================== PROSESTE OLUŞAN ARA ÜRÜNLER ====================
+// Kullanıcı isteği (2026-12-01): SO₂, SO₃ (sülfürik asit), NO, NO₂/NOx (nitrik
+// asit) gibi proseste oluşan gazlar — yalnızca gaz kaçağında maruziyet.
+function _kimProsesAlanlariniGoster() {
+  const proses = document.getElementById('kaynakTuru').value === KIMYASAL_KAYNAK_TURLERI[1];
+  document.getElementById('prosesAlanlari').style.display = proses ? '' : 'none';
+}
+
+function _kimProsesHazirAc() {
+  const bolumler = Array.from(new Set(kimyasalTumunuGetir().map(k => (k.bolum || '').trim()).filter(Boolean)));
+  const bul = re => bolumler.find(b => re.test(b.toLocaleLowerCase('tr'))) || '';
+  const varsayilan = { sulfurik: bul(/sülfürik|sulfurik|h2so4/) || 'Sülfürik Asit Tesisi', nitrik: bul(/nitrik|hno3/) || 'Nitrik Asit Tesisi' };
+  const gruplar = [['sulfurik', 'Sülfürik asit üretimi'], ['nitrik', 'Nitrik asit üretimi']];
+  const mevcutCas = new Set(kimyasalTumunuGetir().filter(k => k.durum !== 'İptal').map(k => k.casNo));
+  document.getElementById('prosesHazirListe').innerHTML = `<datalist id="prosesBolumListesi">${bolumler.map(b => `<option value="${_kimKacir(b)}">`).join('')}</datalist>` + gruplar.map(([g, baslik]) => `
+    <div style="border:1px solid var(--kenarlik); border-radius:8px; padding:10px 12px; margin-bottom:10px;">
+      <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-bottom:6px;">
+        <b style="font-size:13.5px;">${baslik}</b>
+        <span style="font-size:12px; color:var(--metin-soluk); margin-left:auto;">Bölüm:</span>
+        <input type="text" data-proses-bolum="${g}" list="prosesBolumListesi" value="${_kimKacir(varsayilan[g])}" style="width:220px; margin:0;">
+      </div>
+      ${KIMYASAL_PROSES_HAZIR_KAYITLARI.filter(h => h.grup === g).map(h => `
+        <label style="display:flex; gap:8px; align-items:flex-start; font-weight:400; font-size:13px; margin:6px 0;">
+          <input type="checkbox" data-proses-kod="${h.kod}" ${h.secili ? 'checked' : ''} style="width:auto; margin:2px 0 0;">
+          <span><b>${_kimKacir(h.ad)}</b> <span style="color:var(--metin-soluk);">CAS ${h.casNo} · ${h.hKodlari.join(', ')}</span>${mevcutCas.has(h.casNo) ? ' <span class="genel-rozet rozet-yaklasiyor">kayıtlı</span>' : ''}<br>
+          <span style="font-size:12px; color:var(--metin-soluk);">${_kimKacir(h.olustuguProses)}</span></span>
+        </label>`).join('')}
+    </div>`).join('');
+  document.getElementById('prosesHazirHata').textContent = '';
+  document.getElementById('prosesHazirKatman').classList.add('acik');
+}
+
+function _kimProsesHazirKaydet() {
+  const kutu = document.getElementById('prosesHazirListe');
+  const bolumOf = g => (kutu.querySelector(`[data-proses-bolum="${g}"]`) || {}).value || '';
+  const secimler = Array.from(kutu.querySelectorAll('[data-proses-kod]:checked')).map(cb => {
+    const h = KIMYASAL_PROSES_HAZIR_KAYITLARI.find(x => x.kod === cb.getAttribute('data-proses-kod'));
+    return { kod: h.kod, bolum: bolumOf(h.grup).trim() };
+  });
+  const hata = document.getElementById('prosesHazirHata');
+  if (!secimler.length) { hata.textContent = 'En az bir kayıt seçin.'; return; }
+  if (secimler.some(s => !s.bolum)) { hata.textContent = 'Seçili kayıtların bölüm adını yazın.'; return; }
+  const sonuc = kimyasalProsesHazirlariniEkle(secimler);
+  document.getElementById('prosesHazirKatman').classList.remove('acik');
+  document.getElementById('kaynakFiltre').value = 'proses';
+  kimyasallariCiz(document.getElementById('kimyasalAramaKutusu').value);
+  kimyasalOzetiVeUyarilariCiz();
+  alert([
+    sonuc.eklenen.length ? `${sonuc.eklenen.length} kayıt eklendi:\n${sonuc.eklenen.join('\n')}` : 'Yeni kayıt eklenmedi.',
+    sonuc.atlanan.length ? `\nZaten kayıtlı olduğu için atlandı:\n${sonuc.atlanan.join('\n')}` : '',
+    '\nSınıflandırma ve sınır değerleri SDS ve yönetmelik Ek-1 ile teyit edin.'
+  ].filter(Boolean).join('\n'));
 }
 
 function kimyasalOzetiVeUyarilariCiz() {
@@ -211,6 +274,7 @@ function kimyasalOzetiVeUyarilariCiz() {
       ${kart('GBF/SDS Eksik', ozet.sdsEksik)}
       ${kart('GBF/SDS Eski (5+ yıl)', ozet.sdsEski)}
       ${kart('Depolama Uyumsuzluğu', ozet.depolamaUyumsuzluklari.length)}
+      ${ozet.prosesteOlusan ? kart('⚗️ Proseste Oluşan', ozet.prosesteOlusan) : ''}
     </div>
   `;
 
@@ -308,7 +372,7 @@ function _kimKisalt(metin, uzunluk) {
 // (depolamaGrubuTahminiMi) ayrıca işaretlenir ki kullanıcı yanıltılmasın.
 function _kimDepolamaMatrisiKayitlariGetir() {
   return kimyasallariGetir('', {})
-    .filter(k => k.durum !== 'İptal')
+    .filter(k => k.durum !== 'İptal' && !kimyasalProsesteOlusanMi(k))
     .map(k => {
       const ef = kimyasalEfektifOzellikleri(k);
       return Object.assign({}, k, {
@@ -532,12 +596,13 @@ function kimyasallariCiz(aramaMetni) {
 
   liste.forEach(k => {
     const satir = document.createElement('tr');
+    const proses = kimyasalProsesteOlusanMi(k);
     const sdsGoruntu = k.sdsRevizyonTarihi
       ? `${gunAyYil(k.sdsRevizyonTarihi)}${k.sdsSuresiGecmisMi ? ' <span class="genel-rozet rozet-gecikmis">Eski</span>' : ''}`
-      : '<span class="genel-rozet rozet-gecikmis">Eksik</span>';
+      : (proses ? '<span class="genel-rozet" style="background:#ede9fe; color:#5b21b6;" title="Proseste oluşur, satın alınıp depolanmaz">Proses</span>' : '<span class="genel-rozet rozet-gecikmis">Eksik</span>');
     satir.innerHTML = `
       <td>${k.kimyasalNo}</td>
-      <td title="${_kimKacir(k.ad)}">${_kimKacir(_kimKisalt(k.ad, 60))}${k.kritikMi ? ' <span class="genel-rozet rozet-cok-yuksek">Kritik</span>' : ''}</td>
+      <td title="${_kimKacir(k.ad)}">${_kimKacir(_kimKisalt(k.ad, 60))}${k.kritikMi ? ' <span class="genel-rozet rozet-cok-yuksek">Kritik</span>' : ''}${proses ? `<div style="margin-top:3px;"><span class="genel-rozet" style="background:#ede9fe; color:#5b21b6;">⚗️ Proseste oluşan</span></div>${k.olustuguProses ? `<div style="font-size:11px; color:var(--metin-soluk); margin-top:2px;" title="${_kimKacir(k.maruziyetSenaryosu || '')}">${_kimKacir(_kimKisalt(k.olustuguProses, 110))}</div>` : ''}` : ''}</td>
       <td>${[k.bolum, k.lokasyon].filter(Boolean).join(' / ') || '-'}</td>
       <td>${_kimGhsHucre(k)}</td>
       <td>${k.nfpaSaglik}-${k.nfpaYanicilik}-${k.nfpaKararsizlik}${k.nfpaOzelKod.length ? ' ' + k.nfpaOzelKod.join('/') : ''}</td>
@@ -560,13 +625,14 @@ function kimyasallariCiz(aramaMetni) {
     const k = kimyasalIdIleGetirRepo(btn.getAttribute('data-riske-aktar'));
     if (!k) return;
     const ozellikler = (typeof kimyasalEfektifOzellikleri === 'function' ? kimyasalEfektifOzellikleri(k).liste : []).filter(o => o !== 'Genel');
+    const proses = kimyasalProsesteOlusanMi(k);
     riskeAktarModaliAc({
       modul: 'kimyasal', modulAdi: 'Kimyasal', id: k.id, etiket: k.kimyasalNo,
       alanlar: {
         yer: k.lokasyon || k.bolum,
-        faaliyet: `${k.ad} kullanımı ve depolanması`,
-        tehlike: [`${k.ad}${k.casNo ? ' (CAS ' + k.casNo + ')' : ''}`, ozellikler.length ? 'Özellikler: ' + ozellikler.join(', ') : '', (k.hKodlari || []).length ? 'H kodları: ' + k.hKodlari.join(', ') : ''].filter(Boolean).join(' - '),
-        risk: 'Kimyasal maruziyet (soluma, cilt/göz teması), yangın/patlama',
+        faaliyet: proses ? `${k.olustuguProses || k.bolum + ' prosesi'} — proses gazı hattı, kaçak` : `${k.ad} kullanımı ve depolanması`,
+        tehlike: [`${k.ad}${k.casNo ? ' (CAS ' + k.casNo + ')' : ''}${proses ? ' — proseste oluşan ara ürün' : ''}`, ozellikler.length ? 'Özellikler: ' + ozellikler.join(', ') : '', (k.hKodlari || []).length ? 'H kodları: ' + k.hKodlari.join(', ') : ''].filter(Boolean).join(' - '),
+        risk: proses ? `Gaz kaçağında soluma yoluyla maruziyet, göz/solunum yolu yanığı, zehirlenme${(k.maruziyetSenaryosu || '').includes('gecikmeli') ? ', gecikmeli akciğer ödemi' : ''}` : 'Kimyasal maruziyet (soluma, cilt/göz teması), yangın/patlama',
         onlem: [(k.pKodlari || []).length ? 'P kodları: ' + k.pKodlari.join(', ') : '', k.depolamaNotu].filter(Boolean).join('\n')
       },
       sonra: () => kimyasallariCiz(document.getElementById('kimyasalAramaKutusu').value)
@@ -618,6 +684,10 @@ function kimyasalModalAc(kayit) {
   document.getElementById('depolamaNotu').value = kayit ? kayit.depolamaNotu : '';
   document.getElementById('notlar').value = kayit ? kayit.notlar : '';
   document.getElementById('durum').innerHTML = KIMYASAL_DURUMLARI.map(d => `<option ${kayit && kayit.durum === d ? 'selected' : ''}>${d}</option>`).join('');
+  document.getElementById('kaynakTuru').innerHTML = KIMYASAL_KAYNAK_TURLERI.map(t => `<option ${(kayit && kayit.kaynakTuru ? kayit.kaynakTuru : KIMYASAL_KAYNAK_TURLERI[0]) === t ? 'selected' : ''}>${t}</option>`).join('');
+  document.getElementById('olustuguProses').value = kayit ? (kayit.olustuguProses || '') : '';
+  document.getElementById('maruziyetSenaryosu').value = kayit ? (kayit.maruziyetSenaryosu || '') : '';
+  _kimProsesAlanlariniGoster();
 
   document.querySelectorAll('#kimyasalForm .alan-hatasi').forEach(el => el.textContent = '');
   document.getElementById('sdsPdfDosya').value = '';
@@ -672,6 +742,9 @@ function kimyasalFormGonderildi(e) {
     riskDegerlendirmeBaglantisi: document.getElementById('riskDegerlendirmeBaglantisi').value,
     depolamaNotu: document.getElementById('depolamaNotu').value,
     notlar: document.getElementById('notlar').value,
+    kaynakTuru: document.getElementById('kaynakTuru').value,
+    olustuguProses: document.getElementById('olustuguProses').value,
+    maruziyetSenaryosu: document.getElementById('maruziyetSenaryosu').value,
     durum: document.getElementById('durum').value
   };
 

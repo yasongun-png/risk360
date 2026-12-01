@@ -48,6 +48,10 @@ async function kimyasalFormunuPdfOlustur(id) {
         <tr><td class="kim-etiket">Tedarikçi</td><td>${_kimKacir(_kimKisalt(k.tedarikci, 150)) || '-'}</td><td class="kim-etiket">Fiziksel Hali</td><td>${_kimKacir(k.fizikselHali)}</td></tr>
         <tr><td class="kim-etiket">Bölüm</td><td>${_kimKacir(k.bolum)}</td><td class="kim-etiket">Lokasyon / Raf</td><td>${_kimKacir(k.lokasyon) || '-'}</td></tr>
         <tr><td class="kim-etiket">Depolama Grubu</td><td>${_kimKacir(k.depolamaGrubu)}</td><td class="kim-etiket">Miktar</td><td>${k.miktar != null ? _kimKacir(k.miktar) + ' ' + _kimKacir(k.birim) : '-'}</td></tr>
+        ${typeof kimyasalProsesteOlusanMi === 'function' && kimyasalProsesteOlusanMi(k) ? `
+        <tr><td class="kim-etiket">Kaynak</td><td colspan="3">${_kimKacir(k.kaynakTuru)}</td></tr>
+        <tr><td class="kim-etiket">Oluştuğu Proses / Nokta</td><td colspan="3">${_kimKacir(k.olustuguProses) || '-'}</td></tr>
+        <tr><td class="kim-etiket">Maruziyet Senaryosu</td><td colspan="3">${_kimKacir(k.maruziyetSenaryosu) || '-'}</td></tr>` : ''}
       </table>
     </div>
 
