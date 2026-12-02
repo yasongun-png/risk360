@@ -63,6 +63,9 @@ function yillikPlanSayfasiniBaslat(firma) {
   document.getElementById('egitimSatiriEkleBtn').addEventListener('click', () => { egitimPlaniEkle(_yil()); renderEgitim(); });
   document.getElementById('calismaSatiriEkleBtn').addEventListener('click', () => { calismaPlaniEkle(_yil()); renderCalisma(); });
   document.getElementById('raporSatiriEkleBtn').addEventListener('click', () => { raporSatiriEkle(_yil()); renderRapor(); });
+  document.getElementById('modulVerisiBtn').addEventListener('click', _modulVerisiAc);
+  document.getElementById('modulVerisiIptal').addEventListener('click', () => document.getElementById('modulVerisiKatman').classList.remove('acik'));
+  document.getElementById('modulVerisiKaydet').addEventListener('click', _modulVerisiKaydet);
 
   document.querySelectorAll('[data-export]').forEach(btn => btn.addEventListener('click', () => disaAktar(btn.getAttribute('data-export'))));
   document.querySelectorAll('[data-print]').forEach(btn => btn.addEventListener('click', () => yazdir(btn.getAttribute('data-print'))));
@@ -252,6 +255,49 @@ function renderRapor() {
       }
     });
   });
+}
+
+// ---- Modüllerden Veri Al (bkz. modul-verisi.js) ----
+let _modulVerisiSonuc = null;
+
+function _modulVerisiAc() {
+  const yil = _yil();
+  const rapor = raporGetirVeyaOlustur(yil, _yilPlanFirma);
+  _modulVerisiSonuc = yillikRaporModulOnerileri(yil, rapor.meta);
+  const oneriler = _modulVerisiSonuc.oneriler;
+  const mevcutKaynaklar = new Set(rapor.rows.map(r => r.kaynak).filter(Boolean));
+  document.getElementById('modulVerisiBaslik').textContent = `Modüllerden Veri Al — ${yil}`;
+  const liste = document.getElementById('modulVerisiListe');
+  liste.innerHTML = oneriler.length ? oneriler.map((o, i) => `
+    <label style="display:flex; gap:10px; align-items:flex-start; font-weight:400; border:1px solid var(--kenarlik); border-radius:8px; padding:9px 11px; margin-bottom:8px; cursor:pointer;">
+      <input type="checkbox" data-mv="${i}" checked style="width:auto; margin:3px 0 0;">
+      <span style="flex:1; font-size:13px;">
+        <b>${kacir(o.work)}</b>
+        <span style="font-size:11px; color:var(--metin-soluk);"> · ${kacir(o.modul)} modülü${mevcutKaynaklar.has(o.kaynak) ? ' · <span style="color:#b45309;">rapordaki satır güncellenecek</span>' : ''}</span><br>
+        <span style="color:var(--metin-soluk);">${kacir(o.date)} · Tekrar: ${kacir(o.repeat)} · ${kacir(o.person)}</span><br>
+        <span>${kacir(o.result)}</span>
+      </span>
+    </label>`).join('')
+    : `<div class="bos-durum gorunur">${yil} yılı için modüllerde kayıt bulunamadı.</div>`;
+  const hp = _modulVerisiSonuc.hizmetPersoneli;
+  const metaSatir = document.getElementById('modulVerisiMeta').closest('label');
+  const doldurulacak = (!rapor.meta.expert && hp.uzman.length) || (!rapor.meta.doctor && hp.hekim.length);
+  metaSatir.style.display = doldurulacak ? 'flex' : 'none';
+  document.getElementById('modulVerisiMetaEtiket').textContent = `Boş olan İG Uzmanı / İşyeri Hekimi alanlarını Hizmet Sözleşmeleri'nden doldur (${[hp.uzman.join(', '), hp.hekim.join(', ')].filter(Boolean).join(' / ')})`;
+  document.getElementById('modulVerisiKaydet').disabled = !oneriler.length;
+  document.getElementById('modulVerisiKatman').classList.add('acik');
+}
+
+function _modulVerisiKaydet() {
+  if (!_modulVerisiSonuc) return;
+  const secilen = Array.from(document.querySelectorAll('#modulVerisiListe [data-mv]:checked')).map(cb => _modulVerisiSonuc.oneriler[Number(cb.getAttribute('data-mv'))]);
+  const metaKutu = document.getElementById('modulVerisiMeta');
+  const metaDoldur = metaKutu.checked && metaKutu.closest('label').style.display !== 'none';
+  if (!secilen.length && !metaDoldur) { alert('En az bir satır seçin.'); return; }
+  const s = yillikRaporModulVerisiniUygula(_yil(), secilen, _modulVerisiSonuc.hizmetPersoneli, metaDoldur);
+  document.getElementById('modulVerisiKatman').classList.remove('acik');
+  renderRapor();
+  alert([s.eklenen ? `${s.eklenen} satır eklendi.` : '', s.guncellenen ? `${s.guncellenen} satır güncellendi.` : '', s.metaDolan.length ? `${s.metaDolan.join(' ve ')} alanı dolduruldu.` : ''].filter(Boolean).join('\n') || 'Değişiklik yapılmadı.');
 }
 
 // ---- İçe aktarma ----

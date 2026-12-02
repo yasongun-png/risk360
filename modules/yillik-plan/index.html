@@ -79,6 +79,7 @@
       <div class="arac-cubugu">
         <div></div>
         <div style="display:flex; gap:8px;">
+          <button type="button" class="birincil" id="modulVerisiBtn" style="width:auto;" title="Seçili yılın verisini Risk, Eğitim, Kurul, Acil Durum, Periyodik Kontrol, Olay/Kaza, Uygunsuzluk vb. modüllerden alıp rapor satırı olarak önerir">📥 Modüllerden Veri Al</button>
           <button type="button" class="ikincil" id="raporSatiriEkleBtn">+ Faaliyet Satırı</button>
           <button type="button" class="ikincil" data-export="rapor">Excel</button>
           <button type="button" class="ikincil" data-print="rapor">PDF / Yazdır</button>
@@ -125,6 +126,20 @@
 
   <div id="yazdirmaAlani"></div>
 
+  <!-- Modüllerden Veri Al (bkz. modul-verisi.js, ui.js _modulVerisiAc) -->
+  <div class="modal-katman" id="modulVerisiKatman">
+    <div class="modal-kutu" style="max-width:860px;">
+      <h3 id="modulVerisiBaslik">Modüllerden Veri Al</h3>
+      <p style="font-size:12.5px; color:var(--metin-soluk); margin-top:-6px;">Seçili yılın kayıtlarından hazırlanan rapor satırları. İstemediklerinizin işaretini kaldırın. Daha önce aynı modülden alınmış satır varsa güncellenir, yeni satır eklenmez. Eklenen satırları tabloda düzenleyebilirsiniz.</p>
+      <div id="modulVerisiListe" style="max-height:58vh; overflow:auto;"></div>
+      <label style="display:flex; gap:8px; align-items:center; font-weight:400; font-size:13px; margin-top:10px;"><input type="checkbox" id="modulVerisiMeta" checked style="width:auto; margin:0;"> <span id="modulVerisiMetaEtiket">İG Uzmanı / İşyeri Hekimi alanları boşsa Hizmet Sözleşmeleri'nden doldur</span></label>
+      <div class="modal-eylemler">
+        <button type="button" class="ikincil" id="modulVerisiIptal">İptal</button>
+        <button type="button" class="birincil" id="modulVerisiKaydet" style="width:auto;">Seçilenleri Rapora Ekle</button>
+      </div>
+    </div>
+  </div>
+
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
   <script src="../../core/data.js?v=6"></script>
@@ -132,10 +147,11 @@
   <script src="../../core/tenant.js"></script>
   <script src="../../core/excel.js?v=3"></script>
   <script src="../../core/metin-istem.js"></script>
-  <script src="model.js"></script>
+  <script src="model.js?v=20261202a"></script>
   <script src="repository.js"></script>
   <script src="service.js"></script>
-  <script src="ui.js"></script>
+  <script src="modul-verisi.js?v=20261202a"></script>
+  <script src="ui.js?v=20261202a"></script>
   <script>
     const kullanici = girisGerekliModul('yillik-plan');
 

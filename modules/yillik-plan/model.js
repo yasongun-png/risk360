@@ -42,7 +42,10 @@ function raporSatiriOlustur(veriler) {
     person: veriler.person || '',
     repeat: veriler.repeat || '',
     method: veriler.method || '',
-    result: veriler.result || ''
+    result: veriler.result || '',
+    // "Modüllerden Veri Al" ile gelen satırın kaynağı (ör. 'risk', 'egitim:temel_isg');
+    // tekrar veri alınınca aynı satır güncellenir, çoğalmaz (bkz. modul-verisi.js).
+    kaynak: veriler.kaynak || ''
   };
 }
 
