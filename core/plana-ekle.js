@@ -370,6 +370,118 @@ function yukleniciGeciciOnayPlaniniEsitle() {
   return degisti;
 }
 
+// ==================== İŞ KAZASI SONRASI İŞE DÖNÜŞ EĞİTİMİ ====================
+// Kullanıcı isteği (2026-12-02): "iş kazası sonrası işe dönüş eğitimi için
+// hatırlatma". Çalışanların İSG Eğitimlerinin Usul ve Esasları Hakkında
+// Yönetmelik md. 11(2): iş kazası sonrası işe dönüşte kazanın sebepleri,
+// korunma yolları ve güvenli çalışma yöntemleri hakkında ilave eğitim verilir.
+// Kayıp günlü (raporlu) iş kazası geçiren firma personeli için işe dönüş günü
+// (kaza tarihi + kayıp gün) termini ile İş Planım'a OTOMATİK iş açılır;
+// Eğitim modülünde o kişiye kaza tarihinden sonra "İşe Dönüş Eğitimi"
+// girilince iş kendiliğinden tamamlanır. Son 6 ay içindeki kazalar dikkate
+// alınır (eski kayıtlar planı doldurmasın). Kullanıcının sildiği iş tekrar
+// eklenmez (islenenKaynaklar). Olay/Kaza, Eğitim ve İş Planım açılışında çalışır.
+const _PE_ISE_DONUS_ONEK = 'ise-donus-egitimi:';
+const _PE_ISE_DONUS_GERIYE_GUN = 183;
+
+function _peGunEkle(iso, gun) {
+  const [y, a, g] = String(iso).slice(0, 10).split('-').map(Number);
+  if (!y) return '';
+  const d = new Date(y, a - 1, g + gun);
+  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+}
+
+// İşe dönüş eğitimi bekleyen kazalar: [{ kaza, personelId, donus, anahtar, verildi }]
+function iseDonusEgitimiBekleyenler() {
+  const kazaAnahtari = tenantAnahtar('olay_kaza_kayitlari');
+  if (!kazaAnahtari) return [];
+  const kazalar = oku(kazaAnahtari, []);
+  if (!Array.isArray(kazalar)) return [];
+  const egitimler = oku(tenantAnahtar('egitim_kayitlari'), []) || [];
+  const personel = oku(tenantAnahtar('personel'), []) || [];
+  const norm = s => String(s || '').toLocaleLowerCase('tr-TR').replace(/\s+/g, ' ').trim();
+  const sinir = _peGunEkle(_peBugun(), -_PE_ISE_DONUS_GERIYE_GUN);
+  const KAZA = ['Kayıp Gün (LTI)', 'Kısıtlı İş / Transfer (DART)', 'Tıbbi Tedavi'];
+  return kazalar
+    .filter(k => k && KAZA.includes(k.olayTipi) && Number(k.kayipGun) > 0 && k.kazaTarihi && String(k.kazaTarihi).slice(0, 10) >= sinir
+      && !k.personelFirmaId) // yüklenici / başka firma çalışanı değil
+    .map(k => {
+      const p = k.personelId ? personel.find(x => x.id === k.personelId)
+        : personel.find(x => (k.sicilNo && x.sicilNo && String(x.sicilNo) === String(k.sicilNo)) || (k.adSoyad && norm(x.adSoyad) === norm(k.adSoyad)));
+      const personelId = k.personelId || (p && p.id) || '';
+      const kazaGunu = String(k.kazaTarihi).slice(0, 10);
+      const verildi = !!personelId && egitimler.some(e => e && e.personelId === personelId && e.egitimTuruId === 'ise_donus' && String(e.tarih || '') >= kazaGunu);
+      return { kaza: k, personelId, adSoyad: (p && p.adSoyad) || k.adSoyad || '', donus: _peGunEkle(kazaGunu, Number(k.kayipGun)), anahtar: _PE_ISE_DONUS_ONEK + k.id, verildi };
+    });
+}
+
+function iseDonusEgitimiPlaniniEsitle() {
+  if (!tenantAnahtar('planlayici')) return 0;
+  const kullaniciId = _peKullaniciId();
+  if (!kullaniciId) return 0;
+  const liste = iseDonusEgitimiBekleyenler();
+  const veri = _pePlanVerisi();
+  const islenen = Array.isArray(veri.islenenKaynaklar[kullaniciId]) ? veri.islenenKaynaklar[kullaniciId] : [];
+  const benim = veri.gorevler.filter(g => g.olusturanId === kullaniciId && String(g.kaynakAnahtar || '').startsWith(_PE_ISE_DONUS_ONEK));
+  const url = location.pathname.replace(/modules\/[^/]+\/[^/]*$/, 'modules/egitim/index.html');
+  const bugun = _peBugun();
+  let degisti = 0;
+  liste.forEach(b => {
+    const isler = benim.filter(g => g.kaynakAnahtar === b.anahtar);
+    const kazaGunu = String(b.kaza.kazaTarihi).slice(0, 10);
+    const baslik = `İşe dönüş eğitimi: ${b.adSoyad || 'kazazede'} — ${gunAyYil(kazaGunu)} iş kazası, ${b.kaza.kayipGun} gün rapor`;
+    if (b.verildi) {
+      isler.forEach(g => { if (g.durum !== 'Tamamlandı') { g.durum = 'Tamamlandı'; g.tamamlanmaTarihi = bugun; degisti++; } });
+      return;
+    }
+    if (!isler.length) {
+      if (islenen.includes(b.anahtar)) return;
+      const baslangic = _peGunEkle(b.donus, -3) < kazaGunu ? kazaGunu : _peGunEkle(b.donus, -3);
+      veri.gorevler.push({
+        id: rastgeleId(), baslik,
+        aciklama: [
+          `Tahmini işe dönüş: ${gunAyYil(b.donus)} (kaza tarihi + ${b.kaza.kayipGun} gün kayıp gün).`,
+          'Çalışan işe başlamadan önce kazanın sebepleri, korunma yolları ve güvenli çalışma yöntemleri hakkında işe dönüş eğitimi verilmelidir (Çalışanların İSG Eğitimleri Yönetmeliği md. 11/2).',
+          [b.kaza.kayitNo, b.kaza.kazaBolumu || b.kaza.bolum, b.kaza.yaralanmaTuru].filter(Boolean).join(' · '),
+          'Eğitim modülünde "İşe Dönüş Eğitimi" girildiğinde bu iş kendiliğinden tamamlanır.'
+        ].filter(Boolean).join('\n'),
+        baslangicTarihi: baslangic > b.donus ? b.donus : baslangic, tarih: b.donus, saat: '', oncelik: 'Yüksek',
+        kategori: 'Eğitim', durum: 'Yapılacak', tekrar: 'Bir defalık', sonrakiId: '', tamamlanmaTarihi: '',
+        kaynak: 'Olay / Kaza · işe dönüş eğitimi', kaynakUrl: url, kaynakAnahtar: b.anahtar,
+        olusturanId: kullaniciId, olusturmaTarihi: new Date().toISOString()
+      });
+      islenen.push(b.anahtar);
+      degisti++;
+      return;
+    }
+    // Kayıp gün / kaza tarihi düzeltilirse dönüş tarihi güncellenir.
+    isler.forEach(g => {
+      if (g.durum === 'Tamamlandı') return;
+      if (g.tarih !== b.donus || g.baslik !== baslik) {
+        g.tarih = b.donus; g.baslik = baslik;
+        if (g.baslangicTarihi && g.baslangicTarihi > g.tarih) g.baslangicTarihi = g.tarih;
+        degisti++;
+      }
+    });
+  });
+  // Kaza silindi / kayıp gün sıfırlandıysa açık iş kapatılır (6 ayı geçmesi kapatmaz).
+  const tumKazalar = oku(tenantAnahtar('olay_kaza_kayitlari'), []) || [];
+  const halaGecerli = anahtar => {
+    const k = tumKazalar.find(x => x && _PE_ISE_DONUS_ONEK + x.id === anahtar);
+    return !!k && Number(k.kayipGun) > 0 && k.olayTipi !== 'Ölüm' && k.olayTipi !== 'Ramak Kala';
+  };
+  benim.forEach(g => {
+    if (g.durum !== 'Tamamlandı' && !halaGecerli(g.kaynakAnahtar)) {
+      g.durum = 'Tamamlandı'; g.tamamlanmaTarihi = bugun;
+      g.aciklama = (g.aciklama ? g.aciklama + '\n' : '') + 'Kaza kaydı değişti / silindi — otomatik kapatıldı.';
+      degisti++;
+    }
+  });
+  veri.islenenKaynaklar[kullaniciId] = islenen;
+  if (degisti) yaz(tenantAnahtar('planlayici'), veri);
+  return degisti;
+}
+
 // ==================== RİSK TERMİNLERİ ====================
 // Kullanıcı isteği (2026-11-18): "termini gelen riskleri ekranda bana
 // hatırlatsın iş planında". En son değerlendirme yılının (bkz. modules/risk

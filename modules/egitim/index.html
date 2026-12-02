@@ -773,6 +773,7 @@
   <!-- ?v= tarayıcı JS önbelleğini kırmak için (bkz. modules/personel/
        index.html'deki aynı çözüm) — bu dosyaların içeriği değiştikçe
        sürüm numarası artırılmalı. -->
+  <script src="../../core/plana-ekle.js?v=9"></script>
   <script src="model.js?v=2"></script>
   <script src="validation.js?v=3"></script>
   <script src="repository.js?v=2"></script>
@@ -801,6 +802,32 @@
         bulutFirmaHazirOlduğunda(aktifFirma.slug, () => {
           document.getElementById('firmaEtiketi').textContent = aktifFirma.ad + ' firmasına ait eğitim kayıtları';
           egitimSayfasiniBaslat(aktifFirma);
+          // Kullanıcı isteği (2026-12-02): iş kazası sonrası işe dönüş eğitimi
+          // hatırlatması — İş Planım'a iş (core/plana-ekle.js) + bu sayfada uyarı.
+          if (typeof iseDonusEgitimiPlaniniEsitle === 'function') {
+            iseDonusEgitimiPlaniniEsitle();
+            const iseDonusUyarisi = () => {
+              const bekleyen = iseDonusEgitimiBekleyenler().filter(b => !b.verildi);
+              let kutu = document.getElementById('iseDonusUyari');
+              if (!bekleyen.length) { if (kutu) kutu.remove(); return; }
+              if (!kutu) {
+                kutu = document.createElement('div');
+                kutu.id = 'iseDonusUyari';
+                kutu.className = 'kart';
+                kutu.style.cssText = 'margin:10px 0; border-color:#fca5a5; background:#fef2f2; font-size:13px;';
+                const hedef = document.querySelector('.sekme-cubugu');
+                (hedef ? hedef.parentNode : document.querySelector('.icerik')).insertBefore(kutu, hedef || null);
+              }
+              const k = v => String(v ?? '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+              const bugun = new Date().toISOString().slice(0, 10);
+              kutu.innerHTML = `<b>⚠️ İşe dönüş eğitimi bekleyen ${bekleyen.length} kişi</b> <span style="color:var(--metin-soluk);">(kayıp günlü iş kazası sonrası — Eğitim Yönetmeliği md. 11/2)</span>`
+                + '<ul style="margin:6px 0 0 18px; padding:0;">' + bekleyen.map(b => `<li>${k(b.adSoyad || 'İsimsiz')} — kaza ${k(gunAyYil(String(b.kaza.kazaTarihi).slice(0, 10)))}, ${k(b.kaza.kayipGun)} gün rapor, tahmini dönüş <b style="color:${b.donus <= bugun ? '#b91c1c' : 'inherit'};">${k(gunAyYil(b.donus))}</b>${b.personelId ? '' : ' <span style="color:#b45309;">(personel kaydıyla eşleşmedi — Olay/Kaza kaydında personeli seçin)</span>'}</li>`).join('') + '</ul>'
+                + '<div style="font-size:12px; color:var(--metin-soluk); margin-top:4px;">Kişiye "İşe Dönüş Eğitimi" kaydı girildiğinde bu uyarı ve İş Planım\'daki iş kendiliğinden kapanır.</div>';
+            };
+            iseDonusUyarisi();
+            // Eğitim kaydı eklenince uyarı / plan güncellensin.
+            document.addEventListener('click', e => { if (e.target.closest('button[type="submit"], .birincil')) setTimeout(() => { iseDonusEgitimiPlaniniEsitle(); iseDonusUyarisi(); }, 800); }, true);
+          }
         });
       }
     }
