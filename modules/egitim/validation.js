@@ -3,8 +3,9 @@
 function egitimKaydiDogrula(veriler) {
   const hatalar = {};
 
-  if (!veriler.personelId) {
-    hatalar.personelId = 'Personel seçimi zorunludur.';
+  // Personel listeden seçilir ya da (listede yoksa) adı elle yazılır.
+  if (!veriler.personelId && !String(veriler.serbestAd || '').trim()) {
+    hatalar.personelId = 'Personel seçin ya da "Listede yok" ile adını yazın.';
   }
 
   if (!veriler.egitimTuruId || !egitimTuruGetir(veriler.egitimTuruId)) {

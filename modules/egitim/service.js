@@ -61,8 +61,10 @@ function _kayitZenginlestir(kayit, firma) {
 
   return Object.assign({}, kayit, {
     turAdi: tur ? tur.ad : 'Bilinmeyen Tür',
-    personelAdi: personel ? personel.adSoyad : 'Silinmiş Personel',
+    personelAdi: personel ? personel.adSoyad : (kayit.serbestAd || 'Silinmiş Personel'),
     personelIsveren: personel ? (personel.isveren || '') : '',
+    serbestMi: !personel && !!kayit.serbestAd,
+    ayrildiMi: !!(personel && personel.istenCikisTarihi),
     bitisTarihi,
     durum: egitimDurumHesapla(tur, bitisTarihi, kayit.suresizMi)
   });
@@ -98,7 +100,8 @@ function egitimKaydiGuncelle(id, veriler) {
   if (!dogrulama.gecerli) return { basarili: false, hatalar: dogrulama.hatalar };
 
   const guncellenen = egitimKaydiGuncelleRepo(id, {
-    personelId: veriler.personelId,
+    personelId: veriler.personelId || '',
+    serbestAd: veriler.personelId ? '' : String(veriler.serbestAd || '').trim(),
     egitimTuruId: veriler.egitimTuruId,
     tarih: veriler.tarih,
     tarih2: veriler.tarih2 || '',

@@ -410,8 +410,12 @@ function iseDonusEgitimiBekleyenler() {
         : personel.find(x => (k.sicilNo && x.sicilNo && String(x.sicilNo) === String(k.sicilNo)) || (k.adSoyad && norm(x.adSoyad) === norm(k.adSoyad)));
       const personelId = k.personelId || (p && p.id) || '';
       const kazaGunu = String(k.kazaTarihi).slice(0, 10);
-      const verildi = !!personelId && egitimler.some(e => e && e.personelId === personelId && e.egitimTuruId === 'ise_donus' && String(e.tarih || '') >= kazaGunu);
-      return { kaza: k, personelId, adSoyad: (p && p.adSoyad) || k.adSoyad || '', donus: _peGunEkle(kazaGunu, Number(k.kayipGun)), anahtar: _PE_ISE_DONUS_ONEK + k.id, verildi };
+      const adSoyad = (p && p.adSoyad) || k.adSoyad || '';
+      // Eğitim listeden seçilen personele ya da (işten ayrılmış / listede yok)
+      // elle yazılan aynı isme girilmiş olabilir (egitim serbestAd).
+      const verildi = egitimler.some(e => e && e.egitimTuruId === 'ise_donus' && String(e.tarih || '') >= kazaGunu &&
+        ((personelId && e.personelId === personelId) || (!e.personelId && e.serbestAd && adSoyad && norm(e.serbestAd) === norm(adSoyad))));
+      return { kaza: k, personelId, adSoyad, donus: _peGunEkle(kazaGunu, Number(k.kayipGun)), anahtar: _PE_ISE_DONUS_ONEK + k.id, verildi };
     });
 }
 

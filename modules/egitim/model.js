@@ -79,6 +79,9 @@ function egitimKaydiOlustur(veriler) {
   return {
     id: veriler.id || rastgeleId(),
     personelId: veriler.personelId || '',
+    // Kullanıcı isteği (2026-12-02): "istersem serbest isim de yazabileyim,
+    // personel listesinde olmasa da" — personelId yoksa kişinin elle yazılan adı.
+    serbestAd: veriler.personelId ? '' : String(veriler.serbestAd || '').trim(),
     egitimTuruId: veriler.egitimTuruId || '',
     tarih: veriler.tarih || '',
     tarih2: veriler.tarih2 || '',

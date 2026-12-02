@@ -558,6 +558,12 @@
         <label for="personelAramaKutusu">Personel</label>
         <input type="text" id="personelAramaKutusu" placeholder="İsim veya sicil no ile ara..." autocomplete="off" style="margin-bottom:6px;">
         <select id="personelId" size="1"></select>
+        <!-- Kullanıcı isteği (2026-12-02): işten ayrılan personele (ör. iş kazası
+             sonrası) eğitim girilebilsin; listede olmayan kişi için serbest isim. -->
+        <label style="display:flex; gap:6px; align-items:center; font-weight:400; font-size:13px; margin:-6px 0 8px;">
+          <input type="checkbox" id="serbestAdMi" style="width:auto; margin:0;"> Personel listesinde yok — ismi elle yaz
+        </label>
+        <input type="text" id="serbestAd" placeholder="Ad Soyad" style="display:none;">
         <div class="alan-hatasi" id="personelIdHata" style="color:var(--hata); font-size:12px; margin-top:-12px; margin-bottom:10px;"></div>
 
         <label for="egitimTuruId">Eğitim / Sertifika Türü</label>
@@ -773,18 +779,18 @@
   <!-- ?v= tarayıcı JS önbelleğini kırmak için (bkz. modules/personel/
        index.html'deki aynı çözüm) — bu dosyaların içeriği değiştikçe
        sürüm numarası artırılmalı. -->
-  <script src="../../core/plana-ekle.js?v=9"></script>
-  <script src="model.js?v=2"></script>
-  <script src="validation.js?v=3"></script>
+  <script src="../../core/plana-ekle.js?v=10"></script>
+  <script src="model.js?v=3"></script>
+  <script src="validation.js?v=4"></script>
   <script src="repository.js?v=2"></script>
-  <script src="service.js?v=2"></script>
+  <script src="service.js?v=3"></script>
   <script src="sinav.js?v=2"></script>
   <script src="sinav-soru-bankasi.js?v=2"></script>
   <script src="sinav-ui.js?v=2"></script>
   <script src="materyal.js?v=1"></script>
   <script src="materyal-ui.js?v=6"></script>
-  <script src="ui.js?v=7"></script>
-  <script src="cikti.js?v=3"></script>
+  <script src="ui.js?v=9"></script>
+  <script src="cikti.js?v=4"></script>
   <script>
     const kullanici = girisGerekliModul('egitim');
 
@@ -821,12 +827,12 @@
               const k = v => String(v ?? '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
               const bugun = new Date().toISOString().slice(0, 10);
               kutu.innerHTML = `<b>⚠️ İşe dönüş eğitimi bekleyen ${bekleyen.length} kişi</b> <span style="color:var(--metin-soluk);">(kayıp günlü iş kazası sonrası — Eğitim Yönetmeliği md. 11/2)</span>`
-                + '<ul style="margin:6px 0 0 18px; padding:0;">' + bekleyen.map(b => `<li>${k(b.adSoyad || 'İsimsiz')} — kaza ${k(gunAyYil(String(b.kaza.kazaTarihi).slice(0, 10)))}, ${k(b.kaza.kayipGun)} gün rapor, tahmini dönüş <b style="color:${b.donus <= bugun ? '#b91c1c' : 'inherit'};">${k(gunAyYil(b.donus))}</b>${b.personelId ? '' : ' <span style="color:#b45309;">(personel kaydıyla eşleşmedi — Olay/Kaza kaydında personeli seçin)</span>'}</li>`).join('') + '</ul>'
+                + '<ul style="margin:6px 0 0 18px; padding:0;">' + bekleyen.map(b => `<li>${k(b.adSoyad || 'İsimsiz')} — kaza ${k(gunAyYil(String(b.kaza.kazaTarihi).slice(0, 10)))}, ${k(b.kaza.kayipGun)} gün rapor, tahmini dönüş <b style="color:${b.donus <= bugun ? '#b91c1c' : 'inherit'};">${k(gunAyYil(b.donus))}</b>${b.personelId ? '' : ' <span style="color:#b45309;">(personel listesinde yok — eğitimi "Listede yok" ile aynı isimle girin)</span>'}</li>`).join('') + '</ul>'
                 + '<div style="font-size:12px; color:var(--metin-soluk); margin-top:4px;">Kişiye "İşe Dönüş Eğitimi" kaydı girildiğinde bu uyarı ve İş Planım\'daki iş kendiliğinden kapanır.</div>';
             };
             iseDonusUyarisi();
-            // Eğitim kaydı eklenince uyarı / plan güncellensin.
-            document.addEventListener('click', e => { if (e.target.closest('button[type="submit"], .birincil')) setTimeout(() => { iseDonusEgitimiPlaniniEsitle(); iseDonusUyarisi(); }, 800); }, true);
+            // Eğitim kaydı eklenince / düzenlenince uyarı ve plan güncellensin (ui.js formGonderildi çağırır).
+            window.iseDonusUyarisiniYenile = () => { iseDonusEgitimiPlaniniEsitle(); iseDonusUyarisi(); };
           }
         });
       }

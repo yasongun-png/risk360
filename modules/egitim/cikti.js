@@ -590,13 +590,20 @@ async function _egitimGenelSertifikasiWordOlustur(kayit, personel, tur, firma) {
 // arda birleştirilir; böylece tek bir yazdırma işiyle hepsi basılabilir.
 // Eksik personel/tür/firma bilgisi olan kayıtlar sessizce atlanır, sonunda
 // kaç kişinin dahil edildiği/atlandığı özetlenir.
+// Sertifika için kişi: listedeki personel ya da (listede yoksa) elle yazılan ad.
+function _egitimKaydiPersoneli(kayit) {
+  const p = personelIdIleGetirRepo(kayit.personelId);
+  if (p) return p;
+  return kayit.serbestAd ? { id: '', adSoyad: kayit.serbestAd, sicilNo: '', bolum: '', gorev: '', isveren: '', iseGirisTarihi: '' } : null;
+}
+
 async function egitimSertifikalariTopluOlustur(idler) {
   const bolumler = [];
   let uretilen = 0;
   const atlanan = [];
   for (const id of idler) {
     const kayit = egitimKaydiIdIleGetirRepo(id);
-    const personel = kayit ? personelIdIleGetirRepo(kayit.personelId) : null;
+    const personel = kayit ? _egitimKaydiPersoneli(kayit) : null;
     const tur = kayit ? egitimTuruGetir(kayit.egitimTuruId) : null;
     const firma = aktifFirmaGetir();
     if (!kayit || !personel || !tur || !firma) {
@@ -620,7 +627,7 @@ async function egitimSertifikalariTopluOlustur(idler) {
 async function egitimSertifikasiOlustur(id, secim, format) {
   const kayit = egitimKaydiIdIleGetirRepo(id);
   if (!kayit) return;
-  const personel = personelIdIleGetirRepo(kayit.personelId);
+  const personel = _egitimKaydiPersoneli(kayit);
   const tur = egitimTuruGetir(kayit.egitimTuruId);
   const firma = aktifFirmaGetir();
 

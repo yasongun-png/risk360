@@ -89,7 +89,7 @@ function yillikRaporModulOnerileri(yil, meta) {
   egitimler.forEach(e => { const k = e.egitimTuruId || 'diger'; (egitimGruplari.get(k) || egitimGruplari.set(k, []).get(k)).push(e); });
   Array.from(egitimGruplari.entries()).sort((a, b) => b[1].length - a[1].length).forEach(([turId, liste]) => {
     const ad = turler[turId] || (turId === 'diger' ? 'Diğer Eğitimler' : turId);
-    const kisi = new Set(liste.map(e => e.personelId).filter(Boolean)).size || liste.length;
+    const kisi = new Set(liste.map(e => e.personelId || (e.serbestAd ? 'ad:' + String(e.serbestAd).toLocaleLowerCase('tr') : '')).filter(Boolean)).size || liste.length;
     const saat = liste.reduce((t, e) => t + (Number(e.saat) || 0), 0);
     const belgeMi = /belge|sertifika/i.test(ad);
     ekle('egitim:' + turId, 'Eğitim', {

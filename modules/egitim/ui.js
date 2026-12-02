@@ -541,6 +541,7 @@ async function topluFormGonderildi(e) {
     alert(mesaj);
     topluModalKapat();
     kayitTablosunuCiz(document.getElementById('aramaKutusu').value);
+    if (typeof window.iseDonusUyarisiniYenile === 'function') window.iseDonusUyarisiniYenile();
   } catch (hata) {
     console.error(hata);
     alert('Toplu kayıt sırasında beklenmeyen bir hata oluştu: ' + (hata.message || hata));
@@ -889,6 +890,7 @@ function egitimSayfasiniBaslat(firma) {
   document.getElementById('personelAramaKutusu').addEventListener('input', e => {
     personelSecimleriniDoldur(e.target.value, document.getElementById('personelId').value);
   });
+  document.getElementById('serbestAdMi').addEventListener('change', _serbestAdAlaniniGuncelle);
 
   document.getElementById('topluGirisBtn').addEventListener('click', () => topluModalAc());
   document.getElementById('topluIptalBtn').addEventListener('click', topluModalKapat);
@@ -960,14 +962,29 @@ function _personelSirali() {
   return personelleriGetir('', false).sort((a, b) => a.adSoyad.localeCompare(b.adSoyad, 'tr-TR'));
 }
 
+// Kullanıcı isteği (2026-12-02): "iş kazası sonrası personel işten ayrılmış,
+// işe dönüş eğitimi girişi yapamıyorum" — tek kayıt formunda işten ayrılanlar
+// da listenin sonunda ayrı grupta seçilebilir (toplu giriş/durum tablosu yine
+// yalnızca çalışanlar).
 function personelSecimleriniDoldur(aramaMetni, seciliId) {
   const secim = document.getElementById('personelId');
   const kucuk = (aramaMetni || '').trim().toLocaleLowerCase('tr-TR');
-  const personeller = _personelSirali().filter(p =>
-    !kucuk || p.adSoyad.toLocaleLowerCase('tr-TR').includes(kucuk) || p.sicilNo.toLowerCase().includes(kucuk)
-  );
-  secim.innerHTML = personeller.map(p => `<option value="${p.id}">${_egKacir(p.adSoyad)} (${_egKacir(p.sicilNo)})${p.isveren ? ' — ' + _egKacir(p.isveren) : ''}</option>`).join('');
-  if (seciliId && personeller.some(p => p.id === seciliId)) secim.value = seciliId;
+  const eslesir = p => !kucuk || p.adSoyad.toLocaleLowerCase('tr-TR').includes(kucuk) || String(p.sicilNo || '').toLowerCase().includes(kucuk);
+  const personeller = _personelSirali().filter(eslesir);
+  const ayrilanlar = personelleriGetir('', true).filter(eslesir).sort((a, b) => a.adSoyad.localeCompare(b.adSoyad, 'tr-TR'));
+  const secenek = (p, ek) => `<option value="${p.id}">${_egKacir(p.adSoyad)} (${_egKacir(p.sicilNo)})${p.isveren ? ' — ' + _egKacir(p.isveren) : ''}${ek || ''}</option>`;
+  secim.innerHTML = personeller.map(p => secenek(p)).join('')
+    + (ayrilanlar.length ? `<optgroup label="İşten ayrılanlar">${ayrilanlar.map(p => secenek(p, ` — ayrıldı ${p.istenCikisTarihi ? gunAyYil(p.istenCikisTarihi) : ''}`)).join('')}</optgroup>` : '');
+  if (seciliId && personeller.concat(ayrilanlar).some(p => p.id === seciliId)) secim.value = seciliId;
+}
+
+// "Personel listesinde yok — ismi elle yaz" seçiliyken liste yerine isim kutusu.
+function _serbestAdAlaniniGuncelle() {
+  const serbest = document.getElementById('serbestAdMi').checked;
+  document.getElementById('serbestAd').style.display = serbest ? '' : 'none';
+  document.getElementById('personelId').style.display = serbest ? 'none' : '';
+  document.getElementById('personelAramaKutusu').style.display = serbest ? 'none' : '';
+  if (serbest) document.getElementById('serbestAd').focus();
 }
 
 function turSecimleriniDoldur() {
@@ -1042,7 +1059,7 @@ function kayitTablosunuCiz(aramaMetni) {
           ${k.belgeDosyasi ? `<button class="tablo-buton" data-belge-ac="${k.belgeDosyasi}" style="grid-column:1 / -1;">📄 Belge</button>` : ''}
         </div>
       </td>
-      <td>${_egKacir(k.personelAdi)}</td>
+      <td>${_egKacir(k.personelAdi)}${k.serbestMi ? ' <span class="genel-rozet" style="background:#f1f5f9; color:#475569;" title="Personel listesinde yok, adı elle yazıldı">listede yok</span>' : ''}${k.ayrildiMi ? ' <span class="genel-rozet" style="background:#fef3c7; color:#92400e;">ayrıldı</span>' : ''}</td>
       <td>${_egKacir(k.personelIsveren) || '-'}</td>
       <td>${_egKacir(k.turAdi)}${k.aciklama ? ' — ' + _egKacir(k.aciklama) : ''}</td>
       <td>${k.tarih2 ? _egitimTarihGoruntu(k.tarih) + ' - ' + _egitimTarihGoruntu(k.tarih2) : _egitimTarihGoruntu(k.tarih)}</td>
@@ -1480,6 +1497,10 @@ function modalAc(kayit) {
   turSecimleriniDoldur();
 
   document.getElementById('personelId').value = kayit ? kayit.personelId : '';
+  const serbestKayit = !!(kayit && !kayit.personelId && kayit.serbestAd);
+  document.getElementById('serbestAdMi').checked = serbestKayit;
+  document.getElementById('serbestAd').value = serbestKayit ? kayit.serbestAd : '';
+  _serbestAdAlaniniGuncelle();
   document.getElementById('egitimTuruId').value = kayit ? kayit.egitimTuruId : document.getElementById('egitimTuruId').value;
   document.getElementById('suresizMi').checked = kayit ? !!kayit.suresizMi : false;
   turAlanlariniGuncelle();
@@ -1512,8 +1533,10 @@ function formGonderildi(e) {
   e.preventDefault();
   temizleFormHatalari();
 
+  const serbestMi = document.getElementById('serbestAdMi').checked;
   const veriler = {
-    personelId: document.getElementById('personelId').value,
+    personelId: serbestMi ? '' : document.getElementById('personelId').value,
+    serbestAd: serbestMi ? document.getElementById('serbestAd').value : '',
     egitimTuruId: document.getElementById('egitimTuruId').value,
     tarih: document.getElementById('tarih').value,
     tarih2: document.getElementById('tarih2').value,
@@ -1535,4 +1558,6 @@ function formGonderildi(e) {
 
   modalKapat();
   kayitTablosunuCiz(document.getElementById('aramaKutusu').value);
+  // İşe dönüş eğitimi girildiyse hatırlatma kapansın (bkz. index.html).
+  if (typeof window.iseDonusUyarisiniYenile === 'function') window.iseDonusUyarisiniYenile();
 }
