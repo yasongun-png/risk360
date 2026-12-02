@@ -59,6 +59,7 @@
           <button type="button" class="ikincil" id="formAyarlariBtn">Form Ayarları</button>
           <button type="button" class="ikincil" id="bolumStdBtn" title="Standart bölüm listesini tanımlar, kayıtlardaki farklı bölüm yazımlarını bu listeye eşler">🏷️ Bölümleri Standartlaştır</button>
           <button type="button" class="ikincil" id="listeYazdirBtn">Listeyi Yazdır</button>
+          <button type="button" class="ikincil" id="olayRiskAnaliziBtn" title="Seçili yılın iş kazası, ramak kala ve tehlike bildirimlerinden Fine-Kinney risk analizi hazırlar; seçilenleri Risk Değerlendirmesi'ne aktarır" onclick="olaylardanRiskAnaliziAc()">⚠️ Olaylardan Risk Analizi</button>
           <button type="button" class="birincil" id="yeniKayitBtn" style="width:auto;">+ Yeni Kayıt</button>
         </div>
       </div>
@@ -419,6 +420,7 @@
   <script src="kiyas-paneli.js?v=2"></script>
   <script src="ui.js?v=13"></script>
   <script src="excel-aktar.js?v=4"></script>
+  <script src="risk-analizi.js?v=20261202a"></script>
   <script>
     const kullanici = girisGerekliModul('olay-kaza');
 
