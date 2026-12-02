@@ -980,6 +980,7 @@ function _riskSatirHtml(r) {
       <td>${_riskKacir(r.yontem)}</td>
       <td>${_riskKacir(riskBolumGoruntu(r))}</td>
       <td>${_riskKacir(r.yer)}</td>
+      <td>${_riskKacir(r.faaliyet) || '-'}</td>
       <td>${_riskKacir(r.tehlike)}</td>
       <td>${_riskKacir(r.risk)}</td>
       <td>${_riskKacir(r.onlem) || '-'}</td>
