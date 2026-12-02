@@ -43,22 +43,39 @@ const RISK_IMPORT_KOLONLARI = [
   { anahtar: 'tespit', baslik: 'Tespit Eden' }
 ];
 
+// Kullanıcı isteği (2026-12-02): "dışa aktar düzgün değil, puanlar falan yok" —
+// dışa aktarım içe aktarımdaki tüm alanları (Faaliyet, Risk, Mevcut Önlemler,
+// O/F/Ş, Planlanan, O₂/F₂/Ş₂, Tespit Eden) aynı başlıklarla içerir; dosya
+// düzenlenip doğrudan geri içe aktarılabilir. RP/Düzey/Azalma bilgi amaçlıdır,
+// içe aktarımda yok sayılır. Durum kayıttaki durumdur ("Gecikmiş" termin
+// geçince ekranda otomatik gösterilir, dosyaya yazılıp kalıcılaşmasın).
 const RISK_EXPORT_KOLONLARI = [
   { anahtar: 'riskNo', baslik: 'Risk No' },
   { anahtar: 'bolum', baslik: 'Tesis/Konu' },
   { anahtar: 'mudurlukGoruntu', baslik: 'Bölüm (Müdürlük)' },
-  { anahtar: 'bolumGoruntu', baslik: 'Lokasyon' },
+  { anahtar: 'altBolum', baslik: 'Lokasyon' },
   { anahtar: 'yer', baslik: 'Yer / Ekipman' },
+  { anahtar: 'faaliyet', baslik: 'Faaliyet' },
   { anahtar: 'tehlike', baslik: 'Tehlike' },
+  { anahtar: 'risk', baslik: 'Risk' },
+  { anahtar: 'onlem', baslik: 'Mevcut Önlemler' },
   { anahtar: 'yasalSartlarMetin', baslik: 'İlgili Yasal Şartlar' },
   { anahtar: 'yasalSart', baslik: 'Yasal Şart Açıklama / Madde' },
+  { anahtar: 'O', baslik: 'Olasılık (O)' },
+  { anahtar: 'F', baslik: 'Frekans (F)' },
+  { anahtar: 'S', baslik: 'Şiddet (Ş)' },
   { anahtar: 'RP1', baslik: 'RP1' },
   { anahtar: 'duzey1', baslik: 'Düzey' },
+  { anahtar: 'planlanan', baslik: 'Planlanan / Yapılan Faaliyet' },
+  { anahtar: 'On', baslik: 'Olasılık (O₂)' },
+  { anahtar: 'Fn', baslik: 'Frekans (F₂)' },
+  { anahtar: 'Sn', baslik: 'Şiddet (Ş₂)' },
   { anahtar: 'RP2', baslik: 'RP2' },
   { anahtar: 'azalma', baslik: 'Azalma' },
   { anahtar: 'sorumlu', baslik: 'Sorumlu' },
   { anahtar: 'termin', baslik: 'Termin' },
-  { anahtar: 'durumGoruntu', baslik: 'Durum' }
+  { anahtar: 'durum', baslik: 'Durum' },
+  { anahtar: 'tespit', baslik: 'Tespit Eden' }
 ];
 
 function _riskFotoOnizlemeCiz(kutuId, url, temizleFn) {
