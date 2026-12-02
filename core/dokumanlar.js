@@ -531,7 +531,51 @@ function dokumanKutuphanesiPenceresiniAc() {
 // varsa buton son sekmenin hemen yanına (sekme görünümünde) konur; yoksa
 // "← Kontrol Paneline Dön" bağlantısının sağına. Buton data-sekme taşımaz,
 // modüllerin sekme kodu onu sekme saymaz (bkz. hizmet-sozlesmesi ui.js).
+// ---- "📊 Yıllık Özet" düğmesi (core/yillik-ozet.js) ----
+// Kullanıcı isteği (2026-12-02): her modülün yıllık özet raporu, Dokümanlar
+// düğmesinin yanında bir düğmeyle açılsın. Özet dosyası ilk tıklamada yüklenir.
+const _DKM_YILLIK_OZET_MODULLERI = ['risk', 'egitim', 'kurul', 'acil-durum', 'periyodik-kontrol', 'olay-kaza', 'uygunsuzluk', 'saha-denetim', 'tespit-oneri', 'kkd', 'is-izni', 'kimyasal', 'yuklenici', 'personel'];
+function _dkmCoreYolu(dosya) {
+  const s = Array.from(document.scripts).find(x => /core\/dokumanlar\.js/.test(x.getAttribute('src') || ''));
+  return s ? s.getAttribute('src').replace(/dokumanlar\.js.*$/, dosya) : '../../core/' + dosya;
+}
+async function _dkmYillikOzetAc() {
+  try {
+    if (typeof yillikOzetPenceresiniAc !== 'function') await _dkmScriptYukle(_dkmCoreYolu('yillik-ozet.js?v=20261202a'));
+    yillikOzetPenceresiniAc();
+  } catch (e) { alert('Yıllık özet açılamadı: ' + (e.message || e)); }
+}
+function _dkmYillikOzetButonuEkle() {
+  if (!_DKM_YILLIK_OZET_MODULLERI.includes(_dkmModul()) || document.getElementById('yoAcBtn')) return;
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.id = 'yoAcBtn';
+  btn.textContent = '📊 Yıllık Özet';
+  btn.title = 'Seçili yılın özet sayıları, grafikleri ve Yıllık Değerlendirme Raporu satırı';
+  btn.addEventListener('click', _dkmYillikOzetAc);
+  const dkm = document.getElementById('dkmAcBtn');
+  if (dkm) {
+    btn.className = dkm.className;
+    btn.style.cssText = dkm.style.cssText;
+    if (dkm.style.float === 'right') dkm.parentNode.insertBefore(btn, dkm); else dkm.insertAdjacentElement('afterend', btn);
+    if (dkm.style.float === 'right') btn.style.marginRight = '6px';
+    return;
+  }
+  const cubuk = document.querySelector('.sekme-cubugu');
+  if (cubuk) { btn.className = 'sekme-seciliDegil'; cubuk.appendChild(btn); return; }
+  const geri = document.querySelector('a.geri-link');
+  if (!geri) return;
+  btn.className = 'ikincil';
+  btn.style.cssText = 'float:right; width:auto; padding:7px 14px; font-size:13px; font-weight:600; margin-right:6px;';
+  geri.parentNode.insertBefore(btn, geri);
+}
+
 function _dkmOtomatikButonuEkle() {
+  _dkmOtomatikButonuEkleAsil();
+  _dkmYillikOzetButonuEkle();
+}
+
+function _dkmOtomatikButonuEkleAsil() {
   if (document.querySelector('[data-dokumanlar-satir-ici]') || document.getElementById('dkmAcBtn')) return;
   const btn = document.createElement('button');
   btn.type = 'button';

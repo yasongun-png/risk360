@@ -1,0 +1,614 @@
+// Yıllık özet — iki yerde kullanılır:
+//  1) Yıllık Değerlendirme Raporu > "Modüllerden Veri Al" (modules/yillik-plan).
+//  2) Her modülün üstündeki "📊 Yıllık Özet" düğmesi (core/dokumanlar.js ekler,
+//     bu dosyayı ihtiyaç anında yükler): seçili yılın özet sayıları, grafikler
+//     ve yıllık değerlendirme satırı; tek tıkla rapora eklenir.
+//
+// Yıllık Değerlendirme Raporu — "Modüllerden Veri Al".
+// Kullanıcı isteği (2026-12-02): "yıllık değerlendirme raporunda kullanmak
+// için modüllerden veri al". Seçili yılın verisi diğer modüllerin kayıtlarından
+// (aynı firma, tenantAnahtar) okunur ve rapor satırı önerisi olarak sunulur;
+// kullanıcı işaretlediklerini ekler. Her öneri bir "kaynak" kimliği taşır —
+// tekrar veri alınınca aynı satır güncellenir, çoğalmaz. Bu sayfa
+// bulutFirmaHazirOlduğunda ile firmanın tüm modül verisini zaten dinler.
+// Yalnızca OKUR; diğer modüllerin verisine yazmaz.
+
+function _mvOku(anahtar) {
+  try { const v = oku(tenantAnahtar(anahtar), []); return Array.isArray(v) ? v : []; } catch (e) { return []; }
+}
+function _mvYilMi(tarih, yil) { return String(tarih || '').slice(0, 4) === String(yil); }
+function _mvTarih(iso) {
+  const s = String(iso || '').slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) return '';
+  const [y, a, g] = s.split('-');
+  return `${g}.${a}.${y}`;
+}
+function _mvAralik(tarihler, yil) {
+  const t = tarihler.map(x => String(x || '').slice(0, 10)).filter(x => /^\d{4}-\d{2}-\d{2}$/.test(x)).sort();
+  if (!t.length) return `01.01.${yil} - 31.12.${yil}`;
+  return t[0] === t[t.length - 1] ? _mvTarih(t[0]) : `${_mvTarih(t[0])} - ${_mvTarih(t[t.length - 1])}`;
+}
+// Az sayıda tarih varsa tek tek, çoksa aralık.
+function _mvTarihListesi(tarihler, yil) {
+  const t = Array.from(new Set(tarihler.map(x => String(x || '').slice(0, 10)).filter(x => /^\d{4}-\d{2}-\d{2}$/.test(x)))).sort();
+  return t.length && t.length <= 6 ? t.map(_mvTarih).join(', ') : _mvAralik(t, yil);
+}
+function _mvSay(liste, fn) { return liste.filter(fn).length; }
+function _mvDagilim(liste, fn) {
+  const m = new Map();
+  liste.forEach(x => { const a = String(fn(x) || '').trim(); if (a) m.set(a, (m.get(a) || 0) + 1); });
+  return Array.from(m.entries()).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} (${v})`).join(', ');
+}
+
+// Rapordaki "Yapan Kişi" için: Hizmet Sözleşmeleri'nden o yıl geçerli İG uzmanı / hekim.
+function _mvHizmetPersoneli(yil) {
+  const bas = `${yil}-01-01`, son = `${yil}-12-31`;
+  const gecerli = _mvOku('hizmet_sozlesmeleri').filter(s =>
+    (!s.sozlesmeBaslangicTarihi || s.sozlesmeBaslangicTarihi <= son) && (!s.sozlesmeBitisTarihi || s.sozlesmeBitisTarihi >= bas));
+  const adlar = tur => Array.from(new Set(gecerli.filter(s => s.gorevTuru === tur).map(s => (s.adSoyad || '').trim()).filter(Boolean)));
+  return { uzman: adlar('İG Uzmanı'), hekim: adlar('İşyeri Hekimi') };
+}
+
+function yillikRaporModulOnerileri(yil, meta) {
+  const y = String(yil);
+  const hp = _mvHizmetPersoneli(y);
+  const uzman = (meta && meta.expert) || hp.uzman.join(', ');
+  const hekim = (meta && meta.doctor) || hp.hekim.join(', ');
+  const isgBirimi = uzman ? `${uzman} (İş Güvenliği Uzmanı)` : 'İSG Birimi';
+  const isgVeHekim = [uzman ? `${uzman} (İş Güvenliği Uzmanı)` : '', hekim ? `${hekim} (İşyeri Hekimi)` : ''].filter(Boolean).join(', ') || 'İSG Birimi';
+  const oneriler = [];
+  const ekle = (kaynak, modul, satir) => oneriler.push(Object.assign({ kaynak, modul }, satir));
+
+  // ---- Risk değerlendirmesi ----
+  const riskYili = r => { const n = Number(r.yil); return Number.isFinite(n) && n > 2000 ? Math.floor(n) : Number(String(r.olusturmaTarihi || '').slice(0, 4)); };
+  const riskler = _mvOku('risk_kayitlari').filter(r => r.durum !== 'İptal' && String(riskYili(r)) === y);
+  if (riskler.length) {
+    const donemler = Array.from(new Set(riskler.map(r => String(r.yil || y)))).sort();
+    const yontemler = Array.from(new Set(riskler.map(r => r.yontem === '5x5' ? '5x5 Matris' : 'Fine-Kinney')));
+    const kapali = _mvSay(riskler, r => r.durum === 'Kapalı');
+    const operasyonel = _mvSay(riskler, r => r.durum === 'Operasyonel');
+    const acik = riskler.length - kapali - operasyonel;
+    const bolumSayisi = new Set(riskler.map(r => (r.bolum || '').trim()).filter(Boolean)).size;
+    ekle('risk', 'Risk Değerlendirmesi', {
+      work: 'Risk Değerlendirmesi',
+      date: donemler.length > 1 ? `${y} (${donemler.join(', ')} dönemleri)` : y,
+      person: 'Risk Değerlendirme Ekibi' + (uzman ? ` — ${uzman} (İş Güvenliği Uzmanı)` : ''),
+      repeat: donemler.length,
+      method: `${yontemler.join(' ve ')} yöntemi — İş Sağlığı ve Güvenliği Risk Değerlendirmesi Yönetmeliği`,
+      result: `${bolumSayisi ? bolumSayisi + ' tesis/konuda ' : ''}${riskler.length} risk değerlendirilmiştir. ${kapali} riskin önlemi tamamlanmış, ${operasyonel} risk operasyonel kontrollerle yönetilmekte, ${acik} risk için önlem çalışmaları sürmektedir.`
+    });
+  }
+
+  // ---- Eğitimler (tür bazında) ----
+  // Eğitim modülünün model.js'i bu sayfada yüklü değil — standart tür adları
+  // (egitim/model.js EGITIM_TURLERI ile aynı) + firmaya özel türler.
+  const turler = {
+    temel_isg: 'Temel İSG Eğitimi', is_basi: 'İş Başı Eğitimi', ise_donus: 'İşe Dönüş Eğitimi',
+    acil_durum: 'Acil Durum Ekip Eğitimi', yukseklik: 'Yüksekte Çalışma Eğitimi', kapali_alan: 'Kapalı Alanda Çalışma Eğitimi',
+    is_izni: 'İş İzni Eğitimi', risk_ekip: 'Risk Değerlendirmesi Ekip Eğitimi', myk: 'MYK Belgesi',
+    ilkyardim: 'İlkyardım Sertifikası', forklift: 'Forklift Operatörlük Belgesi', is_makinasi: 'İş Makinası Operatörlük Belgesi'
+  };
+  const firma = typeof aktifFirmaGetir === 'function' ? aktifFirmaGetir() : null;
+  ((firma && firma.ozelEgitimTurleri) || []).forEach(t => { if (t && t.id) turler[t.id] = t.ad; });
+  const egitimler = _mvOku('egitim_kayitlari').filter(e => _mvYilMi(e.tarih, y));
+  const egitimGruplari = new Map();
+  egitimler.forEach(e => { const k = e.egitimTuruId || 'diger'; (egitimGruplari.get(k) || egitimGruplari.set(k, []).get(k)).push(e); });
+  Array.from(egitimGruplari.entries()).sort((a, b) => b[1].length - a[1].length).forEach(([turId, liste]) => {
+    const ad = turler[turId] || (turId === 'diger' ? 'Diğer Eğitimler' : turId);
+    const kisi = new Set(liste.map(e => e.personelId || (e.serbestAd ? 'ad:' + String(e.serbestAd).toLocaleLowerCase('tr') : '')).filter(Boolean)).size || liste.length;
+    const saat = liste.reduce((t, e) => t + (Number(e.saat) || 0), 0);
+    const belgeMi = /belge|sertifika/i.test(ad);
+    ekle('egitim:' + turId, 'Eğitim', {
+      work: ad,
+      date: _mvAralik(liste.map(e => e.tarih), y),
+      person: belgeMi ? 'Yetkili kurum / eğitim kuruluşu' : isgVeHekim,
+      repeat: liste.length,
+      method: belgeMi ? 'Mesleki yeterlilik / belgelendirme mevzuatı' : 'Çalışanların İş Sağlığı ve Güvenliği Eğitimlerinin Usul ve Esasları Hakkında Yönetmelik',
+      result: belgeMi ? `${kisi} çalışanın belgesi kayıt altına alınmıştır.` : `${kisi} çalışana ${ad} verilmiştir${saat ? ` (toplam ${saat} saat)` : ''}.`
+    });
+  });
+
+  // ---- İSG Kurulu / toplantılar ----
+  const toplantilar = _mvOku('kurul_toplantilari').filter(t => _mvYilMi(t.tarih, y) && !['İptal', 'Ertelendi'].includes(t.durum) && (t.durum === 'Tamamlandı' || String(t.tarih) <= bugunIsoMv()));
+  if (toplantilar.length) {
+    const ids = new Set(toplantilar.map(t => t.id));
+    const kararlar = _mvOku('kurul_kararlari').filter(k => ids.has(k.toplantiId) && k.durum !== 'İptal');
+    const tamam = _mvSay(kararlar, k => k.durum === 'Tamamlandı');
+    ekle('kurul', 'Toplantı Yönetimi', {
+      work: 'İş Sağlığı ve Güvenliği Kurulu Toplantıları',
+      date: _mvTarihListesi(toplantilar.map(t => t.tarih), y),
+      person: 'İSG Kurulu' + (uzman ? ` — Sekreter: ${uzman}` : ''),
+      repeat: toplantilar.length,
+      method: 'İş Sağlığı ve Güvenliği Kurulları Hakkında Yönetmelik',
+      result: `${toplantilar.length} kurul toplantısı yapılmıştır.${kararlar.length ? ` Alınan ${kararlar.length} karardan ${tamam} adedi tamamlanmış, ${kararlar.length - tamam} adedinin takibi sürmektedir.` : ''}`
+    });
+  }
+
+  // ---- Acil durum tatbikatları ----
+  const tatbikatlar = _mvOku('acil_durum_tatbikatlari').filter(t => _mvYilMi(t.gerceklesmeTarihi, y) && t.durum !== 'İptal');
+  if (tatbikatlar.length) {
+    const katilim = tatbikatlar.reduce((t, x) => t + (Number(x.katilimciSayisi) || 0), 0);
+    ekle('tatbikat', 'Acil Durum', {
+      work: 'Acil Durum Tatbikatları',
+      date: _mvTarihListesi(tatbikatlar.map(t => t.gerceklesmeTarihi), y),
+      person: 'Acil Durum Ekipleri — ' + isgBirimi,
+      repeat: tatbikatlar.length,
+      method: 'İşyerlerinde Acil Durumlar Hakkında Yönetmelik (md. 13)',
+      result: `${tatbikatlar.length} tatbikat yapılmıştır: ${_mvDagilim(tatbikatlar, t => t.tur)}.${katilim ? ` Toplam ${katilim} katılımcı.` : ''} Tatbikat bulguları değerlendirilerek aksiyonlar belirlenmiştir.`
+    });
+  }
+
+  // ---- Periyodik kontroller ----
+  const kontroller = _mvOku('periyodik_kontroller').filter(k => _mvYilMi(k.kontrolTarihi, y));
+  if (kontroller.length) {
+    const ekipmanlar = _mvOku('periyodik_ekipmanlar').reduce((m, e) => (m[e.id] = e, m), {});
+    const ekipmanSayisi = new Set(kontroller.map(k => k.ekipmanId)).size;
+    const uygunDegil = _mvSay(kontroller, k => k.sonuc === 'Uygun Değil');
+    const sartli = _mvSay(kontroller, k => k.sonuc === 'Şartlı Uygun');
+    const firmalar = Array.from(new Set(kontroller.map(k => (k.firma || '').trim()).filter(Boolean)));
+    ekle('periyodik', 'Periyodik Kontrol', {
+      work: 'İş Ekipmanlarının Periyodik Kontrolleri',
+      date: _mvAralik(kontroller.map(k => k.kontrolTarihi), y),
+      person: firmalar.length ? firmalar.slice(0, 3).join(', ') + (firmalar.length > 3 ? ' vd.' : '') + ' (yetkili kontrol firması)' : 'Yetkili kişi / kuruluş',
+      repeat: kontroller.length,
+      method: 'İş Ekipmanlarının Kullanımında Sağlık ve Güvenlik Şartları Yönetmeliği (Ek-III)',
+      result: `${ekipmanSayisi} ekipmanın ${kontroller.length} periyodik kontrolü yapılmıştır (${_mvDagilim(kontroller, k => (ekipmanlar[k.ekipmanId] || {}).kategori) || 'çeşitli ekipmanlar'}). ${uygunDegil ? `${uygunDegil} kontrolde uygunsuzluk tespit edilmiş, giderilmesi için takip edilmektedir.` : 'Uygun değil sonucu çıkan ekipman bulunmamaktadır.'}${sartli ? ` ${sartli} kontrol şartlı uygundur.` : ''}`
+    });
+  }
+
+  // ---- İş kazaları ve ramak kala ----
+  const KAZA = ['Kayıp Gün (LTI)', 'Kısıtlı İş / Transfer (DART)', 'Tıbbi Tedavi', 'Ölüm'];
+  const olaylar = _mvOku('olay_kaza_kayitlari').filter(k => _mvYilMi(k.kazaTarihi, y));
+  const kazalar = olaylar.filter(k => KAZA.includes(k.olayTipi));
+  const ramakKala = _mvSay(olaylar, k => k.olayTipi === 'Ramak Kala');
+  if (kazalar.length || ramakKala) {
+    const kayipGunlu = _mvSay(kazalar, k => k.olayTipi !== 'Ölüm' && (k.olayTipi === 'Kayıp Gün (LTI)' || Number(k.kayipGun) > 0));
+    const gun = kazalar.reduce((t, k) => t + (Number(k.kayipGun) || 0), 0);
+    ekle('kaza', 'Olay / Kaza', {
+      work: 'İş Kazası ve Ramak Kala Olaylarının Araştırılması',
+      date: `01.01.${y} - 31.12.${y}`,
+      person: isgVeHekim,
+      repeat: kazalar.length + ramakKala,
+      method: 'Olay yeri incelemesi ve kök neden analizi — 6331 sayılı Kanun md. 14',
+      result: `${kazalar.length} iş kazası (${kayipGunlu} kayıp günlü, toplam ${gun} iş günü kaybı) ve ${ramakKala} ramak kala olayı kayıt altına alınmış, araştırılmış ve düzeltici faaliyetler belirlenmiştir.`
+    });
+  }
+
+  // ---- Uygunsuzluk / DÖF ----
+  const uygunsuzluklar = _mvOku('uygunsuzluk_kayitlari').filter(k => _mvYilMi(k.bildirimTarihi || k.olusturmaTarihi, y) && k.durum !== 'İptal');
+  if (uygunsuzluklar.length) {
+    const kapali = _mvSay(uygunsuzluklar, k => k.durum === 'Kapalı');
+    ekle('uygunsuzluk', 'Uygunsuzluk', {
+      work: 'Saha Gözetimi — Uygunsuzlukların Tespiti ve Düzeltici / Önleyici Faaliyetler',
+      date: `01.01.${y} - 31.12.${y}`,
+      person: isgBirimi,
+      repeat: uygunsuzluklar.length,
+      method: 'Saha gözetimi, uygunsuzluk bildirimi ve DÖF takibi — 6331 sayılı Kanun md. 8',
+      result: `${uygunsuzluklar.length} uygunsuzluk tespit edilerek ilgili birimlere bildirilmiştir; ${kapali} adedi kapatılmış, ${uygunsuzluklar.length - kapali} adedinin takibi sürmektedir.`
+    });
+  }
+
+  // ---- Saha denetimleri ----
+  const sahaDenetim = _mvOku('saha_denetimleri').filter(d => _mvYilMi(d.tarih, y));
+  const lokasyonDenetim = _mvOku('saha_lokasyon_denetimleri').filter(d => _mvYilMi(d.tarih, y));
+  if (sahaDenetim.length || lokasyonDenetim.length) {
+    const lokSayisi = lokasyonDenetim.reduce((t, d) => t + ((d.ziyaretler || []).length), 0);
+    ekle('saha', 'Saha Denetim', {
+      work: 'Saha Kontrolleri (İSG Denetimleri)',
+      date: _mvAralik(sahaDenetim.map(d => d.tarih).concat(lokasyonDenetim.map(d => d.tarih)), y),
+      person: isgBirimi,
+      repeat: sahaDenetim.length + lokasyonDenetim.length,
+      method: 'Kontrol listeleri ile saha kontrolü',
+      result: `${sahaDenetim.length + lokasyonDenetim.length} saha kontrolü yapılmıştır${lokSayisi ? ` (lokasyon bazlı kontrollerde ${lokSayisi} lokasyon)` : ''}; tespit edilen uygunsuzluklar DÖF sürecine aktarılmıştır.`
+    });
+  }
+
+  // ---- Tespit ve öneri defteri ----
+  const tespitler = _mvOku('tespit_oneri_kayitlari').filter(k => _mvYilMi(k.tespitTarihi, y));
+  if (tespitler.length) {
+    const kapanan = _mvSay(tespitler, k => !!k.kapanisTarihi);
+    ekle('tespit', 'Tespit ve Öneri Defteri', {
+      work: 'Tespit ve Öneri Defterine Yazılan Hususlar',
+      date: `01.01.${y} - 31.12.${y}`,
+      person: isgVeHekim,
+      repeat: tespitler.length,
+      method: 'İş Güvenliği Uzmanlarının / İşyeri Hekimlerinin Görev, Yetki ve Sorumlulukları Hakkında Yönetmelik',
+      result: `${tespitler.length} tespit ve öneri deftere yazılarak işverene bildirilmiştir; ${kapanan} adedi kapatılmıştır.`
+    });
+  }
+
+  // ---- KKD ----
+  const zimmetler = _mvOku('kkd_zimmetler').filter(z => _mvYilMi(z.degisimTarihi || z.olusturmaTarihi, y));
+  const ihlaller = _mvOku('kkd_ihlaller').filter(i => _mvYilMi(i.tarih, y));
+  if (zimmetler.length || ihlaller.length) {
+    const kisi = new Set(zimmetler.map(z => z.personelId || z.personelAdi).filter(Boolean)).size;
+    ekle('kkd', 'KKD Takibi', {
+      work: 'Kişisel Koruyucu Donanım Temini ve Kullanım Kontrolü',
+      date: `01.01.${y} - 31.12.${y}`,
+      person: isgBirimi,
+      repeat: zimmetler.length + ihlaller.length,
+      method: 'Kişisel Koruyucu Donanımların İşyerlerinde Kullanılması Hakkında Yönetmelik',
+      result: `${zimmetler.length ? `${kisi} çalışana ${zimmetler.length} KKD zimmetlenmiştir.` : ''}${ihlaller.length ? ` ${ihlaller.length} KKD kullanım ihlali tespit edilerek gerekli işlem yapılmıştır.` : ''}`.trim()
+    });
+  }
+
+  // ---- İş izinleri ----
+  const izinler = _mvOku('is_izinleri').filter(i => _mvYilMi(i.baslangic || i.olusturmaTarihi, y) && !['Taslak', 'İptal', 'Reddedildi'].includes(i.durum));
+  if (izinler.length) {
+    ekle('isizni', 'İş İzinleri', {
+      work: 'Tehlikeli İşler için Çalışma İzinleri',
+      date: `01.01.${y} - 31.12.${y}`,
+      person: isgBirimi + ' ve ilgili birim sorumluları',
+      repeat: izinler.length,
+      method: 'İş izni sistemi (sıcak çalışma, yüksekte çalışma, kapalı alan vb.)',
+      result: `${izinler.length} iş izni düzenlenmiştir: ${_mvDagilim(izinler, i => i.izinTuru)}.`
+    });
+  }
+
+  // ---- Kimyasal envanteri ----
+  const kimyasallar = _mvOku('kimyasal_envanteri').filter(k => !['İptal', 'Kullanım Dışı'].includes(k.durum));
+  if (kimyasallar.length) {
+    const proses = _mvSay(kimyasallar, k => /Proseste/.test(k.kaynakTuru || ''));
+    const depo = kimyasallar.length - proses;
+    const sdsli = _mvSay(kimyasallar, k => !/Proseste/.test(k.kaynakTuru || '') && k.sdsRevizyonTarihi);
+    ekle('kimyasal', 'Kimyasal', {
+      work: 'Kimyasal Envanterinin ve Güvenlik Bilgi Formlarının Takibi',
+      date: `31.12.${y} itibarıyla`,
+      person: isgBirimi,
+      repeat: 1,
+      method: 'Kimyasal Maddelerle Çalışmalarda Sağlık ve Güvenlik Önlemleri Hakkında Yönetmelik; GBF Yönetmeliği',
+      result: `Envanterde ${depo} kimyasal${proses ? ` ve proseste oluşan ${proses} ara ürün/emisyon` : ''} kayıtlıdır; ${depo ? `${sdsli} kimyasalın GBF/SDS'i mevcuttur.` : ''}`
+    });
+  }
+
+  // ---- Yükleniciler ----
+  const ykFirmalar = _mvOku('yuklenici_firmalari').filter(f => !f.pasif);
+  const ykKisiler = _mvOku('yuklenici_kisileri').filter(k => !k.pasif);
+  if (ykFirmalar.length || ykKisiler.length) {
+    ekle('yuklenici', 'Yüklenici', {
+      work: 'Yüklenici (Alt İşveren) Firmaların İSG Evrak ve Uygunluk Kontrolleri',
+      date: `01.01.${y} - 31.12.${y}`,
+      person: isgBirimi,
+      repeat: ykKisiler.length || ykFirmalar.length,
+      method: '6331 sayılı Kanun md. 23 — işverenler arası iş birliği ve koordinasyon',
+      result: `${ykFirmalar.length} yüklenici firma ve ${ykKisiler.length} yüklenici personelinin İSG evrakları (sağlık raporu, İSG eğitimi, SGK vb.) kontrol edilerek işyerine giriş uygunlukları takip edilmiştir.`
+    });
+  }
+
+  return { oneriler, hizmetPersoneli: hp };
+}
+
+function bugunIsoMv() { return new Date().toISOString().slice(0, 10); }
+
+// Seçilen önerileri rapora işler: aynı kaynaktaki satır varsa güncellenir, yoksa eklenir.
+// metaDoldur: rapordaki İG uzmanı / hekim alanı boşsa Hizmet Sözleşmeleri'nden doldurulur.
+// Modül sayfalarında (Yıllık Özet penceresi) yillik-plan dosyaları yüklü değil:
+// rapor doğrudan tenantAnahtar('yillik_degerlendirme_raporu') belgesine
+// (yillik-plan/repository.js ile aynı şekil: { "<yıl>": { meta, rows } }) yazılır.
+function _yoRaporGetir(yil) {
+  if (typeof raporYilGetir === 'function') return raporYilGetir(yil);
+  return (oku(tenantAnahtar('yillik_degerlendirme_raporu'), {}) || {})[yil] || null;
+}
+function _yoRaporKaydet(yil, rapor) {
+  if (typeof raporYilKaydet === 'function') return raporYilKaydet(yil, rapor);
+  const tumu = oku(tenantAnahtar('yillik_degerlendirme_raporu'), {}) || {};
+  tumu[yil] = rapor;
+  yaz(tenantAnahtar('yillik_degerlendirme_raporu'), tumu);
+}
+function _yoBosMeta() {
+  if (typeof bosRaporMeta === 'function') return bosRaporMeta();
+  const firma = typeof aktifFirmaGetir === 'function' ? aktifFirmaGetir() : null;
+  return { company: (firma && firma.ad) || '', sgk: '', sector: '', address: '', phone: '', email: '', male: 0, female: 0, young: 0, child: 0, expert: '', doctor: '', employer: '' };
+}
+
+function yillikRaporModulVerisiniUygula(yil, secilenler, hizmetPersoneli, metaDoldur) {
+  yil = String(yil);
+  const rapor = _yoRaporGetir(yil) || { meta: _yoBosMeta(), rows: [] };
+  rapor.rows = Array.isArray(rapor.rows) ? rapor.rows : [];
+  rapor.meta = rapor.meta || _yoBosMeta();
+  let eklenen = 0, guncellenen = 0;
+  secilenler.forEach(o => {
+    const alanlar = { work: o.work, date: o.date, person: o.person, repeat: o.repeat, method: o.method, result: o.result, kaynak: o.kaynak };
+    const mevcut = rapor.rows.find(r => r.kaynak && r.kaynak === o.kaynak);
+    if (mevcut) { Object.assign(mevcut, alanlar); guncellenen++; }
+    else { rapor.rows.push(Object.assign({ id: rastgeleId() }, alanlar)); eklenen++; }
+  });
+  const metaDolan = [];
+  if (metaDoldur && hizmetPersoneli) {
+    if (!rapor.meta.expert && hizmetPersoneli.uzman.length) { rapor.meta.expert = hizmetPersoneli.uzman.join(', '); metaDolan.push('İG Uzmanı'); }
+    if (!rapor.meta.doctor && hizmetPersoneli.hekim.length) { rapor.meta.doctor = hizmetPersoneli.hekim.join(', '); metaDolan.push('İşyeri Hekimi'); }
+  }
+  _yoRaporKaydet(yil, rapor);
+  return { eklenen, guncellenen, metaDolan };
+}
+
+
+// ==================== MODÜL "📊 YILLIK ÖZET" PENCERESİ ====================
+// Kullanıcı isteği (2026-12-02): "her modülün yıllık özet bilgilerinin raporu
+// olmalı, modülün üstünde bir butonla açılmalı (Dokümanlar butonunun yanında),
+// oradan alıp yıllık değerlendirmeye yazacağım şekilde" + "grafikler vs olmalı".
+
+const _YO_AYLAR = ['Oca', 'Şub', 'Mar', 'Nis', 'May', 'Haz', 'Tem', 'Ağu', 'Eyl', 'Eki', 'Kas', 'Ara'];
+function _yoAylik(liste, tarihFn, yil) {
+  const s = new Array(12).fill(0);
+  liste.forEach(x => { const t = String(tarihFn(x) || ''); if (t.slice(0, 4) === String(yil)) { const a = Number(t.slice(5, 7)); if (a >= 1 && a <= 12) s[a - 1]++; } });
+  return s;
+}
+function _yoDag(liste, fn, n) {
+  const m = new Map();
+  liste.forEach(x => { const a = String(fn(x) || '').trim(); if (a) m.set(a, (m.get(a) || 0) + 1); });
+  return Array.from(m.entries()).sort((a, b) => b[1] - a[1]).slice(0, n || 10).map(([etiket, sayi]) => ({ etiket, sayi }));
+}
+
+// Modül klasörü → özet. veri(yil) = { kpi: [{etiket, deger}], aylik: {baslik, sayilar}, dagilimlar: [{baslik, liste}] }
+const _YO_MODULLER = {
+  'risk': { ad: 'Risk Değerlendirmesi', kaynak: k => k === 'risk', veri: y => {
+    const riskYili = r => { const n = Number(r.yil); return Number.isFinite(n) && n > 2000 ? Math.floor(n) : Number(String(r.olusturmaTarihi || '').slice(0, 4)); };
+    const l = _mvOku('risk_kayitlari').filter(r => r.durum !== 'İptal' && String(riskYili(r)) === String(y));
+    return { kpi: [['Değerlendirilen risk', l.length], ['Kapalı', _mvSay(l, r => r.durum === 'Kapalı')], ['Operasyonel', _mvSay(l, r => r.durum === 'Operasyonel')], ['Açık / devam eden', _mvSay(l, r => !['Kapalı', 'Operasyonel'].includes(r.durum))]],
+      dagilimlar: [{ baslik: 'Durumlara göre riskler', liste: _yoDag(l, r => r.durum) }, { baslik: 'Tesis / konuya göre riskler', liste: _yoDag(l, r => r.bolum, 12) }] };
+  } },
+  'egitim': { ad: 'Eğitim', kaynak: k => k.startsWith('egitim:'), veri: y => {
+    const l = _mvOku('egitim_kayitlari').filter(e => _mvYilMi(e.tarih, y));
+    const turAd = {}; (yillikRaporModulOnerileri(y, {}).oneriler || []).filter(o => o.kaynak.startsWith('egitim:')).forEach(o => { turAd[o.kaynak.slice(7)] = o.work; });
+    const kisi = new Set(l.map(e => e.personelId || (e.serbestAd ? 'ad:' + e.serbestAd : '')).filter(Boolean)).size;
+    return { kpi: [['Eğitim kaydı', l.length], ['Eğitim alan kişi', kisi], ['Toplam saat', l.reduce((t, e) => t + (Number(e.saat) || 0), 0)], ['Eğitim türü', new Set(l.map(e => e.egitimTuruId)).size]],
+      aylik: { baslik: 'Aylara göre eğitim kaydı', sayilar: _yoAylik(l, e => e.tarih, y) },
+      dagilimlar: [{ baslik: 'Eğitim türlerine göre', liste: _yoDag(l, e => turAd[e.egitimTuruId] || e.egitimTuruId, 12) }] };
+  } },
+  'kurul': { ad: 'Toplantı Yönetimi', kaynak: k => k === 'kurul', veri: y => {
+    const t = _mvOku('kurul_toplantilari').filter(x => _mvYilMi(x.tarih, y) && !['İptal', 'Ertelendi'].includes(x.durum));
+    const ids = new Set(t.map(x => x.id));
+    const k = _mvOku('kurul_kararlari').filter(x => ids.has(x.toplantiId) && x.durum !== 'İptal');
+    return { kpi: [['Toplantı', t.length], ['Karar', k.length], ['Tamamlanan karar', _mvSay(k, x => x.durum === 'Tamamlandı')], ['Açık karar', _mvSay(k, x => x.durum !== 'Tamamlandı')]],
+      aylik: { baslik: 'Aylara göre toplantı', sayilar: _yoAylik(t, x => x.tarih, y) },
+      dagilimlar: [{ baslik: 'Kararların durumu', liste: _yoDag(k, x => x.durum) }] };
+  } },
+  'acil-durum': { ad: 'Acil Durum', kaynak: k => k === 'tatbikat', veri: y => {
+    const l = _mvOku('acil_durum_tatbikatlari').filter(t => _mvYilMi(t.gerceklesmeTarihi, y) && t.durum !== 'İptal');
+    return { kpi: [['Tatbikat', l.length], ['Toplam katılımcı', l.reduce((t, x) => t + (Number(x.katilimciSayisi) || 0), 0)], ['Tatbikat türü', new Set(l.map(x => x.tur)).size]],
+      aylik: { baslik: 'Aylara göre tatbikat', sayilar: _yoAylik(l, x => x.gerceklesmeTarihi, y) },
+      dagilimlar: [{ baslik: 'Tatbikat türleri', liste: _yoDag(l, x => x.tur) }] };
+  } },
+  'periyodik-kontrol': { ad: 'Periyodik Kontrol', kaynak: k => k === 'periyodik', veri: y => {
+    const l = _mvOku('periyodik_kontroller').filter(k => _mvYilMi(k.kontrolTarihi, y));
+    const ek = _mvOku('periyodik_ekipmanlar').reduce((m, e) => (m[e.id] = e, m), {});
+    return { kpi: [['Kontrol', l.length], ['Ekipman', new Set(l.map(k => k.ekipmanId)).size], ['Uygun', _mvSay(l, k => k.sonuc === 'Uygun')], ['Uygun değil', _mvSay(l, k => k.sonuc === 'Uygun Değil')]],
+      aylik: { baslik: 'Aylara göre periyodik kontrol', sayilar: _yoAylik(l, k => k.kontrolTarihi, y) },
+      dagilimlar: [{ baslik: 'Kontrol sonuçları', liste: _yoDag(l, k => k.sonuc) }, { baslik: 'Ekipman kategorileri', liste: _yoDag(l, k => (ek[k.ekipmanId] || {}).kategori, 12) }] };
+  } },
+  'olay-kaza': { ad: 'Olay / Kaza', kaynak: k => k === 'kaza', veri: y => {
+    const KAZA = ['Kayıp Gün (LTI)', 'Kısıtlı İş / Transfer (DART)', 'Tıbbi Tedavi', 'Ölüm'];
+    const o = _mvOku('olay_kaza_kayitlari').filter(k => _mvYilMi(k.kazaTarihi, y));
+    const kz = o.filter(k => KAZA.includes(k.olayTipi));
+    const tipAd = t => ({ 'Kayıp Gün (LTI)': 'Kayıp günlü kaza', 'Kısıtlı İş / Transfer (DART)': 'Kısıtlı iş / görev değişikliği', 'Ölüm': 'İş kazası' }[t] || t);
+    return { kpi: [['İş kazası', kz.length], ['Kayıp günlü kaza', _mvSay(kz, k => k.olayTipi !== 'Ölüm' && (k.olayTipi === 'Kayıp Gün (LTI)' || Number(k.kayipGun) > 0))], ['İş günü kaybı', kz.reduce((t, k) => t + (Number(k.kayipGun) || 0), 0)], ['Ramak kala', _mvSay(o, k => k.olayTipi === 'Ramak Kala')]],
+      aylik: { baslik: 'Aylara göre iş kazası', sayilar: _yoAylik(kz, k => k.kazaTarihi, y) },
+      dagilimlar: [{ baslik: 'Olay türleri', liste: _yoDag(o, k => tipAd(k.olayTipi)) }, { baslik: 'Kazaların bölümü', liste: _yoDag(kz, k => k.kazaBolumu || k.bolum, 12) }] };
+  } },
+  'uygunsuzluk': { ad: 'Uygunsuzluk', kaynak: k => k === 'uygunsuzluk', veri: y => {
+    const l = _mvOku('uygunsuzluk_kayitlari').filter(k => _mvYilMi(k.bildirimTarihi || k.olusturmaTarihi, y) && k.durum !== 'İptal');
+    return { kpi: [['Uygunsuzluk', l.length], ['Kapalı', _mvSay(l, k => k.durum === 'Kapalı')], ['Açık / devam eden', _mvSay(l, k => k.durum !== 'Kapalı')]],
+      aylik: { baslik: 'Aylara göre tespit edilen uygunsuzluk', sayilar: _yoAylik(l, k => k.bildirimTarihi || k.olusturmaTarihi, y) },
+      dagilimlar: [{ baslik: 'Risk seviyesine göre', liste: _yoDag(l, k => k.riskSeviyesi) }, { baslik: 'Bölüme göre', liste: _yoDag(l, k => k.bolum, 12) }] };
+  } },
+  'saha-denetim': { ad: 'Saha Denetim', kaynak: k => k === 'saha', veri: y => {
+    const s = _mvOku('saha_denetimleri').filter(d => _mvYilMi(d.tarih, y));
+    const l = _mvOku('saha_lokasyon_denetimleri').filter(d => _mvYilMi(d.tarih, y));
+    return { kpi: [['Saha kontrolü', s.length + l.length], ['Konu bazlı', s.length], ['Lokasyon bazlı', l.length], ['Kontrol edilen lokasyon', l.reduce((t, d) => t + ((d.ziyaretler || []).length), 0)]],
+      aylik: { baslik: 'Aylara göre saha kontrolü', sayilar: _yoAylik(s.concat(l), d => d.tarih, y) },
+      dagilimlar: [{ baslik: 'Kontrol türleri', liste: _yoDag(s, d => d.denetimTuru).concat(l.length ? [{ etiket: 'Lokasyon bazlı kontrol', sayi: l.length }] : []) }] };
+  } },
+  'tespit-oneri': { ad: 'Tespit ve Öneri Defteri', kaynak: k => k === 'tespit', veri: y => {
+    const l = _mvOku('tespit_oneri_kayitlari').filter(k => _mvYilMi(k.tespitTarihi, y));
+    return { kpi: [['Tespit / öneri', l.length], ['Kapatılan', _mvSay(l, k => !!k.kapanisTarihi)], ['Açık', _mvSay(l, k => !k.kapanisTarihi)]],
+      aylik: { baslik: 'Aylara göre deftere yazılan', sayilar: _yoAylik(l, k => k.tespitTarihi, y) },
+      dagilimlar: [{ baslik: 'Önceliğe göre', liste: _yoDag(l, k => k.oncelik) }, { baslik: 'Bölüme göre', liste: _yoDag(l, k => k.bolum, 12) }] };
+  } },
+  'kkd': { ad: 'KKD Takibi', kaynak: k => k === 'kkd', veri: y => {
+    const z = _mvOku('kkd_zimmetler').filter(x => _mvYilMi(x.degisimTarihi || x.olusturmaTarihi, y));
+    const i = _mvOku('kkd_ihlaller').filter(x => _mvYilMi(x.tarih, y));
+    return { kpi: [['KKD zimmeti', z.length], ['Zimmet verilen kişi', new Set(z.map(x => x.personelId || x.personelAdi).filter(Boolean)).size], ['KKD ihlali', i.length]],
+      aylik: { baslik: 'Aylara göre KKD zimmeti', sayilar: _yoAylik(z, x => x.degisimTarihi || x.olusturmaTarihi, y) },
+      dagilimlar: [{ baslik: 'Zimmetlenen KKD', liste: _yoDag(z, x => x.kkdAdi, 12) }, { baslik: 'İhlal edilen KKD', liste: _yoDag(i, x => x.kkd) }] };
+  } },
+  'is-izni': { ad: 'İş İzinleri', kaynak: k => k === 'isizni', veri: y => {
+    const l = _mvOku('is_izinleri').filter(i => _mvYilMi(i.baslangic || i.olusturmaTarihi, y) && !['Taslak', 'İptal', 'Reddedildi'].includes(i.durum));
+    return { kpi: [['İş izni', l.length], ['Kapatılan', _mvSay(l, i => i.durum === 'Kapalı')], ['İzin türü', new Set(l.map(i => i.izinTuru)).size]],
+      aylik: { baslik: 'Aylara göre iş izni', sayilar: _yoAylik(l, i => i.baslangic || i.olusturmaTarihi, y) },
+      dagilimlar: [{ baslik: 'İzin türleri', liste: _yoDag(l, i => i.izinTuru) }] };
+  } },
+  'kimyasal': { ad: 'Kimyasal', kaynak: k => k === 'kimyasal', veri: () => {
+    const l = _mvOku('kimyasal_envanteri').filter(k => !['İptal', 'Kullanım Dışı'].includes(k.durum));
+    const proses = k => /Proseste/.test(k.kaynakTuru || '');
+    return { kpi: [['Kimyasal', _mvSay(l, k => !proses(k))], ['Proseste oluşan', _mvSay(l, proses)], ['GBF/SDS mevcut', _mvSay(l, k => !proses(k) && k.sdsRevizyonTarihi)], ['Kritik / yüksek risk', _mvSay(l, k => ['Kritik', 'Yüksek'].includes(k.riskSeviyesi))]],
+      dagilimlar: [{ baslik: 'Risk seviyesine göre', liste: _yoDag(l, k => k.riskSeviyesi) }, { baslik: 'Bölüme göre', liste: _yoDag(l, k => k.bolum, 12) }] };
+  } },
+  // Kullanıcı isteği: "personel modülünde hangi sicilde kaç kişi olduğu yazsın".
+  // Çalışan sayısı yıl sonu (içinde bulunulan yılda bugün) itibarıyladır.
+  'personel': { ad: 'Personel', kaynak: () => false, satirsiz: true, veri: y => {
+    const bugun = new Date().toISOString().slice(0, 10);
+    const sinir = String(y) === bugun.slice(0, 4) ? bugun : `${y}-12-31`;
+    const tum = _mvOku('personel');
+    const calisan = tum.filter(p => (!p.iseGirisTarihi || String(p.iseGirisTarihi).slice(0, 10) <= sinir) && (!p.istenCikisTarihi || String(p.istenCikisTarihi).slice(0, 10) > sinir));
+    return { kpi: [[`Çalışan (${sinir.split('-').reverse().join('.')} itibarıyla)`, calisan.length], ['Yıl içinde işe giren', _mvSay(tum, p => _mvYilMi(p.iseGirisTarihi, y))], ['Yıl içinde ayrılan', _mvSay(tum, p => _mvYilMi(p.istenCikisTarihi, y))], ['İşyeri sicili', new Set(calisan.map(p => (p.isveren || '').trim()).filter(Boolean)).size]],
+      tablo: { baslik: 'İşyeri siciline göre çalışan sayısı', sutun: 'İşyeri Sicili', liste: _yoDag(calisan, p => p.isveren || 'Belirtilmemiş', 50) },
+      aylik: { baslik: 'Aylara göre işe giriş', sayilar: _yoAylik(tum, p => p.iseGirisTarihi, y) },
+      dagilimlar: [{ baslik: 'İşyeri siciline göre çalışan', liste: _yoDag(calisan, p => p.isveren || 'Belirtilmemiş', 15) }, { baslik: 'Bölüme göre çalışan', liste: _yoDag(calisan, p => p.bolum, 15) }] };
+  } },
+  'yuklenici': { ad: 'Yüklenici', kaynak: k => k === 'yuklenici', veri: () => {
+    const f = _mvOku('yuklenici_firmalari').filter(x => !x.pasif);
+    const p = _mvOku('yuklenici_kisileri').filter(x => !x.pasif);
+    return { kpi: [['Yüklenici firma', f.length], ['Yüklenici personel', p.length], ['İlk giriş (eğitim verilecek)', _mvSay(p, x => x.ilkGiris)]],
+      dagilimlar: [{ baslik: 'Firmalara göre personel', liste: _yoDag(p, x => x.firmaAdi, 12) }] };
+  } }
+};
+
+function _yoModulAnahtari() {
+  const m = location.pathname.match(/\/modules\/([^/]+)\//);
+  return m ? decodeURIComponent(m[1]) : '';
+}
+function yillikOzetModulVarMi() { return !!_YO_MODULLER[_yoModulAnahtari()]; }
+
+// ---- Grafikler (canvas → PNG; Word'e kopyalanabilir / indirilebilir) ----
+const _YO_RENKLER = ['#1d4ed8', '#dc2626', '#16a34a', '#f59e0b', '#7c3aed', '#0891b2', '#db2777', '#65a30d', '#ea580c', '#475569', '#0ea5e9', '#a16207'];
+function _yoAylikGrafik(baslik, sayilar) {
+  const G = 1200, Y = 460, c = document.createElement('canvas'); c.width = G; c.height = Y;
+  const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, G, Y);
+  x.fillStyle = '#0f172a'; x.font = 'bold 30px Arial'; x.fillText(baslik, 40, 50);
+  const sol = 50, alt = 70, ust = 100, gen = G - sol - 30, yuk = Y - ust - alt;
+  const tavan = Math.max(1, ...sayilar) * 1.15;
+  const kolon = gen / 12;
+  x.strokeStyle = '#e2e8f0'; x.lineWidth = 2; x.beginPath(); x.moveTo(sol, ust + yuk); x.lineTo(sol + gen, ust + yuk); x.stroke();
+  sayilar.forEach((s, i) => {
+    const h = (s / tavan) * yuk, bx = sol + i * kolon + kolon * 0.18, bw = kolon * 0.64;
+    x.fillStyle = s ? '#1d4ed8' : '#cbd5e1'; x.fillRect(bx, ust + yuk - Math.max(h, s ? 4 : 2), bw, Math.max(h, s ? 4 : 2));
+    x.textAlign = 'center';
+    if (s) { x.fillStyle = '#0f172a'; x.font = 'bold 24px Arial'; x.fillText(String(s), bx + bw / 2, ust + yuk - h - 10); }
+    x.fillStyle = '#475569'; x.font = '22px Arial'; x.fillText(_YO_AYLAR[i], bx + bw / 2, ust + yuk + 34);
+  });
+  x.textAlign = 'left'; x.fillStyle = '#64748b'; x.font = '20px Arial'; x.fillText('Toplam: ' + sayilar.reduce((a, b) => a + b, 0), sol, Y - 14);
+  return c.toDataURL('image/png');
+}
+function _yoYatayGrafik(baslik, liste) {
+  const satir = 44, G = 1200, ust = 80, Y = ust + Math.max(1, liste.length) * satir + 30;
+  const c = document.createElement('canvas'); c.width = G; c.height = Y;
+  const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, G, Y);
+  x.fillStyle = '#0f172a'; x.font = 'bold 30px Arial'; x.fillText(baslik, 40, 50);
+  if (!liste.length) { x.fillStyle = '#64748b'; x.font = '22px Arial'; x.fillText('Kayıt yok', 40, ust + 30); return c.toDataURL('image/png'); }
+  const toplam = liste.reduce((t, l) => t + l.sayi, 0), maks = Math.max(...liste.map(l => l.sayi));
+  const etiketG = 420, cubukX = 40 + etiketG + 10, cubukG = G - cubukX - 140;
+  liste.forEach((l, i) => {
+    const y = ust + i * satir;
+    x.fillStyle = '#334155'; x.font = '22px Arial'; x.textAlign = 'left';
+    let e = l.etiket; while (x.measureText(e).width > etiketG && e.length > 4) e = e.slice(0, -2); if (e !== l.etiket) e = e.trimEnd() + '…';
+    x.fillText(e, 40, y + 28);
+    x.fillStyle = _YO_RENKLER[i % _YO_RENKLER.length]; x.fillRect(cubukX, y + 8, Math.max(4, (l.sayi / maks) * cubukG), satir - 16);
+    x.fillStyle = '#0f172a'; x.font = 'bold 22px Arial'; x.fillText(`${l.sayi}  (%${Math.round(l.sayi * 100 / toplam)})`, cubukX + Math.max(4, (l.sayi / maks) * cubukG) + 12, y + 28);
+  });
+  return c.toDataURL('image/png');
+}
+
+function _yoK(v) { return String(v ?? '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m])); }
+
+let _yoSonSatirlar = [];
+let _yoSonHizmet = null;
+function _yoPencereKur() {
+  if (document.getElementById('yoKatman')) return;
+  const k = document.createElement('div');
+  k.className = 'modal-katman'; k.id = 'yoKatman';
+  k.innerHTML = `
+    <div class="modal-kutu" style="max-width:1000px; position:relative;">
+      <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin-bottom:6px;">
+        <h3 style="margin:0; flex:1;" id="yoBaslik">📊 Yıllık Özet</h3>
+        <label style="font-size:13px; font-weight:600; margin:0;">Yıl <select id="yoYil" style="width:auto; display:inline-block; margin:0 0 0 6px;"></select></label>
+        <button type="button" class="tablo-buton" id="yoKapatX">✕</button>
+      </div>
+      <div id="yoIcerik" style="max-height:70vh; overflow:auto;"></div>
+      <div class="modal-eylemler" style="flex-wrap:wrap;">
+        <span id="yoBilgi" style="font-size:12.5px; color:#15803d; margin-right:auto;"></span>
+        <button type="button" class="ikincil" id="yoKopyala" style="width:auto;">📋 Metni Kopyala</button>
+        <button type="button" class="ikincil" id="yoYazdir" style="width:auto;">🖨️ Yazdır</button>
+        <button type="button" class="birincil" id="yoEkle" style="width:auto;" title="Bu özet satırını Yıllık Değerlendirme ve Planlama > Yıllık Değerlendirme Raporu'na ekler (varsa günceller)">➕ Yıllık Değerlendirmeye Ekle</button>
+      </div>
+    </div>`;
+  document.body.appendChild(k);
+  const buYil = new Date().getFullYear();
+  // Kullanıcı isteği: "yıl yıl ayrı seçme yapabileyim" — son 5 yıl + gelecek yıl.
+  const yillar = []; for (let y = buYil + 1; y >= buYil - 5; y--) yillar.push(y);
+  document.getElementById('yoYil').innerHTML = yillar.map(y => `<option ${y === buYil ? 'selected' : ''}>${y}</option>`).join('');
+  document.getElementById('yoYil').addEventListener('change', _yoCiz);
+  document.getElementById('yoKapatX').addEventListener('click', () => k.classList.remove('acik'));
+  document.getElementById('yoKopyala').addEventListener('click', _yoKopyala);
+  document.getElementById('yoYazdir').addEventListener('click', _yoYazdir);
+  document.getElementById('yoEkle').addEventListener('click', _yoRaporaEkle);
+}
+
+function yillikOzetPenceresiniAc() {
+  _yoPencereKur();
+  _yoCiz();
+  document.getElementById('yoKatman').classList.add('acik');
+}
+
+function _yoCiz() {
+  const tanim = _YO_MODULLER[_yoModulAnahtari()];
+  const yil = document.getElementById('yoYil').value;
+  document.getElementById('yoBilgi').textContent = '';
+  document.getElementById('yoBaslik').textContent = `📊 Yıllık Özet — ${tanim.ad} — ${yil}`;
+  const meta = (_yoRaporGetir(yil) || {}).meta || {};
+  const sonuc = yillikRaporModulOnerileri(yil, meta);
+  _yoSonHizmet = sonuc.hizmetPersoneli;
+  _yoSonSatirlar = sonuc.oneriler.filter(o => tanim.kaynak(o.kaynak));
+  const v = tanim.veri(yil);
+  _yoSonVeri = v;
+  const kpi = (v.kpi || []).map(([e, d]) => `<div class="istatistik-kutu"><span>${_yoK(e)}</span><b>${_yoK(d)}</b></div>`).join('');
+  const sayiTablosu = v.tablo && v.tablo.liste.length ? `
+    <h4 style="margin:6px 0;">${_yoK(v.tablo.baslik)}</h4>
+    <table class="veri-tablosu" style="font-size:13px; max-width:560px; margin-bottom:14px;">
+      <thead><tr><th>${_yoK(v.tablo.sutun)}</th><th style="width:90px;">Kişi</th></tr></thead>
+      <tbody>${v.tablo.liste.map(s => `<tr><td>${_yoK(s.etiket)}</td><td style="text-align:center;"><b>${s.sayi}</b></td></tr>`).join('')}
+        <tr><td><b>Toplam</b></td><td style="text-align:center;"><b>${v.tablo.liste.reduce((t, s) => t + s.sayi, 0)}</b></td></tr></tbody>
+    </table>` : '';
+  const grafikler = [];
+  if (v.aylik && v.aylik.sayilar.some(Boolean)) grafikler.push({ ad: v.aylik.baslik, url: _yoAylikGrafik(v.aylik.baslik, v.aylik.sayilar) });
+  (v.dagilimlar || []).filter(d => d.liste.length).forEach(d => grafikler.push({ ad: d.baslik, url: _yoYatayGrafik(d.baslik, d.liste) }));
+  const dosyaAdi = ad => `${tanim.ad}_${yil}_${ad}`.replace(/[^\p{L}\p{N}]+/gu, '_') + '.png';
+  const satirTablosu = _yoSonSatirlar.length ? `
+    <table class="veri-tablosu" style="font-size:12.5px;">
+      <thead><tr><th>Yapılan Çalışmalar</th><th>Tarih</th><th>Yapan Kişi ve Unvanı</th><th>Tekrar</th><th>Kullanılan Yöntem</th><th>Sonuç ve Yorum</th></tr></thead>
+      <tbody>${_yoSonSatirlar.map(s => `<tr><td><b>${_yoK(s.work)}</b></td><td>${_yoK(s.date)}</td><td>${_yoK(s.person)}</td><td>${_yoK(s.repeat)}</td><td>${_yoK(s.method)}</td><td>${_yoK(s.result)}</td></tr>`).join('')}</tbody>
+    </table>` : (tanim.satirsiz ? '' : `<div class="bos-durum gorunur">${_yoK(yil)} yılı için bu modülde kayıt bulunamadı.</div>`);
+  document.getElementById('yoIcerik').innerHTML = `
+    <div class="istatistik-grid" style="margin-bottom:12px;">${kpi}</div>
+    ${sayiTablosu}
+    ${grafikler.length ? `<div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(380px, 1fr)); gap:12px; margin-bottom:14px;">
+      ${grafikler.map(g => `<div style="border:1px solid var(--kenarlik); border-radius:8px; padding:6px; background:#fff;">
+        <img src="${g.url}" alt="${_yoK(g.ad)}" style="width:100%; display:block;">
+        <a href="${g.url}" download="${_yoK(dosyaAdi(g.ad))}" style="font-size:12px;">⬇ Grafiği indir (PNG)</a>
+        <span style="font-size:11px; color:var(--metin-soluk);"> · ya da sağ tıklayıp kopyalayın</span>
+      </div>`).join('')}
+    </div>` : ''}
+    ${tanim.satirsiz ? '' : `<h4 style="margin:6px 0;">Yıllık Değerlendirme Raporu satırı</h4>
+    <p style="font-size:12px; color:var(--metin-soluk); margin:0 0 6px;">"Yıllık Değerlendirmeye Ekle" bu satırı raporun ${_yoK(yil)} yılına ekler; daha önce eklendiyse günceller. Raporda dilediğiniz gibi düzenleyebilirsiniz.</p>
+    ${satirTablosu}`}`;
+  document.getElementById('yoEkle').style.display = tanim.satirsiz ? 'none' : '';
+  document.getElementById('yoEkle').disabled = !_yoSonSatirlar.length;
+}
+
+// Kopyalanan metin: özet sayılar, sayı tablosu ve (varsa) rapor satırı.
+let _yoSonVeri = null;
+function _yoMetin() {
+  const v = _yoSonVeri || {};
+  const bolumler = [];
+  if ((v.kpi || []).length) bolumler.push(v.kpi.map(([e, d]) => `${e}: ${d}`).join('\n'));
+  if (v.tablo && v.tablo.liste.length) bolumler.push(v.tablo.baslik + '\n' + v.tablo.liste.map(s => `${s.etiket}: ${s.sayi}`).join('\n') + `\nToplam: ${v.tablo.liste.reduce((t, s) => t + s.sayi, 0)}`);
+  return bolumler.concat(_yoSonSatirlar.map(s => [
+    `Yapılan Çalışmalar: ${s.work}`, `Tarih / Geçerlilik: ${s.date}`, `Yapan Kişi ve Unvanı: ${s.person}`,
+    `Tekrar Sayısı: ${s.repeat}`, `Kullanılan Yöntem: ${s.method}`, `Sonuç ve Yorum: ${s.result}`
+  ].join('\n'))).join('\n\n');
+}
+
+async function _yoKopyala() {
+  const metin = _yoMetin();
+  try { await navigator.clipboard.writeText(metin); document.getElementById('yoBilgi').textContent = '✓ Metin panoya kopyalandı.'; }
+  catch (e) { prompt('Metni kopyalayın (Ctrl+C):', metin); }
+}
+
+function _yoRaporaEkle() {
+  const yil = document.getElementById('yoYil').value;
+  const s = yillikRaporModulVerisiniUygula(yil, _yoSonSatirlar, _yoSonHizmet, true);
+  const kok = location.pathname.replace(/modules\/[^/]+\/[^/]*$/, '');
+  document.getElementById('yoBilgi').innerHTML = `✓ ${yil} Yıllık Değerlendirme Raporu'na ${s.eklenen ? s.eklenen + ' satır eklendi' : ''}${s.eklenen && s.guncellenen ? ', ' : ''}${s.guncellenen ? s.guncellenen + ' satır güncellendi' : ''}. <a href="${kok}modules/yillik-plan/index.html" target="_blank">Raporu aç ↗</a>`;
+}
+
+function _yoYazdir() {
+  const icerik = document.getElementById('yoIcerik').innerHTML.replace(/<a [^>]*download[^>]*>[\s\S]*?<\/a>/g, '').replace(/<span[^>]*>\s*· ya da sağ tıklayıp kopyalayın<\/span>/g, '');
+  const w = window.open('', '_blank');
+  if (!w) { alert('Yazdırma penceresi açılamadı (açılır pencere engelleyicisini kontrol edin).'); return; }
+  const firma = typeof aktifFirmaGetir === 'function' ? aktifFirmaGetir() : null;
+  w.document.write(`<!doctype html><html lang="tr"><head><meta charset="utf-8"><title>${_yoK(document.getElementById('yoBaslik').textContent)}</title>
+    <style>body{font-family:Arial,sans-serif;margin:16px;color:#0f172a} .istatistik-grid{display:flex;flex-wrap:wrap;gap:8px} .istatistik-kutu{border:1px solid #cbd5e1;border-radius:6px;padding:6px 10px;min-width:120px} .istatistik-kutu span{display:block;font-size:11px;color:#475569} .istatistik-kutu b{font-size:20px} img{max-width:100%} table{border-collapse:collapse;width:100%;font-size:11px} th,td{border:1px solid #94a3b8;padding:4px;vertical-align:top;text-align:left} div[style*="grid"]{display:block!important} div[style*="grid"]>div{margin-bottom:10px;page-break-inside:avoid}</style></head>
+    <body><h2 style="margin:0 0 4px;">${_yoK(document.getElementById('yoBaslik').textContent.replace('📊 ', ''))}</h2><div style="font-size:12px;color:#475569;margin-bottom:10px;">${_yoK(firma ? firma.ad : '')}</div>${icerik}</body></html>`);
+  w.document.close();
+  setTimeout(() => { w.focus(); w.print(); }, 400);
+}

@@ -47,7 +47,8 @@ function yillikPlanSayfasiniBaslat(firma) {
 
   const yilSecimi = document.getElementById('yilSecimi');
   const buYil = new Date().getFullYear();
-  for (let y = buYil - 1; y <= buYil + 2; y++) {
+  // Kullanıcı isteği (2026-12-02): "yıl yıl ayrı seçme yapabileyim" — son 5 yıl + 2 yıl ileri.
+  for (let y = buYil - 5; y <= buYil + 2; y++) {
     const secenek = document.createElement('option');
     secenek.value = y;
     secenek.textContent = y;
