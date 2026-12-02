@@ -90,8 +90,8 @@
 
       <div class="rapor-meta-grid">
         <label class="span2">Firma / İşyeri Unvanı<input id="metaFirma"></label>
-        <label>SGK Sicil No<input id="metaSgk"></label>
-        <label>İşkolu<input id="metaIsKolu"></label>
+        <label class="span2">SGK Sicil No <span style="font-weight:400; color:var(--metin-soluk); font-size:12px;">(her satıra bir işveren: "Unvan  sicil no")</span><textarea id="metaSgk" rows="5" placeholder="BAGFAŞ BANDIRMA GÜBRE FABRİKALARI A.Ş.  22015010100268880100403000"></textarea></label>
+        <label class="span2">İşkolu <span style="font-weight:400; color:var(--metin-soluk); font-size:12px;">(her satıra bir işkolu)</span><textarea id="metaIsKolu" rows="5"></textarea></label>
         <label class="span2">Adres<textarea id="metaAdres"></textarea></label>
         <label>Telefon / Faks<input id="metaTelefon"></label>
         <label>E-posta<input id="metaEposta"></label>
@@ -151,7 +151,7 @@
   <script src="repository.js"></script>
   <script src="service.js"></script>
   <script src="../../core/yillik-ozet.js?v=20261202b"></script>
-  <script src="ui.js?v=20261202b"></script>
+  <script src="ui.js?v=20261202c"></script>
   <script>
     const kullanici = girisGerekliModul('yillik-plan');
 

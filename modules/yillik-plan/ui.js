@@ -212,9 +212,52 @@ function _girdileriBagla(kutu, tur) {
   });
 }
 
+// Kullanıcı isteği (2026-12-02): "içerikleri de aktar birebir olarak 2026 için" —
+// gönderilen 2026 rapor başlığındaki firma bilgileri (Bagfaş). Yalnızca Bagfaş
+// firmasında, 2026 raporunda ve BOŞ (ya da otomatik varsayılan) alanlara bir kez
+// yazılır; kullanıcının girdiği değerin üzerine yazılmaz.
+const _RAPOR_BAGFAS_2026 = {
+  company: 'BAGFAS Bandırma Gübre Fabrikaları A.Ş.',
+  sgk: [
+    'BAGFAŞ BANDIRMA GÜBRE FABRİKALARI A.Ş.  22015010100268880100403000 / 23600010100441830100432000',
+    'BAGFAŞ SERVİS PAZARLAMA LTD. ŞTİ.  20891010110370210100975000',
+    'BAGFAŞ TEKNİK MÜTEAHİTLİK TİC. LTD. ŞTİ.  23312010110503230100988000',
+    'BADETAŞ BANDIRMA DENİZ TAŞIMACILIĞI A.Ş  25222010100468170100447000',
+    'BADETAŞ SİGORTA ARACILIK HİZMETLERİ LTD.ŞTİ.  28211010110972440100461000'
+  ].join('\n'),
+  address: 'Bandırma-Erdek Karayolu 10 km.',
+  phone: '0266 714 10 00 - 0266 714 10 05',
+  email: 'info@bagfas.com.tr',
+  sector: [
+    '1.a.Fosfatlı veya potasyumlu gübreler, iki (azot ve fosfor veya fosfor ve potasyum) veya üç besin maddesi (azot, fosfor ve potasyum) içeren gübreler, sodyum nitrat ile diğer kimyasal ve mineral gübrelerin imalatı. 1.b. Suyun toplanması, arıtılması ve dağıtılması.',
+    '2.Kimyasal gübreleme araçlı mineral madencilği (bor,kükürt madenciliği hariç)',
+    '3.Makinelerin onarımı',
+    '4.Su yolu taşımacılığını destekleyici hizmet faaliyetleri',
+    '5.Kombine büro yönetim hizmet faaliyetleri (bir ücret veya sözleşme temelinde sekreterlik,finansal planlama,faturalama ve kayıt tutulması,personel ve posta v.b hizmetlerin kombinasyonunun sağlanması)'
+  ].join('\n'),
+  male: 248, female: 8, young: 0, child: 0
+};
+
+function _raporBagfas2026Doldur(yil, rapor) {
+  const firma = _yilPlanFirma || {};
+  if (String(yil) !== '2026' || !/bagfa/i.test(`${firma.ad || ''} ${firma.slug || ''}`) || !rapor || !rapor.meta) return;
+  const m = rapor.meta;
+  if (m._bagfas2026Aktarildi) return;
+  let degisti = false;
+  Object.entries(_RAPOR_BAGFAS_2026).forEach(([alan, deger]) => {
+    const mevcut = m[alan];
+    const bos = mevcut === '' || mevcut == null || (typeof deger === 'number' && Number(mevcut) === 0) || (alan === 'company' && mevcut === firma.ad);
+    if (bos) { m[alan] = deger; degisti = true; }
+  });
+  m._bagfas2026Aktarildi = true;
+  raporYilKaydet(yil, rapor);
+  return degisti;
+}
+
 function renderRapor() {
   const yil = _yil();
   const rapor = raporGetirVeyaOlustur(yil, _yilPlanFirma);
+  _raporBagfas2026Doldur(yil, rapor);
   document.getElementById('stToplam').textContent = rapor.rows.length;
   document.getElementById('stAyToplami').textContent = '-';
   document.getElementById('stTamamlanan').textContent = '-';
@@ -380,21 +423,133 @@ function _tabloHtmlUret(tur) {
     return `<table><tr><th>No</th><th>Analizler / Kontroller</th>${AYLAR.map(a => `<th>${a}</th>`).join('')}<th>Sorumlu</th><th>Durum</th><th>Açıklama</th></tr>${satirlar.map((s, i) => `<tr><td>${i + 1}</td><td>${kacir(s.activity)}</td>${AYLAR.map(a => `<td>${s.months[a] ? 'X' : ''}</td>`).join('')}<td>${kacir(s.responsible)}</td><td>${kacir(s.status)}</td><td>${kacir(s.notes)}</td></tr>`).join('')}</table>`;
   }
 
-  const rapor = raporGetirVeyaOlustur(yil, _yilPlanFirma);
-  const m = rapor.meta;
-  const toplamCalisan = Number(m.male || 0) + Number(m.female || 0);
-  return `<table>
-    <tr><th colspan="7">${kacir(yil)} YILLIK DEĞERLENDİRME RAPORU</th></tr>
-    <tr><td>Firma</td><td colspan="3">${kacir(m.company)}</td><td>SGK Sicil No</td><td colspan="2">${kacir(m.sgk)}</td></tr>
-    <tr><td>Adres</td><td colspan="3">${kacir(m.address)}</td><td>İşkolu</td><td colspan="2">${kacir(m.sector)}</td></tr>
-    <tr><td>Telefon</td><td>${kacir(m.phone)}</td><td>E-posta</td><td>${kacir(m.email)}</td><td>Çalışan</td><td colspan="2">Erkek: ${kacir(m.male)} Kadın: ${kacir(m.female)} Genç: ${kacir(m.young)} Çocuk: ${kacir(m.child)} Toplam: ${toplamCalisan}</td></tr>
-    <tr><th>Sıra No</th><th>Yapılan Çalışmalar</th><th>Tarih / Geçerlilik</th><th>Yapan Kişi ve Unvanı</th><th>Tekrar Sayısı</th><th>Kullanılan Yöntem</th><th>Sonuç ve Yorum</th></tr>
-    ${rapor.rows.map((r, i) => `<tr><td>${i + 1}</td><td>${kacir(r.work)}</td><td>${kacir(r.date)}</td><td>${kacir(r.person)}</td><td>${kacir(r.repeat)}</td><td>${kacir(r.method)}</td><td>${kacir(r.result)}</td></tr>`).join('')}
+  return _raporHtmlUret(yil, raporGetirVeyaOlustur(yil, _yilPlanFirma), '');
+}
+
+// ---- Yıllık Değerlendirme Raporu üst bölümü (PDF / Yazdır ve Excel) ----
+// Kullanıcı isteği (2026-12-02): "yıllık değerlendirme raporunun üst bölümü pdf
+// ve excel çıktısında aynı bu şekilde görünsün" — solda firma logosu, sağda
+// "YILLIK DEĞERLENDİRME RAPORU - <yıl>" + unvan; SGK Sicil No (numaralı işveren
+// listesi), Adresi, Tel ve Faks No + E-posta, İşkolu (numaralı satırlar),
+// Çalışan Sayısı (Erkek / Kadın / Genç / Çocuk / Toplam); altında faaliyet tablosu.
+
+// SGK satırı "Unvan  sicil no" (iki boşluk, sekme ya da " | " ile ayrılmış; ya da
+// sondaki rakam grubu sicil sayılır). Baştaki "1." gibi numara atılır.
+function _raporSgkSatirlari(metin) {
+  return String(metin || '').split(/\n+/).map(s => s.trim()).filter(Boolean).map(s => {
+    const temiz = s.replace(/^\d+\s*[.)-]\s*/, '');
+    const m = temiz.match(/^(.*?)(?:\s*\|\s*|\t|\s{2,})(\d[\d\s\/]*)$/) || temiz.match(/^(.*?\D)\s+(\d{8,}[\d\s\/]*)$/);
+    return m ? { unvan: m[1].trim(), sicil: m[2].trim() } : { unvan: temiz, sicil: '' };
+  });
+}
+function _raporSatirlari(metin) { return String(metin || '').split(/\n+/).map(s => s.trim()).filter(Boolean); }
+
+function _raporHtmlUret(yil, rapor, logoUrl) {
+  const m = rapor.meta || {};
+  const toplam = Number(m.male || 0) + Number(m.female || 0) + Number(m.young || 0) + Number(m.child || 0);
+  const kenar = 'border:1px solid #a3a3a3;';
+  const td = (ic, ek) => `<td style="${kenar} padding:4px 6px; vertical-align:middle; ${ek || ''}">${ic}</td>`;
+  const etiket = ic => td(ic, 'width:14%; color:#404040;');
+  const sgk = _raporSgkSatirlari(m.sgk);
+  const sgkHtml = sgk.length ? `<table style="border-collapse:collapse; width:100%;">${sgk.map((s, i) => `<tr><td style="border:none; padding:1px 4px; width:28px; font-weight:bold; text-align:right;">${i + 1}.</td><td style="border:none; padding:1px 4px; font-weight:bold;">${kacir(s.unvan)}</td><td style="border:none; padding:1px 4px; white-space:nowrap;">${kacir(s.sicil)}</td></tr>`).join('')}</table>` : '';
+  const isKolu = _raporSatirlari(m.sector).map(kacir).join('<br>');
+  return `<table style="border-collapse:collapse; width:100%; font-family:'Times New Roman', Times, serif; font-size:11pt; color:#262626;">
+    <colgroup><col style="width:5%"><col style="width:17%"><col style="width:12%"><col style="width:14%"><col style="width:8%"><col style="width:18%"><col style="width:26%"></colgroup>
+    <tr>${td(logoUrl ? `<img src="${logoUrl}" style="max-width:110px; max-height:80px; display:block; margin:0 auto;">` : '', 'height:90px; text-align:center;" colspan="2')}
+      ${td(`<div style="font-size:18pt; font-weight:bold; color:#595959;">YILLIK DEĞERLENDİRME RAPORU - ${kacir(yil)}</div><div style="font-weight:bold; color:#595959; margin-top:2px;">${kacir(m.company)}</div>`, 'text-align:center;" colspan="5')}</tr>
+    <tr>${td('SGK Sicil No', 'color:#404040;" colspan="2')}${td(sgkHtml || kacir(m.sgk), '" colspan="5')}</tr>
+    <tr>${td('Adresi', 'color:#404040;" colspan="2')}${td(kacir(m.address), '" colspan="5')}</tr>
+    <tr>${td('Tel ve Faks No', 'color:#404040;" colspan="2')}${td(kacir(m.phone), '" colspan="3')}${td('E-posta:')}${td(kacir(m.email))}</tr>
+    <tr>${td('İşkolu', 'color:#404040;" colspan="2')}${td(isKolu, '" colspan="5')}</tr>
+    <tr>${td('Çalışan Sayısı', 'color:#404040;" colspan="2')}${td('Erkek: ' + kacir(m.male || 0))}${td('Kadın: ' + kacir(m.female || 0))}${td('Genç: ' + kacir(m.young || 0))}${td('Çocuk: ' + kacir(m.child || 0))}${td('Toplam: ' + toplam)}</tr>
+    <tr>${['Sıra No', 'Yapılan çalışmalar', 'Tarih / Geçerlilik', 'Yapan Kişi ve Unvanı', 'Tekrar Sayısı', 'Kullanılan Yöntem', 'Sonuç ve Yorum'].map(b => `<th style="${kenar} padding:6px 4px; font-weight:bold; text-align:center; background:#f2f2f2;">${b}</th>`).join('')}</tr>
+    ${(rapor.rows || []).map((r, i) => `<tr>${td(i + 1, 'text-align:center;')}${td(kacir(r.work))}${td(kacir(r.date))}${td(kacir(r.person))}${td(kacir(r.repeat), 'text-align:center;')}${td(kacir(r.method))}${td(kacir(r.result))}</tr>`).join('')}
   </table>`;
+}
+
+async function _raporLogoGetir() {
+  try {
+    const ref = _yilPlanFirma && typeof firmaLogoGetir === 'function' ? firmaLogoGetir(_yilPlanFirma.id) : '';
+    if (!ref) return '';
+    return (typeof fotoBuyukCoz === 'function' ? await fotoBuyukCoz(ref) : ref) || '';
+  } catch (e) { return ''; }
+}
+
+// Excel: ExcelJS ile birleştirilmiş hücreli, logolu gerçek .xlsx (eski HTML .xls yerine).
+async function _raporExcelIndir(yil) {
+  await new Promise(r => exceljsHazirOlduğunda(r));
+  const rapor = raporGetirVeyaOlustur(yil, _yilPlanFirma);
+  const m = rapor.meta || {};
+  const wb = new ExcelJS.Workbook();
+  const ws = wb.addWorksheet('Değerlendirme Raporu', { pageSetup: { paperSize: 9, orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0, margins: { left: 0.3, right: 0.3, top: 0.4, bottom: 0.4, header: 0.2, footer: 0.2 } } });
+  ws.columns = [6, 30, 18, 22, 10, 30, 44].map(w => ({ width: w }));
+  const ince = { style: 'thin', color: { argb: 'FFA3A3A3' } };
+  const kenar = { top: ince, bottom: ince, left: ince, right: ince };
+  const yaz_ = (adres, deger, stil) => { const c = ws.getCell(adres); c.value = deger; c.font = Object.assign({ name: 'Times New Roman', size: 11, color: { argb: 'FF262626' } }, (stil && stil.font) || {}); c.alignment = Object.assign({ vertical: 'middle', wrapText: true }, (stil && stil.alignment) || {}); return c; };
+  const birlestir = (aralik) => { ws.mergeCells(aralik); };
+  const kenarla = (r1, r2) => { for (let r = r1; r <= r2; r++) for (let c = 1; c <= 7; c++) ws.getCell(r, c).border = kenar; };
+  // 1: logo + başlık
+  birlestir('A1:B1'); birlestir('C1:G1');
+  yaz_('C1', { richText: [{ text: `YILLIK DEĞERLENDİRME RAPORU - ${yil}\n`, font: { name: 'Times New Roman', size: 16, bold: true, color: { argb: 'FF595959' } } }, { text: m.company || '', font: { name: 'Times New Roman', size: 11, bold: true, color: { argb: 'FF595959' } } }] }, { alignment: { horizontal: 'center' } });
+  ws.getRow(1).height = 64;
+  // 2: SGK
+  const sgk = _raporSgkSatirlari(m.sgk);
+  birlestir('A2:B2'); birlestir('C2:G2');
+  yaz_('A2', 'SGK Sicil No');
+  yaz_('C2', sgk.length ? sgk.map((s, i) => `${i + 1}. ${s.unvan}${s.sicil ? '    ' + s.sicil : ''}`).join('\n') : (m.sgk || ''), { font: { bold: true } });
+  ws.getRow(2).height = Math.max(20, sgk.length * 16 + 4);
+  // 3: adres, 4: tel + e-posta
+  birlestir('A3:B3'); birlestir('C3:G3'); yaz_('A3', 'Adresi'); yaz_('C3', m.address || '');
+  birlestir('A4:B4'); birlestir('C4:E4'); yaz_('A4', 'Tel ve Faks No'); yaz_('C4', m.phone || ''); yaz_('F4', 'E-posta:'); yaz_('G4', m.email || '');
+  // 5: işkolu
+  const isKolu = _raporSatirlari(m.sector);
+  birlestir('A5:B5'); birlestir('C5:G5'); yaz_('A5', 'İşkolu'); yaz_('C5', isKolu.join('\n'));
+  ws.getRow(5).height = Math.max(20, isKolu.reduce((t, s) => t + Math.max(1, Math.ceil(s.length / 150)), 0) * 15 + 4);
+  // 6: çalışan
+  const toplam = Number(m.male || 0) + Number(m.female || 0) + Number(m.young || 0) + Number(m.child || 0);
+  birlestir('A6:B6'); yaz_('A6', 'Çalışan Sayısı');
+  [['C6', 'Erkek', m.male], ['D6', 'Kadın', m.female], ['E6', 'Genç', m.young], ['F6', 'Çocuk', m.child], ['G6', 'Toplam', toplam]].forEach(([a, e, v]) => yaz_(a, `${e}: ${v || 0}`));
+  kenarla(1, 6);
+  // 7: tablo başlığı + satırlar
+  const basliklar = ['Sıra No', 'Yapılan çalışmalar', 'Tarih / Geçerlilik', 'Yapan Kişi ve Unvanı', 'Tekrar Sayısı', 'Kullanılan Yöntem', 'Sonuç ve Yorum'];
+  basliklar.forEach((b, i) => { const c = ws.getCell(7, i + 1); c.value = b; c.font = { name: 'Times New Roman', size: 11, bold: true }; c.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true }; c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF2F2F2' } }; });
+  ws.getRow(7).height = 32;
+  (rapor.rows || []).forEach((r, i) => {
+    const satir = ws.getRow(8 + i);
+    [i + 1, r.work, r.date, r.person, r.repeat, r.method, r.result].forEach((v, j) => {
+      const c = satir.getCell(j + 1);
+      c.value = v === '' || v == null ? '' : (j === 0 || (j === 4 && /^\d+$/.test(String(v))) ? Number(v) : String(v));
+      c.font = { name: 'Times New Roman', size: 10 };
+      c.alignment = { vertical: 'top', wrapText: true, horizontal: j === 0 || j === 4 ? 'center' : 'left' };
+    });
+    const uzun = Math.max(Math.ceil(String(r.work || '').length / 30), ...[r.date, r.person, r.method].map(s => Math.ceil(String(s || '').length / 20)), Math.ceil(String(r.result || '').length / 44), 1);
+    satir.height = Math.min(400, uzun * 14 + 6);
+  });
+  kenarla(7, 7 + (rapor.rows || []).length);
+  // Logo
+  const logo = await _raporLogoGetir();
+  if (logo) {
+    try {
+      const blob = await (await fetch(logo)).blob();
+      const img = await new Promise((coz, red) => { const i = new Image(); i.onload = () => coz(i); i.onerror = red; i.src = URL.createObjectURL(blob); });
+      const oran = Math.min(120 / img.naturalWidth, 76 / img.naturalHeight, 1);
+      const gen = Math.round(img.naturalWidth * oran), yuk = Math.round(img.naturalHeight * oran);
+      const cv = document.createElement('canvas'); cv.width = gen * 2; cv.height = yuk * 2;
+      cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
+      ws.addImage(wb.addImage({ base64: cv.toDataURL('image/png').split(',')[1], extension: 'png' }), { tl: { col: 0.25, row: 0.08 }, ext: { width: gen, height: yuk }, editAs: 'oneCell' });
+    } catch (e) { console.warn('Logo Excel\'e eklenemedi:', e); }
+  }
+  const buffer = await wb.xlsx.writeBuffer();
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
+  a.download = `Yillik_Degerlendirme_Raporu_${yil}.xlsx`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
 }
 
 function disaAktar(tur) {
   const yil = _yil();
+  if (tur === 'rapor') { _raporExcelIndir(yil).catch(e => alert('Excel oluşturulamadı: ' + (e.message || e))); return; }
   const html = `<html><head><meta charset="utf-8"></head><body>${_tabloHtmlUret(tur)}</body></html>`;
   const blob = new Blob([html], { type: 'application/vnd.ms-excel;charset=utf-8' });
   const a = document.createElement('a');
@@ -404,9 +559,19 @@ function disaAktar(tur) {
   URL.revokeObjectURL(a.href);
 }
 
-function yazdir(tur) {
+async function yazdir(tur) {
   const yil = _yil();
   const mount = document.getElementById('yazdirmaAlani');
+  if (tur === 'rapor') {
+    const logo = await _raporLogoGetir();
+    mount.innerHTML = `<style>@page { size: A4 landscape; margin: 10mm; }</style>` + _raporHtmlUret(yil, raporGetirVeyaOlustur(yil, _yilPlanFirma), logo);
+    mount.style.display = 'block';
+    setTimeout(() => {
+      window.print();
+      setTimeout(() => { mount.innerHTML = ''; mount.style.display = 'none'; }, 400);
+    }, 300);
+    return;
+  }
   const baslik = tur === 'egitim'
     ? `${yil} YILLIK İŞ SAĞLIĞI VE GÜVENLİĞİ EĞİTİM PLANI`
     : tur === 'calisma'
