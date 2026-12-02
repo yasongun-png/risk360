@@ -2229,11 +2229,13 @@ async function pptxOlustur() {
     {
       const sl = yeniSlayt();
       kartBasligi(sl, 'İSG İSTATİSTİKLERİ', `${kdPptx.yil} Yılı Kaza Dağılımı (Ocak–${kdPptx.sonAyAdi})`);
-      const PASTA_RENKLERI = ['1D4ED8', 'DC2626', '16A34A', 'F59E0B', '7C3AED', '0891B2', '94A3B8'];
+      // Kullanıcı geri bildirimi (2026-12-01): "Diğer" dilimi göstergede görünmüyor,
+      // pasta küçülüyordu; sonra "diğer olmasa". Artık TÜM türler ayrı dilim, "Diğer"
+      // yok; PowerPoint'in kendi göstergesi yerine pastanın altında adet ve yüzdeli liste.
+      const PASTA_RENKLERI = ['1D4ED8', 'DC2626', '16A34A', 'F59E0B', '7C3AED', '0891B2', 'DB2777', '65A30D', 'EA580C', '475569', '0EA5E9', 'A16207', '9333EA', '15803D', 'BE123C', '94A3B8'];
       const kolonW = (SW - 2 * M - 0.6) / 3;
-      // "Diğer" diliminde içindeki türler yazılır; türü/uzvu girilmemiş kaza sayısı
-      // grafiğin altında gösterilir (kullanıcı: "diğer olanlar neden diğer").
-      const pastaGrup = (liste) => kazaPastaGrupla(liste, 6);
+      // Türü/uzvu girilmemiş kaza sayısı grafiğin altında gösterilir.
+      const pastaGrup = (liste) => liste || [];
       [[M, 'Kaza / Yaralanma Türleri', kdPptx.yaralanmaTurleri, kdPptx.yaralanmaBelirtilmemis, 'yaralanma türü'], [M + kolonW + 0.3, 'Yaralanan Uzuv', kdPptx.yaralananUzuvlar, kdPptx.uzuvBelirtilmemis, 'yaralanan uzuv']].forEach(([x, baslik, ham, eksik, eksikAd]) => {
         sl.addText(baslik, { x, y: 1.3, w: kolonW, h: 0.35, fontSize: 13, bold: true, color: R.baslik, align: 'center' });
         if (eksik) sl.addText(`${eksik} kazada ${eksikAd} girilmemiş (grafiğe dahil değil).`, { x, y: 6.6, w: kolonW, h: 0.3, fontSize: 9, italic: true, color: R.soluk, align: 'center' });
@@ -2242,12 +2244,22 @@ async function pptxOlustur() {
           sl.addText('Kayıt bulunmamaktadır.', { x, y: 1.8, w: kolonW, h: 0.6, fontSize: 12, color: R.soluk, align: 'center' });
           return;
         }
+        const renkler = veri.map((v, i) => PASTA_RENKLERI[i % PASTA_RENKLERI.length]);
+        const pastaH = veri.length > 10 ? 2.45 : veri.length > 7 ? 2.75 : 3.05;
         sl.addChart(pptx.charts.PIE, [{ name: baslik, labels: veri.map(v => v.etiket), values: veri.map(v => v.sayi) }], {
-          x, y: 1.7, w: kolonW, h: 4.9,
-          chartColors: PASTA_RENKLERI.slice(0, veri.length),
-          showPercent: true, showValue: false, showLabel: false, dataLabelColor: 'FFFFFF', dataLabelFontSize: 12, dataLabelFontBold: true, dataLabelFormatCode: '0%',
-          showLegend: true, legendPos: 'b', legendFontSize: 11
+          x, y: 1.65, w: kolonW, h: pastaH,
+          chartColors: renkler,
+          showPercent: true, showValue: false, showLabel: false, dataLabelColor: 'FFFFFF', dataLabelFontSize: 11, dataLabelFontBold: true, dataLabelFormatCode: '0%',
+          showLegend: false
         });
+        const satirH = veri.length > 10 ? 0.17 : veri.length > 7 ? 0.19 : 0.23;
+        const yGosterge = 1.65 + pastaH + 0.08;
+        sl.addText(veri.flatMap((v, i) => [
+          { text: '■ ', options: { color: renkler[i], fontSize: 12 } },
+          { text: v.etiket, options: { color: R.baslik } },
+          // Yalnızca adet: PowerPoint dilim yüzdelerini %100'e tamamlarken farklı yuvarlıyor.
+          { text: `  ${v.sayi} kaza`, options: { color: R.soluk, breakLine: i < veri.length - 1 } }
+        ]), { x: x + 0.15, y: yGosterge, w: kolonW - 0.3, h: Math.min(6.55 - yGosterge, veri.length * satirH + 0.1), fontSize: veri.length > 7 ? 9 : 10, valign: 'top', margin: 0, paraSpaceAfter: 1, fit: 'shrink' });
       });
       const xBolum = M + 2 * (kolonW + 0.3);
       sl.addText('Bölüm / Birim', { x: xBolum, y: 1.3, w: kolonW, h: 0.35, fontSize: 13, bold: true, color: R.baslik, align: 'center' });

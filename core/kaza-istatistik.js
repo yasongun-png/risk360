@@ -308,12 +308,13 @@ function _yillikTrendGrafikCiz(baslik, etiketler, degerler, renk, soluk) {
 // Her dilimde yüzde; sağda adet/etiket göstergesi (en çok 6 dilim, kalanı "Diğer").
 function _ikiPastaGrafikCiz(baslikSol, kayitSol, baslikSag, kayitSag) {
   const G = 1400, Y = 620;
-  const RENKLER = ['#1d4ed8', '#dc2626', '#16a34a', '#f59e0b', '#7c3aed', '#0891b2', '#94a3b8'];
+  // Kullanıcı isteği (2026-12-01): "diğer olmasa" — tüm türler ayrı dilim.
+  const RENKLER = ['#1d4ed8', '#dc2626', '#16a34a', '#f59e0b', '#7c3aed', '#0891b2', '#db2777', '#65a30d', '#ea580c', '#475569', '#0ea5e9', '#a16207', '#9333ea', '#15803d', '#be123c', '#94a3b8'];
   const tuval = document.createElement('canvas');
   tuval.width = G; tuval.height = Y;
   const c = tuval.getContext('2d');
   c.fillStyle = '#ffffff'; c.fillRect(0, 0, G, Y);
-  const grupla = (liste) => kazaPastaGrupla(liste, 6);
+  const grupla = (liste) => (liste || []).slice();
   const ciz = (x0, baslik, liste) => {
     c.textAlign = 'left'; c.fillStyle = '#0f172a'; c.font = 'bold 34px Arial';
     c.fillText(baslik, x0 + 20, 56);
@@ -336,16 +337,20 @@ function _ikiPastaGrafikCiz(baslikSol, kayitSol, baslikSag, kayitSag) {
       aci += dilim;
     });
     c.textAlign = 'left';
+    // Satır aralığı tür sayısına göre daralır (tüm türler tuvale sığsın).
+    const satirAraligi = Math.min(62, Math.floor((Y - 190) / Math.max(1, kayitlar.length)));
+    const yazi = satirAraligi >= 40 ? 26 : Math.max(16, satirAraligi - 8);
     kayitlar.forEach((k, i) => {
-      const y = 170 + i * 62;
-      c.fillStyle = RENKLER[i % RENKLER.length]; c.fillRect(x0 + 390, y, 28, 28);
-      c.fillStyle = '#334155'; c.font = '26px Arial';
+      const y = 150 + i * satirAraligi;
+      const kare = Math.min(28, yazi + 2);
+      c.fillStyle = RENKLER[i % RENKLER.length]; c.fillRect(x0 + 390, y, kare, kare);
+      c.fillStyle = '#334155'; c.font = yazi + 'px Arial';
       let etiket = k.etiket;
       while (c.measureText(etiket).width > 200 && etiket.length > 4) etiket = etiket.slice(0, -2);
       if (etiket !== k.etiket) etiket = etiket.trimEnd() + '…';
-      c.fillText(etiket, x0 + 430, y + 24);
-      c.fillStyle = '#0f172a'; c.font = 'bold 26px Arial'; c.textAlign = 'right';
-      c.fillText(String(k.sayi), x0 + 680, y + 24);
+      c.fillText(etiket, x0 + 430, y + kare - 4);
+      c.fillStyle = '#0f172a'; c.font = 'bold ' + yazi + 'px Arial'; c.textAlign = 'right';
+      c.fillText(String(k.sayi), x0 + 680, y + kare - 4);
       c.textAlign = 'left';
     });
   };
