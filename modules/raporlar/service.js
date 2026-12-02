@@ -28,7 +28,7 @@ const _RP_TEMEL_ISG_YENILEME_YILI = { 'Az Tehlikeli': 3, 'Tehlikeli': 2, 'Çok T
 const _RP_EGITIM_TURLERI = [
   { id: 'temel_isg', ad: 'Temel İSG Eğitimi', hesaplama: 'tehlikeSinifi' },
   { id: 'is_basi', ad: 'İş Başı Eğitimi', hesaplama: 'tek' },
-  { id: 'ise_donus', ad: 'İşe Dönüş Eğitimi', hesaplama: 'sabit', yil: 1 },
+  { id: 'ise_donus', ad: 'İşe Dönüş Eğitimi', hesaplama: 'tek' }, // geçerlilik yok (bkz. egitim/model.js)
   { id: 'acil_durum', ad: 'Acil Durum Ekip Eğitimi', hesaplama: 'sabit', yil: 1 },
   { id: 'yukseklik', ad: 'Yüksekte Çalışma Eğitimi', hesaplama: 'sabit', yil: 1 },
   { id: 'kapali_alan', ad: 'Kapalı Alanda Çalışma Eğitimi', hesaplama: 'sabit', yil: 1 },

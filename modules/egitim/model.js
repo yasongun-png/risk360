@@ -17,7 +17,9 @@ const TEMEL_ISG_YENILEME_YILI = {
 const EGITIM_TURLERI = [
   { id: 'temel_isg', ad: 'Temel İSG Eğitimi', hesaplama: 'tehlikeSinifi', saatliMi: true, ikiGunluMu: true },
   { id: 'is_basi', ad: 'İş Başı Eğitimi', hesaplama: 'tek', saatliMi: true },
-  { id: 'ise_donus', ad: 'İşe Dönüş Eğitimi', hesaplama: 'sabit', yil: 1, saatliMi: true },
+  // Kullanıcı isteği (2026-12-02): "işe dönüş eğitimlerinde geçerlilik olmamalı" —
+  // olaya (iş kazası / uzun ayrılık) bağlı tek seferlik eğitim, bitiş tarihi yok.
+  { id: 'ise_donus', ad: 'İşe Dönüş Eğitimi', hesaplama: 'tek', saatliMi: true },
   { id: 'acil_durum', ad: 'Acil Durum Ekip Eğitimi', hesaplama: 'sabit', yil: 1, saatliMi: true },
   { id: 'yukseklik', ad: 'Yüksekte Çalışma Eğitimi', hesaplama: 'sabit', yil: 1, saatliMi: true },
   { id: 'kapali_alan', ad: 'Kapalı Alanda Çalışma Eğitimi', hesaplama: 'sabit', yil: 1, saatliMi: true },

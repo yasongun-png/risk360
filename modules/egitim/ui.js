@@ -45,6 +45,15 @@ const DURUM_METIN = {
   kayit_yok: 'Kayıt Yok'
 };
 
+// Tek seferlik eğitimlerde (İşe Dönüş, İş Başı, Risk Ekip) geçerlilik kavramı
+// yok — kullanıcı isteği: "işe dönüş eğitimlerinde geçerlilik olmamalı";
+// durum "Süresiz" yerine "Verildi" yazılır.
+function _egtDurumMetni(k) {
+  const tur = typeof egitimTuruGetir === 'function' ? egitimTuruGetir(k.egitimTuruId) : null;
+  if (k.durum === 'suresiz' && !k.suresizMi && tur && tur.hesaplama === 'tek') return 'Verildi';
+  return DURUM_METIN[k.durum] || k.durum;
+}
+
 // Kullanıcı isteği: "elimdeki imza listesini (kağıt formu) toplu yüklemem
 // için içe aktarma ver" -- kağıt formlarda sicil no genelde yazmaz, sadece
 // Ad Soyad olur; bu yüzden Sicil No artık zorunlu değil, Ad Soyad da kabul
@@ -1065,7 +1074,7 @@ function kayitTablosunuCiz(aramaMetni) {
       <td>${k.tarih2 ? _egitimTarihGoruntu(k.tarih) + ' - ' + _egitimTarihGoruntu(k.tarih2) : _egitimTarihGoruntu(k.tarih)}</td>
       <td>${_egKacir(k.saat) || '-'}</td>
       <td>${k.bitisTarihi ? _egitimTarihGoruntu(k.bitisTarihi) : '-'}</td>
-      <td><span class="durum-rozet durum-${k.durum}">${DURUM_METIN[k.durum]}</span></td>
+      <td><span class="durum-rozet durum-${k.durum}">${_egtDurumMetni(k)}</span></td>
     `;
     govde.appendChild(satir);
   });
