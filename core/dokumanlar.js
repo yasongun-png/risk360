@@ -541,7 +541,7 @@ function _dkmCoreYolu(dosya) {
 }
 async function _dkmYillikOzetAc() {
   try {
-    if (typeof yillikOzetPenceresiniAc !== 'function') await _dkmScriptYukle(_dkmCoreYolu('yillik-ozet.js?v=20261202a'));
+    if (typeof yillikOzetPenceresiniAc !== 'function') await _dkmScriptYukle(_dkmCoreYolu('yillik-ozet.js?v=20261202b'));
     yillikOzetPenceresiniAc();
   } catch (e) { alert('Yıllık özet açılamadı: ' + (e.message || e)); }
 }

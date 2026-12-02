@@ -549,11 +549,43 @@ window.addEventListener('beforeunload', e => {
   }
 });
 
+// Kullanıcı bildirdi (2026-12-02): "yıllık özette acil durum ekipman kontrolleri
+// yok" — ekipman kaydında yalnızca SON kontrol tutuluyordu. Ekipman listesi
+// birçok yerden yazıldığı için (Acil Durum formu, barkodlu kontrol formu, lokasyon
+// kontrolü, Excel içe aktarma) geçmiş burada, tek noktada tutulur: sonKontrol
+// değişen ekipmana kontrolGecmisi [{ tarih, kontrolEden, sonuc }] eklenir; formdan
+// gelen ve geçmişi taşımayan kayıtta önceki geçmiş korunur.
+function _ekipmanKontrolGecmisiniIsle(anahtar, deger) {
+  if (!Array.isArray(deger) || !/acil_durum_ekipmanlari$/.test(anahtar)) return;
+  let onceki = [];
+  try { onceki = oku(anahtar, []) || []; } catch (e) { onceki = []; }
+  const oncekiler = new Map((Array.isArray(onceki) ? onceki : []).map(e => [e && e.id, e]));
+  deger.forEach(e => {
+    if (!e || !e.id) return;
+    const p = oncekiler.get(e.id);
+    let gecmis = Array.isArray(e.kontrolGecmisi) ? e.kontrolGecmisi : (p && Array.isArray(p.kontrolGecmisi) ? p.kontrolGecmisi : []);
+    const tarih = String(e.sonKontrol || '').slice(0, 10);
+    if (/^\d{4}-\d{2}-\d{2}$/.test(tarih)) {
+      const yeniKontrol = !p || String(p.sonKontrol || '').slice(0, 10) !== tarih;
+      // Önceki son kontrol geçmişte yoksa (bu özellikten önceki kayıtlar) o da eklenir.
+      const eskiTarih = p ? String(p.sonKontrol || '').slice(0, 10) : '';
+      const sonucu = k => (Object.values((k && k.kontrolCevaplari) || {}).concat(Object.values((k && k.malzemeKontrolleri) || {})).includes('Uygun Değil') ? 'Uygun Değil' : 'Uygun');
+      if (yeniKontrol && /^\d{4}-\d{2}-\d{2}$/.test(eskiTarih) && !gecmis.some(g => g.tarih === eskiTarih)) {
+        gecmis = gecmis.concat([{ tarih: eskiTarih, kontrolEden: p.kontrolEden || '', sonuc: sonucu(p) }]);
+      }
+      if (!gecmis.some(g => g.tarih === tarih)) gecmis = gecmis.concat([{ tarih, kontrolEden: e.kontrolEden || '', sonuc: sonucu(e) }]);
+      else if (yeniKontrol === false) gecmis = gecmis.map(g => g.tarih === tarih ? Object.assign({}, g, { kontrolEden: e.kontrolEden || g.kontrolEden, sonuc: sonucu(e) }) : g);
+    }
+    if (gecmis.length) e.kontrolGecmisi = gecmis.slice(-200);
+  });
+}
+
 function yaz(anahtar, deger) {
   if (_yaziEklemeEngelleMi(anahtar, deger)) {
     alert('Bu modülde yeni kayıt ekleme yetkiniz yok. Sadece Personel ve Eğitim modüllerine kayıt ekleyebilirsiniz.');
     return;
   }
+  try { _ekipmanKontrolGecmisiniIsle(anahtar, deger); } catch (e) { console.warn('Ekipman kontrol geçmişi işlenemedi:', e); }
   _yaziEkBildirimKontrolEt(anahtar, deger);
   if (!_YEREL_SADECE_ANAHTARLAR.has(anahtar)) _islemKaydiOlustur(anahtar, deger);
   if (_bulutAktif && !_YEREL_SADECE_ANAHTARLAR.has(anahtar)) {
@@ -578,6 +610,7 @@ function yaz(anahtar, deger) {
 // kullanıcı sayfayı yenileyene kadar bunu fark etmiyor. Bunu kullanan çağıran
 // taraf gerçek sonucu görüp kullanıcıyı uyarabilir.
 function yazVeSonucuGetir(anahtar, deger) {
+  try { _ekipmanKontrolGecmisiniIsle(anahtar, deger); } catch (e) { console.warn('Ekipman kontrol geçmişi işlenemedi:', e); }
   if (_bulutAktif && !_YEREL_SADECE_ANAHTARLAR.has(anahtar) && !_KUCUK_SENKRON_ANAHTARLAR.has(anahtar)) {
     _islemKaydiOlustur(anahtar, deger);
     const onceki = _bulutOnbellek[anahtar];

@@ -138,6 +138,33 @@ function yillikRaporModulOnerileri(yil, meta) {
     });
   }
 
+  // ---- Acil durum ekipman kontrolleri ----
+  // Kullanıcı bildirdi: "yıllık özette acil durum ekipman kontrolleri yok".
+  const ek = _yoAcilEkipmanKontrolleri(y);
+  if (ek.kontroller.length) {
+    const kontrolEdenler = Array.from(new Set(ek.kontroller.map(k => (k.kontrolEden || '').trim()).filter(Boolean)));
+    ekle('acil-ekipman', 'Acil Durum', {
+      work: 'Acil Durum Ekipmanlarının Periyodik Kontrolleri (yangın dolabı, hidrant, göz/boy duşu, kaçış yolu vb.)',
+      date: _mvAralik(ek.kontroller.map(k => k.tarih), y),
+      person: kontrolEdenler.length ? kontrolEdenler.slice(0, 3).join(', ') + (kontrolEdenler.length > 3 ? ' vd.' : '') : isgBirimi,
+      repeat: ek.kontroller.length,
+      method: 'Ekipman türüne özgü kontrol listeleri — İşyerlerinde Acil Durumlar Hakkında Yönetmelik; Binaların Yangından Korunması Hakkında Yönetmelik',
+      result: `${ek.kontrolEdilen.length} acil durum ekipmanının (${_mvDagilim(ek.kontrolEdilen, e => e.tur)}) ${ek.kontroller.length} kontrolü kayıt altına alınmıştır. ${ek.uygunDegil.length ? `Son kontrolde ${ek.uygunDegil.length} ekipmanda uygunsuzluk tespit edilmiş, giderilmesi için takip edilmektedir.` : 'Son kontrollerde uygunsuzluk bulunmamaktadır.'}${ek.suresiGecmis.length ? ` ${ek.suresiGecmis.length} ekipmanın kontrol süresi geçmiştir.` : ''}`
+    });
+  }
+  if (ek.tupZiyaretleri.length) {
+    const firmalar = Array.from(new Set(ek.tupZiyaretleri.map(z => (z.yapanFirma || '').trim()).filter(Boolean)));
+    const tupSayisi = ek.tupZiyaretleri.reduce((t, z) => t + (Number(z.alinanTupSayisi) || 0), 0);
+    ekle('yangin-tupu', 'Acil Durum', {
+      work: 'Yangın Söndürme Tüplerinin Periyodik Bakım ve Dolumu',
+      date: _mvTarihListesi(ek.tupZiyaretleri.map(z => z.tarih), y),
+      person: firmalar.length ? firmalar.join(', ') + ' (yetkili firma)' : 'Yetkili firma',
+      repeat: ek.tupZiyaretleri.length,
+      method: 'TS ISO 11602-2 / TS 862-7 EN 3-7 — Binaların Yangından Korunması Hakkında Yönetmelik',
+      result: `${ek.tupler.length} yangın tüpü envanterde kayıtlıdır; yıl içinde ${ek.tupZiyaretleri.length} bakım/dolum ziyaretinde ${tupSayisi ? tupSayisi + ' tüp ' : 'tüpler '}bakım ve dolum için teslim edilmiştir.`
+    });
+  }
+
   // ---- Periyodik kontroller ----
   const kontroller = _mvOku('periyodik_kontroller').filter(k => _mvYilMi(k.kontrolTarihi, y));
   if (kontroller.length) {
@@ -364,11 +391,12 @@ const _YO_MODULLER = {
       aylik: { baslik: 'Aylara göre toplantı', sayilar: _yoAylik(t, x => x.tarih, y) },
       dagilimlar: [{ baslik: 'Kararların durumu', liste: _yoDag(k, x => x.durum) }] };
   } },
-  'acil-durum': { ad: 'Acil Durum', kaynak: k => k === 'tatbikat', veri: y => {
+  'acil-durum': { ad: 'Acil Durum', kaynak: k => k === 'tatbikat' || k === 'acil-ekipman' || k === 'yangin-tupu', veri: y => {
     const l = _mvOku('acil_durum_tatbikatlari').filter(t => _mvYilMi(t.gerceklesmeTarihi, y) && t.durum !== 'İptal');
-    return { kpi: [['Tatbikat', l.length], ['Toplam katılımcı', l.reduce((t, x) => t + (Number(x.katilimciSayisi) || 0), 0)], ['Tatbikat türü', new Set(l.map(x => x.tur)).size]],
-      aylik: { baslik: 'Aylara göre tatbikat', sayilar: _yoAylik(l, x => x.gerceklesmeTarihi, y) },
-      dagilimlar: [{ baslik: 'Tatbikat türleri', liste: _yoDag(l, x => x.tur) }] };
+    const ek = _yoAcilEkipmanKontrolleri(y);
+    return { kpi: [['Tatbikat', l.length], ['Toplam katılımcı', l.reduce((t, x) => t + (Number(x.katilimciSayisi) || 0), 0)], ['Acil durum ekipmanı', ek.ekipmanlar.length], ['Yıl içinde kontrol edilen ekipman', ek.kontrolEdilen.length], ['Ekipman kontrolü (kayıtlı)', ek.kontroller.length], ['Son kontrolde uygun değil', ek.uygunDegil.length], ['Kontrol süresi geçmiş', ek.suresiGecmis.length], ['Yangın tüpü', ek.tupler.length]],
+      aylik: { baslik: 'Aylara göre ekipman kontrolü', sayilar: _yoAylik(ek.kontroller, x => x.tarih, y) },
+      dagilimlar: [{ baslik: 'Kontrol edilen ekipman türleri', liste: _yoDag(ek.kontrolEdilen, x => x.tur, 12) }, { baslik: 'Son kontrol sonucu', liste: _yoDag(ek.kontrolEdilen, x => ek.sonuc(x)) }, { baslik: 'Tatbikat türleri', liste: _yoDag(l, x => x.tur) }] };
   } },
   'periyodik-kontrol': { ad: 'Periyodik Kontrol', kaynak: k => k === 'periyodik', veri: y => {
     const l = _mvOku('periyodik_kontroller').filter(k => _mvYilMi(k.kontrolTarihi, y));
@@ -443,6 +471,29 @@ const _YO_MODULLER = {
       dagilimlar: [{ baslik: 'Firmalara göre personel', liste: _yoDag(p, x => x.firmaAdi, 12) }] };
   } }
 };
+
+// Acil durum ekipman kontrolleri: kontrolGecmisi (core/data.js tutar) + son kontrol.
+// Geçmiş tutulmaya başlamadan önceki kontroller için yalnızca son kontrol bilinir.
+function _yoAcilEkipmanKontrolleri(y) {
+  const ekipmanlar = _mvOku('acil_durum_ekipmanlari').filter(e => !['Pasif', 'Hurda', 'İptal'].includes(e.durum));
+  const kontroller = [];
+  ekipmanlar.forEach(e => {
+    const tarihler = new Set();
+    (Array.isArray(e.kontrolGecmisi) ? e.kontrolGecmisi : []).forEach(g => { if (_mvYilMi(g.tarih, y) && !tarihler.has(g.tarih)) { tarihler.add(g.tarih); kontroller.push({ ekipman: e, tarih: g.tarih, sonuc: g.sonuc, kontrolEden: g.kontrolEden }); } });
+    const son = String(e.sonKontrol || '').slice(0, 10);
+    if (_mvYilMi(son, y) && !tarihler.has(son)) kontroller.push({ ekipman: e, tarih: son, kontrolEden: e.kontrolEden });
+  });
+  const sonuc = e => (Object.values(e.kontrolCevaplari || {}).concat(Object.values(e.malzemeKontrolleri || {})).includes('Uygun Değil') ? 'Uygun değil' : 'Uygun');
+  const kontrolEdilen = ekipmanlar.filter(e => kontroller.some(k => k.ekipman === e));
+  const bugun = new Date().toISOString().slice(0, 10);
+  return {
+    ekipmanlar, kontroller, kontrolEdilen, sonuc,
+    uygunDegil: kontrolEdilen.filter(e => sonuc(e) === 'Uygun değil'),
+    suresiGecmis: ekipmanlar.filter(e => e.sonrakiKontrol && e.sonrakiKontrol < bugun),
+    tupler: _mvOku('acil_durum_yangin_tupleri').filter(t => !['Pasif', 'Hurda', 'İptal'].includes(t.durum)),
+    tupZiyaretleri: _mvOku('acil_durum_yangin_tupu_ziyaretleri').filter(z => _mvYilMi(z.tarih, y))
+  };
+}
 
 function _yoModulAnahtari() {
   const m = location.pathname.match(/\/modules\/([^/]+)\//);
