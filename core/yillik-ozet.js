@@ -34,6 +34,39 @@ function _mvTarihListesi(tarihler, yil) {
   return t.length && t.length <= 6 ? t.map(_mvTarih).join(', ') : _mvAralik(t, yil);
 }
 function _mvSay(liste, fn) { return liste.filter(fn).length; }
+// Kurul kararında eski "Kapalı" değeri de tamamlanmış sayılır (bkz. kurul/model.js kararKapaliMi).
+function _mvKararKapaliMi(durum) { return durum === 'Kapalı' || durum === 'Tamamlandı'; }
+
+// ÇSGB denetimi takip toplantıları (uygunsuzluk_csgb_*) ve konu toplantıları
+// (kurul_konu_*, ör. "Çevre Toplantısı") — yıl içindeki toplantılar gruplanır.
+// gerceklesen=true: yalnızca bugüne kadar yapılmış olanlar (rapor satırı için).
+function _mvTakipToplantiGruplari(y, gerceklesen) {
+  const bugun = bugunIsoMv();
+  const sec = liste => liste.filter(t => _mvYilMi(t.tarih, y) && (!gerceklesen || String(t.tarih) <= bugun));
+  const gruplar = [];
+  const csgbT = sec(_mvOku('uygunsuzluk_csgb_toplantilari'));
+  if (csgbT.length) {
+    const ids = new Set(csgbT.map(t => t.denetimId));
+    const maddeler = _mvOku('uygunsuzluk_csgb_maddeleri').filter(m => ids.has(m.denetimId) && m.durum !== 'İptal');
+    gruplar.push({ kaynak: 'csgb-toplanti', tur: 'ÇSGB takip toplantısı', baslik: 'ÇSGB Denetimi Aksiyon Planı Takip Toplantıları', kisi: 'Takip toplantısı katılımcıları',
+      yontem: '6331 sayılı İş Sağlığı ve Güvenliği Kanunu — ÇSGB iş müfettişi denetim raporu', toplantilar: csgbT, maddeler, tamam: _mvSay(maddeler, m => m.durum === 'Kapalı') });
+  }
+  const konuT = sec(_mvOku('kurul_konu_toplantilari'));
+  if (konuT.length) {
+    const konular = _mvOku('kurul_konu_denetimleri');
+    const maddelerTum = _mvOku('kurul_konu_maddeleri');
+    const map = new Map();
+    konuT.forEach(t => { (map.get(t.denetimId) || map.set(t.denetimId, []).get(t.denetimId)).push(t); });
+    map.forEach((liste, id) => {
+      const konu = konular.find(k => k.id === id);
+      const ad = ((konu && konu.ad) || 'Konu').trim();
+      const maddeler = maddelerTum.filter(m => m.denetimId === id && m.durum !== 'İptal');
+      gruplar.push({ kaynak: 'konu-toplanti:' + id, tur: ad, baslik: /toplantısı$/i.test(ad) ? ad.replace(/sı$/i, 'ları') : (/toplantıları$/i.test(ad) ? ad : ad + ' Toplantıları'), kisi: 'Toplantı katılımcıları',
+        yontem: 'İş Sağlığı ve Güvenliği Kanunu ve ilgili yönetmelikler', toplantilar: liste, maddeler, tamam: _mvSay(maddeler, m => m.durum === 'Kapalı') });
+    });
+  }
+  return gruplar;
+}
 function _mvDagilim(liste, fn) {
   const m = new Map();
   liste.forEach(x => { const a = String(fn(x) || '').trim(); if (a) m.set(a, (m.get(a) || 0) + 1); });
@@ -113,7 +146,7 @@ function yillikRaporModulOnerileri(yil, meta) {
   if (toplantilar.length) {
     const ids = new Set(toplantilar.map(t => t.id));
     const kararlar = _mvOku('kurul_kararlari').filter(k => ids.has(k.toplantiId) && k.durum !== 'İptal');
-    const tamam = _mvSay(kararlar, k => k.durum === 'Tamamlandı');
+    const tamam = _mvSay(kararlar, k => _mvKararKapaliMi(k.durum));
     ekle('kurul', 'Toplantı Yönetimi', {
       work: 'İş Sağlığı ve Güvenliği Kurulu Toplantıları',
       date: _mvTarihListesi(toplantilar.map(t => t.tarih), y),
@@ -123,6 +156,20 @@ function yillikRaporModulOnerileri(yil, meta) {
       result: `${toplantilar.length} kurul toplantısı yapılmıştır.${kararlar.length ? ` Alınan ${kararlar.length} karardan ${tamam} adedi tamamlanmış, ${kararlar.length - tamam} adedinin takibi sürmektedir.` : ''}`
     });
   }
+
+  // ---- ÇSGB denetimi takip toplantıları ve konu toplantıları ----
+  // Kullanıcı isteği (2026-12-03): "çsgb toplantısı da var" — Toplantı
+  // Yönetimi'ndeki ÇSGB ve konu toplantıları da ayrı satır olarak gelsin.
+  _mvTakipToplantiGruplari(y, true).forEach(g => {
+    ekle(g.kaynak, 'Toplantı Yönetimi', {
+      work: g.baslik,
+      date: _mvTarihListesi(g.toplantilar.map(t => t.tarih), y),
+      person: g.kisi + (uzman ? ` — ${uzman} (İş Güvenliği Uzmanı)` : ''),
+      repeat: g.toplantilar.length,
+      method: g.yontem,
+      result: `${g.toplantilar.length} takip toplantısı yapılmıştır.${g.maddeler.length ? ` ${g.maddeler.length} maddeden ${g.tamam} adedi tamamlanmış, ${g.maddeler.length - g.tamam} adedinin takibi sürmektedir.` : ''}`
+    });
+  });
 
   // ---- Acil durum tatbikatları ----
   const tatbikatlar = _mvOku('acil_durum_tatbikatlari').filter(t => _mvYilMi(t.gerceklesmeTarihi, y) && t.durum !== 'İptal');
@@ -383,13 +430,24 @@ const _YO_MODULLER = {
       aylik: { baslik: 'Aylara göre eğitim kaydı', sayilar: _yoAylik(l, e => e.tarih, y) },
       dagilimlar: [{ baslik: 'Eğitim türlerine göre', liste: _yoDag(l, e => turAd[e.egitimTuruId] || e.egitimTuruId, 12) }] };
   } },
-  'kurul': { ad: 'Toplantı Yönetimi', kaynak: k => k === 'kurul', veri: y => {
+  'kurul': { ad: 'Toplantı Yönetimi', kaynak: k => k === 'kurul' || k === 'csgb-toplanti' || k.startsWith('konu-toplanti:'), veri: y => {
     const t = _mvOku('kurul_toplantilari').filter(x => _mvYilMi(x.tarih, y) && !['İptal', 'Ertelendi'].includes(x.durum));
     const ids = new Set(t.map(x => x.id));
     const k = _mvOku('kurul_kararlari').filter(x => ids.has(x.toplantiId) && x.durum !== 'İptal');
-    return { kpi: [['Toplantı', t.length], ['Karar', k.length], ['Tamamlanan karar', _mvSay(k, x => x.durum === 'Tamamlandı')], ['Açık karar', _mvSay(k, x => x.durum !== 'Tamamlandı')]],
-      aylik: { baslik: 'Aylara göre toplantı', sayilar: _yoAylik(t, x => x.tarih, y) },
-      dagilimlar: [{ baslik: 'Kararların durumu', liste: _yoDag(k, x => x.durum) }] };
+    const tamam = _mvSay(k, x => _mvKararKapaliMi(x.durum));
+    const gruplar = _mvTakipToplantiGruplari(y, false);
+    const csgb = gruplar.filter(g => g.kaynak === 'csgb-toplanti');
+    const konu = gruplar.filter(g => g.kaynak !== 'csgb-toplanti');
+    const say = l => l.reduce((n, g) => n + g.toplantilar.length, 0);
+    const digerT = gruplar.flatMap(g => g.toplantilar);
+    const kpi = [['İSG Kurulu toplantısı', t.length], ['Kurul kararı', k.length], ['Tamamlanan karar', tamam], ['Açık karar', k.length - tamam]];
+    if (csgb.length) kpi.push(['ÇSGB takip toplantısı', say(csgb)], ['ÇSGB maddesi (tamamlanan)', `${csgb[0].maddeler.length} (${csgb[0].tamam})`]);
+    if (konu.length) kpi.push(['Konu toplantısı', say(konu)]);
+    const dagilimlar = [{ baslik: 'Kurul kararlarının durumu', liste: _yoDag(k, x => (typeof kararDurumGoster === 'function' ? kararDurumGoster(x.durum) : (x.durum === 'Kapalı' ? 'Tamamlandı' : x.durum))) }];
+    if (gruplar.length) dagilimlar.push({ baslik: 'Toplantı türleri', liste: [['İSG Kurulu', t.length], ...gruplar.map(g => [g.tur, g.toplantilar.length])].filter(x => x[1] > 0).map(([etiket, sayi]) => ({ etiket, sayi })) });
+    return { kpi,
+      aylik: { baslik: 'Aylara göre toplantı (tüm türler)', sayilar: _yoAylik(t.concat(digerT), x => x.tarih, y) },
+      dagilimlar };
   } },
   'acil-durum': { ad: 'Acil Durum', kaynak: k => k === 'tatbikat' || k === 'acil-ekipman' || k === 'yangin-tupu', veri: y => {
     const l = _mvOku('acil_durum_tatbikatlari').filter(t => _mvYilMi(t.gerceklesmeTarihi, y) && t.durum !== 'İptal');
