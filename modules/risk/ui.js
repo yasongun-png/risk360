@@ -40,7 +40,8 @@ const RISK_IMPORT_KOLONLARI = [
   { anahtar: 'sorumlu', baslik: 'Sorumlu' },
   { anahtar: 'termin', baslik: 'Termin' },
   { anahtar: 'durum', baslik: 'Durum' },
-  { anahtar: 'tespit', baslik: 'Tespit Eden' }
+  { anahtar: 'tespit', baslik: 'Tespit Eden' },
+  { anahtar: 'gerceklesmeTarihi', baslik: 'Gerçekleştirilme Tarihi', esanlamlar: ['Gerçekleşme Tarihi', 'Uygulama Tarihi'] }
 ];
 
 // Kullanıcı isteği (2026-12-02): "dışa aktar düzgün değil, puanlar falan yok" —
@@ -75,7 +76,8 @@ const RISK_EXPORT_KOLONLARI = [
   { anahtar: 'sorumlu', baslik: 'Sorumlu' },
   { anahtar: 'termin', baslik: 'Termin' },
   { anahtar: 'durum', baslik: 'Durum' },
-  { anahtar: 'tespit', baslik: 'Tespit Eden' }
+  { anahtar: 'tespit', baslik: 'Tespit Eden' },
+  { anahtar: 'gerceklesmeTarihi', baslik: 'Gerçekleştirilme Tarihi' }
 ];
 
 function _riskFotoOnizlemeCiz(kutuId, url, temizleFn) {
@@ -408,6 +410,7 @@ function riskSayfasiniBaslat() {
         // Termin tarih ya da "Sürekli", "Her defasında" gibi metin olabilir
         // (kullanıcı isteği 2026-11-18) — metin olduğu gibi Termin'de kalır.
         satir.termin = String(excelTarihiNormallestir(satir.termin) || '').trim();
+        satir.gerceklesmeTarihi = String(excelTarihiNormallestir(satir.gerceklesmeTarihi) || '').trim();
         const hazir = RISK_TERMIN_IFADELERI.find(i => i.toLocaleLowerCase('tr-TR') === satir.termin.toLocaleLowerCase('tr-TR'));
         if (hazir) satir.termin = hazir;
       });
@@ -496,6 +499,7 @@ function riskSayfasiniBaslat() {
     // hazirlayanAdi artık ekip listesidir (dizi): [{ gorev, adSoyad, belgeNo }].
     // Penceredeki değişiklikler yalnızca bu rapor içindir; ekipler sekmede kalıcı düzenlenir.
     const hazirlayanAdi = _riskEkibiFormdanOku();
+    _riskRaporKunyesi = _riskKunyeFormdanOku();
     const dugme = document.getElementById('hazirlayanOnaylaBtn');
     const eskiMetin = dugme.textContent;
     dugme.disabled = true;
@@ -652,7 +656,8 @@ function _riskEkibiSatiriHtml(uye) {
   return `<tr>
     <td><input type="text" data-ekip="gorev" list="riskEkibiGorevListesi" value="${_riskKacir(uye.gorev || '')}" style="margin:0;"></td>
     <td><input type="text" data-ekip="adSoyad" list="riskEkibiPersonelListesi" value="${_riskKacir(uye.adSoyad || '')}" placeholder="Ad Soyad" style="margin:0;"></td>
-    <td><input type="text" data-ekip="belgeNo" value="${_riskKacir(uye.belgeNo || '')}" style="margin:0;"></td>
+    <td><input type="text" data-ekip="unvan" value="${_riskKacir(uye.unvan || '')}" placeholder="ör. Kimya Müh." style="margin:0;"></td>
+    <td><input type="text" data-ekip="belgeNo" value="${_riskKacir(uye.belgeNo || '')}" placeholder="İGU / hekim belge no" style="margin:0;"></td>
     <td><button type="button" class="tablo-buton sil" data-ekip-sil title="Satırı kaldır">✕</button></td>
   </tr>`;
 }
@@ -667,6 +672,7 @@ function _riskEkibiFormdanOku() {
   return Array.from(document.querySelectorAll('#riskEkibiGovde tr')).map(tr => ({
     gorev: tr.querySelector('[data-ekip="gorev"]').value.trim(),
     adSoyad: tr.querySelector('[data-ekip="adSoyad"]').value.trim(),
+    unvan: tr.querySelector('[data-ekip="unvan"]').value.trim(),
     belgeNo: tr.querySelector('[data-ekip="belgeNo"]').value.trim()
   })).filter(u => u.gorev || u.adSoyad);
 }
@@ -698,7 +704,55 @@ function hazirlayanModalAc(format) {
   };
   secim.onchange = ekibiDoldur;
   ekibiDoldur();
+  _riskKunyeFormunuDoldur();
   document.getElementById('hazirlayanModalKatman').classList.add('acik');
+}
+
+// ---- Rapor künyesi (Risk Değerlendirmesi Yönetmeliği md. 11(1)(a)(c), md. 12) ----
+// Unvan/adres/işveren firma bazında saklanır; tarih ve geçerlilik her raporda
+// yeniden önerilir (konu tamamlandıysa tamamlanma tarihi, değilse bugün).
+let _riskRaporKunyesi = null;
+const _RISK_GECERLILIK_YILI = { 'Çok Tehlikeli': 2, 'Tehlikeli': 4, 'Az Tehlikeli': 6 };
+
+function _riskKunyeAnahtari() { return tenantAnahtar('risk_rapor_kunye'); }
+
+function _riskGecerlilikHesapla(tarih, sinif) {
+  const yil = _RISK_GECERLILIK_YILI[sinif];
+  if (!yil || !/^\d{4}-\d{2}-\d{2}$/.test(tarih || '')) return '';
+  return `${Number(tarih.slice(0, 4)) + yil}${tarih.slice(4)}`;
+}
+
+function _riskKunyeFormunuDoldur() {
+  const firma = (typeof aktifFirmaGetir === 'function' ? aktifFirmaGetir() : null) || {};
+  const kayitli = oku(_riskKunyeAnahtari(), {}) || {};
+  document.getElementById('raporKunyeUnvan').value = kayitli.unvan || firma.ad || '';
+  document.getElementById('raporKunyeAdres').value = kayitli.adres || '';
+  document.getElementById('raporKunyeIsveren').value = kayitli.isveren || '';
+  const konu = document.getElementById('bolumFiltre').value;
+  const konuKaydi = konu ? bolumleriGetir().find(b => b.ad === konu) : null;
+  const tarih = (konuKaydi && konuKaydi.tamamlandi && konuKaydi.tamamlanmaTarihi) || _bugun();
+  const sinif = firma.tehlikeSinifi || '';
+  const tarihKutusu = document.getElementById('raporKunyeTarih');
+  const gecerlilikKutusu = document.getElementById('raporKunyeGecerlilik');
+  tarihKutusu.value = tarih;
+  gecerlilikKutusu.value = _riskGecerlilikHesapla(tarih, sinif);
+  document.getElementById('raporKunyeSinif').textContent = sinif ? `(${sinif}: ${_RISK_GECERLILIK_YILI[sinif]} yıl)` : '(firma tehlike sınıfı girilmemiş)';
+  tarihKutusu.onchange = () => { gecerlilikKutusu.value = _riskGecerlilikHesapla(tarihKutusu.value, sinif) || gecerlilikKutusu.value; };
+}
+
+function _riskKunyeFormdanOku() {
+  const k = {
+    unvan: document.getElementById('raporKunyeUnvan').value.trim(),
+    adres: document.getElementById('raporKunyeAdres').value.trim(),
+    isveren: document.getElementById('raporKunyeIsveren').value.trim(),
+    tarih: document.getElementById('raporKunyeTarih').value,
+    gecerlilik: document.getElementById('raporKunyeGecerlilik').value
+  };
+  const eski = oku(_riskKunyeAnahtari(), {}) || {};
+  if (eski.unvan !== k.unvan || eski.adres !== k.adres || eski.isveren !== k.isveren) {
+    yaz(_riskKunyeAnahtari(), { unvan: k.unvan, adres: k.adres, isveren: k.isveren });
+  }
+  return k;
 }
 
 function hazirlayanModalKapat() {
@@ -1247,7 +1301,8 @@ function modalAc(risk) {
   // Kullanıcı isteği: sorumlu Uygunsuzluk'taki gibi bölüm butonlarından seçilebilsin.
   if (typeof bolumButonlariCiz === 'function') bolumButonlariCiz('sorumluBolumButonlari', 'sorumlu', 'tekli');
   _riskTerminAyarla(risk ? risk.termin : '');
-  document.getElementById('tespit').value = risk ? risk.tespit : '';
+  document.getElementById('tespit').value = (risk && risk.tespit) || '';
+  document.getElementById('gerceklesmeTarihi').value = (risk && risk.gerceklesmeTarihi) || '';
   if (!risk) document.getElementById('durum').value = 'Açık';
 
   oncekiHesabiCiz();
@@ -1324,7 +1379,8 @@ function formGonderildi(e) {
     sorumlu: document.getElementById('sorumlu').value,
     termin: _riskTerminOku(),
     durum: document.getElementById('durum').value,
-    tespit: document.getElementById('tespit').value
+    tespit: document.getElementById('tespit').value,
+    gerceklesmeTarihi: document.getElementById('gerceklesmeTarihi').value
   };
 
   if (!_duzenlenenRiskId && _bekleyenHaritaKonum) {

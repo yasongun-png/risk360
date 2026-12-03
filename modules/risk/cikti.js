@@ -155,9 +155,52 @@ function _riskYontemBolumuHtml(riskler) {
 // edilir; hiçbir şey verilmezse yönetmelikteki görevlerle boş satırlar basılır.
 function _riskEkipListesi(ekip) {
   if (Array.isArray(ekip) && ekip.length) return ekip;
-  if (typeof ekip === 'string' && ekip.trim()) return [{ gorev: 'Hazırlayan', adSoyad: ekip.trim(), belgeNo: '' }];
+  if (typeof ekip === 'string' && ekip.trim()) return [{ gorev: 'Hazırlayan', adSoyad: ekip.trim(), unvan: '', belgeNo: '' }];
   const gorevler = typeof RISK_EKIBI_GOREVLERI !== 'undefined' ? RISK_EKIBI_GOREVLERI : ['İşveren / İşveren Vekili', 'İş Güvenliği Uzmanı', 'İşyeri Hekimi', 'Çalışan Temsilcisi', 'Destek Elemanı', 'Bilgi Sahibi Çalışan'];
-  return gorevler.map(gorev => ({ gorev, adSoyad: '', belgeNo: '' }));
+  return gorevler.map(gorev => ({ gorev, adSoyad: '', unvan: '', belgeNo: '' }));
+}
+
+// Risk Değerlendirmesi Yönetmeliği md. 11(1)(b): isim, unvan ve İGU/hekim belge
+// bilgisi ayrı sütunlarda. Excel ve Word imza tablosu bu başlık/oranları kullanır.
+const _RISK_EKIP_TABLO_BASLIKLARI = [['Görevi', 22], ['Adı Soyadı', 24], ['Unvanı', 16], ['Belge No', 14], ['İmza', 24]];
+function _riskEkipSatirDegerleri(u) { return [u.gorev || '', u.adSoyad || '', u.unvan || '', u.belgeNo || '', '']; }
+
+// Rapor künyesi (md. 11(1)(a)(c)): rapor penceresinde girilir (bkz. ui.js
+// _riskKunyeFormdanOku). Pencere kullanılmadıysa firma adı ve bugün.
+function _riskRaporKunyesiGetir() {
+  const firma = (typeof aktifFirmaGetir === 'function' ? aktifFirmaGetir() : null) || {};
+  const k = (typeof _riskRaporKunyesi !== 'undefined' && _riskRaporKunyesi) || {};
+  return {
+    unvan: k.unvan || firma.ad || '',
+    adres: k.adres || '',
+    isveren: k.isveren || '',
+    tarih: k.tarih || _bugun(),
+    gecerlilik: k.gecerlilik || '',
+    tehlikeSinifi: firma.tehlikeSinifi || ''
+  };
+}
+
+// Künye satırları [etiket, değer] — Excel ve Word aynı sırayı kullanır.
+function _riskRaporKunyeSatirlari(riskler) {
+  const k = _riskRaporKunyesiGetir();
+  const yontemler = Array.from(new Set(riskler.map(r => r.yontem === '5x5' ? '5x5 Matris' : 'Fine-Kinney')));
+  return [
+    ['İşyerinin Unvanı', k.unvan || '-'],
+    ['Adresi', k.adres || '-'],
+    ['İşverenin / İşveren Vekilinin Adı', k.isveren || '-'],
+    ['Tehlike Sınıfı', k.tehlikeSinifi || '-'],
+    ['Gerçekleştirildiği Tarih', k.tarih ? gunAyYil(k.tarih) : '-'],
+    ['Geçerlilik Tarihi', k.gecerlilik ? gunAyYil(k.gecerlilik) : '-'],
+    ['Kullanılan Yöntem', yontemler.join(', ')]
+  ];
+}
+
+// md. 11(1)(g): risklerin önem ve öncelik sırası — rapor listede seçilen
+// sıralamayı izlese de her riskin düzeye göre öncelik numarası verilir.
+function _riskOncelikSirasi(riskler) {
+  const harita = new Map();
+  riskSiralamaUygula(riskler, 'duzey').forEach((r, i) => harita.set(r, i + 1));
+  return harita;
 }
 
 function _riskFotoHucre(url) {
@@ -184,8 +227,13 @@ function _riskRaporKolonlari(riskler, bolumFiltreli, fotografli) {
   const fotoVar = !!fotografli;
   const deger = v => (v === null || v === undefined || v === '') ? '-' : String(v);
   const f = (r, alan) => r.yontem === '5x5' ? '-' : deger(r[alan]);
+  const oncelik = _riskOncelikSirasi(riskler);
+  // md. 11(1)(ç): birden çok konu (bölüm) birlikte raporlanıyorsa her riskin konusu yazılır.
+  const cokKonulu = !bolumFiltreli || new Set(riskler.map(r => r.bolum)).size > 1;
   const kolonlar = [
+    { baslik: 'Öncelik', g: 3.4, ortala: true, metin: r => String(oncelik.get(r) || '-') },
     { baslik: 'No', g: 4.5, metin: r => r.riskNo },
+    cokKonulu && { baslik: 'Tesis/Konu', g: 6.5, metin: r => deger(r.bolum) },
     (!bolumFiltreli || riskler.some(r => r.altBolum && r.altBolum !== r.bolum)) && { baslik: 'Lokasyon', g: 6.5, metin: riskBolumGoruntu },
     { baslik: 'Faaliyet / Yer', g: 8, metin: r => [r.faaliyet, r.yer].filter(Boolean).join(' / ') },
     { baslik: 'Tehlike', g: 11, metin: r => r.tehlike },
@@ -206,6 +254,8 @@ function _riskRaporKolonlari(riskler, bolumFiltreli, fotografli) {
     fotoVar && { baslik: 'Sonrası', g: 5, foto: r => r.fotoSonrasi },
     { baslik: 'Sorumlu', g: 5, metin: r => deger(r.sorumlu) },
     { baslik: 'Termin', g: 4.5, metin: r => deger(gunAyYil(r.termin)) },
+    // md. 11(1)(ğ): tedbirin gerçekleştirilme tarihi.
+    { baslik: 'Gerçekleşme', g: 4.5, metin: r => deger(r.gerceklesmeTarihi ? gunAyYil(r.gerceklesmeTarihi) : '') },
     { baslik: 'Durum', g: 4.5, metin: r => deger(r.durumGoruntu) }
   ].filter(Boolean);
   const toplam = kolonlar.reduce((t, k) => t + k.g, 0);
@@ -591,7 +641,15 @@ async function riskRaporuWordOlustur(hazirlayanAdi) {
     ...(logo ? [] : [new docx.Paragraph({ alignment: docx.AlignmentType.CENTER, children: [new docx.TextRun({ text: firma ? firma.ad : '', bold: true, size: 24 })], spacing: { after: 300 } })]),
     new docx.Paragraph({ alignment: docx.AlignmentType.CENTER, children: [new docx.TextRun({ text: 'RİSK DEĞERLENDİRME RAPORU', bold: true, size: 32 })], spacing: { after: 200 } }),
     ...(filtreler.bolum ? [new docx.Paragraph({ alignment: docx.AlignmentType.CENTER, children: [new docx.TextRun({ text: filtreler.bolum, size: 24 })], spacing: { after: 400 } })] : []),
-    new docx.Paragraph({ alignment: docx.AlignmentType.CENTER, children: [new docx.TextRun({ text: `Rapor Tarihi: ${bugun}`, size: _RSK_WORD_METIN_BOYUT })] }),
+    new docx.Paragraph({ alignment: docx.AlignmentType.CENTER, children: [new docx.TextRun({ text: `Rapor Tarihi: ${bugun}`, size: _RSK_WORD_METIN_BOYUT })], spacing: { after: 300 } }),
+    // Künye (Risk Değerlendirmesi Yönetmeliği md. 11(1)(a)(c)(f)).
+    new docx.Table({
+      width: { size: 100, type: docx.WidthType.PERCENTAGE },
+      rows: _riskRaporKunyeSatirlari(riskler).map(([etiket, deger]) => new docx.TableRow({ cantSplit: true, children: [
+        _riskWordHucre(new docx.Paragraph({ children: [new docx.TextRun({ text: etiket, bold: true, size: _RSK_WORD_METIN_BOYUT })] }), { width: { size: 32, type: docx.WidthType.PERCENTAGE }, shading: { fill: 'F1F5F9', color: 'auto', type: docx.ShadingType.CLEAR } }),
+        _riskWordHucre(new docx.Paragraph({ children: [new docx.TextRun({ text: deger, size: _RSK_WORD_METIN_BOYUT })] }), { width: { size: 68, type: docx.WidthType.PERCENTAGE } })
+      ] }))
+    }),
     new docx.Paragraph({ children: [new docx.PageBreak()] })
   ];
 
@@ -615,18 +673,25 @@ async function riskRaporuWordOlustur(hazirlayanAdi) {
     new docx.Table({
       width: { size: 100, type: docx.WidthType.PERCENTAGE },
       rows: [
-        new docx.TableRow({ tableHeader: true, cantSplit: true, children: [['Görevi', 24], ['Adı Soyadı', 30], ['Belge No / Unvan', 18], ['İmza', 28]].map(([h, g]) => _riskWordBaslikHucre(h, { width: { size: g, type: docx.WidthType.PERCENTAGE } })) }),
-        ..._riskEkipListesi(hazirlayanAdi).map(u => new docx.TableRow({ cantSplit: true, height: { value: 560, rule: docx.HeightRule.ATLEAST }, children: [
-          _riskWordMetinHucre(u.gorev || ' '), _riskWordMetinHucre(u.adSoyad || ' '), _riskWordMetinHucre(u.belgeNo || ' '), _riskWordMetinHucre(' ')
-        ] }))
+        new docx.TableRow({ tableHeader: true, cantSplit: true, children: _RISK_EKIP_TABLO_BASLIKLARI.map(([h, g]) => _riskWordBaslikHucre(h, { width: { size: g, type: docx.WidthType.PERCENTAGE } })) }),
+        ..._riskEkipListesi(hazirlayanAdi).map(u => new docx.TableRow({ cantSplit: true, height: { value: 560, rule: docx.HeightRule.ATLEAST }, children:
+          _riskEkipSatirDegerleri(u).map(d => _riskWordMetinHucre(d || ' '))
+        }))
       ]
     }),
-    new docx.Paragraph({ children: [new docx.TextRun({ text: `Tarih: ${bugun}`, bold: true, size: _RSK_WORD_METIN_BOYUT })], spacing: { before: 120 } })
+    new docx.Paragraph({ children: [new docx.TextRun({ text: `Tarih: ${gunAyYil(_riskRaporKunyesiGetir().tarih)}${_riskRaporKunyesiGetir().gecerlilik ? `   •   Geçerlilik Tarihi: ${gunAyYil(_riskRaporKunyesiGetir().gecerlilik)}` : ''}`, bold: true, size: _RSK_WORD_METIN_BOYUT })], spacing: { before: 120 } })
   ];
 
   const darKenar = { top: 720, right: 560, bottom: 720, left: 560 };
   // Excel'deki "Sayfa X / Y" alt bilgisinin karşılığı.
-  const altBilgi = { default: new docx.Footer({ children: [new docx.Paragraph({ alignment: docx.AlignmentType.CENTER, children: [new docx.TextRun({ children: ['Sayfa ', docx.PageNumber.CURRENT, ' / ', docx.PageNumber.TOTAL_PAGES], size: 16, color: '646464' })] })] }) };
+  // md. 11(2): sayfa numarası + her sayfada paraf yeri (solda paraf, ortada sayfa).
+  const altBilgi = { default: new docx.Footer({ children: [new docx.Paragraph({
+    alignment: docx.AlignmentType.CENTER,
+    children: [
+      new docx.TextRun({ text: 'Paraf: ........................................                    ', size: 16, color: '646464' }),
+      new docx.TextRun({ children: ['Sayfa ', docx.PageNumber.CURRENT, ' / ', docx.PageNumber.TOTAL_PAGES], size: 16, color: '646464' })
+    ]
+  })] }) };
   const ustBilgi = logo ? { default: new docx.Header({ children: [new docx.Paragraph({ alignment: docx.AlignmentType.LEFT, children: [new docx.ImageRun({ data: logo.veri, transformation: { width: logo.gen, height: logo.yuk } })] })] }) } : undefined;
   const bolum = children => Object.assign({ properties: { page: { size: { orientation: docx.PageOrientation.LANDSCAPE }, margin: darKenar } }, footers: altBilgi, children }, ustBilgi ? { headers: ustBilgi } : {});
   const doc = new docx.Document({
@@ -642,7 +707,7 @@ async function riskRaporuWordOlustur(hazirlayanAdi) {
 // puanlar sayı olarak (Excel'de süzülüp sıralanabilsin), düzey hücreleri
 // renkli, başlık her sayfada tekrar eden yatay A4 yazdırma ayarıyla.
 // İkinci sayfada Fine-Kinney / 5x5 ölçek ve düzey aralığı tabloları var.
-const _RSK_EXCEL_SAYI_SUTUNLARI = new Set(['O', 'F', 'Ş', 'RP1', 'O₂', 'F₂', 'Ş₂', 'RP2']);
+const _RSK_EXCEL_SAYI_SUTUNLARI = new Set(['Öncelik', 'O', 'F', 'Ş', 'RP1', 'O₂', 'F₂', 'Ş₂', 'RP2']);
 
 function _riskExcelDuzeyDolgu(etiket) {
   return { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF' + _riskWordDuzeyRengi(etiket) } };
@@ -700,10 +765,14 @@ async function riskRaporuExcelOlustur(hazirlayanAdi, fotografli) {
   const ince = { style: 'thin', color: { argb: 'FF94A3B8' } };
   const kenar = { top: ince, bottom: ince, left: ince, right: ince };
 
+  // Satır düzeni: 1-3 başlık, 4-7 künye (md. 11(1)(a)(c)(f)), 8 kısaltmalar,
+  // B = sütun başlıkları, B+1'den itibaren riskler.
+  const B = 9;
   const wb = new ExcelJS.Workbook();
   const ws = wb.addWorksheet('Risk Değerlendirmesi', {
-    pageSetup: { paperSize: 9, orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0, margins: { left: 0.25, right: 0.25, top: 0.4, bottom: 0.4, header: 0.2, footer: 0.2 }, printTitlesRow: '5:5' },
-    headerFooter: { oddFooter: '&CSayfa &P / &N' }
+    pageSetup: { paperSize: 9, orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0, margins: { left: 0.25, right: 0.25, top: 0.4, bottom: 0.5, header: 0.2, footer: 0.2 }, printTitlesRow: `${B}:${B}` },
+    // md. 11(2): sayfalar numaralı ve her sayfada paraf yeri.
+    headerFooter: { oddFooter: '&LParaf: ........................................&CSayfa &P / &N' }
   });
   // Başlık + filtre oku sığsın ("Düze", "Azalı" gibi kesilmesin): en az başlık uzunluğu + 5.
   ws.columns = kolonlar.map(k => ({ width: k.foto ? _RSK_EXCEL_FOTO_SUTUN_GEN : Math.max(6, Math.round(k.yuzde * 2.1), k.baslik.length + 5) }));
@@ -727,14 +796,43 @@ async function riskRaporuExcelOlustur(hazirlayanAdi, fotografli) {
     ws.getRow(1).height = 20; ws.getRow(3).height = 18;
     ws.addImage(wb.addImage({ base64: logo.base64, extension: 'png' }), { tl: { col: 0.1, row: 0.1 }, ext: { width: logo.gen, height: logo.yuk }, editAs: 'oneCell' });
   }
-  // Word ile aynı: düzey hücrelerinde kısaltma, açıklaması başlığın üstünde.
-  ws.mergeCells(`A4:${sonHarf}4`);
-  ws.getCell('A4').value = 'Düzey kısaltmaları: ' + Object.keys(_RISK_DUZEY_KISALTMA).map(e => `${_RISK_DUZEY_KISALTMA[e]} = ${e}`).join('  •  ');
-  ws.getCell('A4').font = { italic: true, size: 8, color: { argb: 'FF4B5563' } };
-  ws.getCell('A4').alignment = { horizontal: 'left', vertical: 'middle', wrapText: true };
-  ws.getRow(4).height = 24;
+  // Künye: her satırda iki "etiket | değer" çifti (adres tek çift, tam genişlik).
+  {
+    const n = kolonlar.length;
+    const kes = oran => Math.max(1, Math.min(n, Math.round(n * oran)));
+    const a1 = kes(0.14), a2 = kes(0.5), a3 = kes(0.64);
+    const [unvan, adres, isveren, sinif, tarih, gecerlilik, yontem] = _riskRaporKunyeSatirlari(riskler);
+    const yazHucre = (satir, bas, son, metin, etiketMi) => {
+      if (son > bas) ws.mergeCells(satir, bas, satir, son);
+      const c = ws.getCell(satir, bas);
+      c.value = metin;
+      c.font = { size: 9, bold: !!etiketMi };
+      c.alignment = { vertical: 'middle', horizontal: 'left', wrapText: true };
+      if (etiketMi) c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF1F5F9' } };
+      for (let k = bas; k <= son; k++) ws.getCell(satir, k).border = kenar;
+    };
+    const cift = (satir, sol, sag) => {
+      yazHucre(satir, 1, a1, sol[0], true);
+      if (!sag) { yazHucre(satir, a1 + 1, n, sol[1]); return; }
+      yazHucre(satir, a1 + 1, a2, sol[1]);
+      yazHucre(satir, a2 + 1, a3, sag[0], true);
+      yazHucre(satir, a3 + 1, n, sag[1]);
+    };
+    cift(4, unvan, isveren);
+    cift(5, adres);
+    cift(6, tarih, gecerlilik);
+    cift(7, sinif, yontem);
+    [4, 5, 6, 7].forEach(s => { ws.getRow(s).height = 18; });
+  }
 
-  const baslik = ws.getRow(5);
+  // Word ile aynı: düzey hücrelerinde kısaltma, açıklaması başlığın üstünde.
+  ws.mergeCells(`A${B - 1}:${sonHarf}${B - 1}`);
+  ws.getCell(`A${B - 1}`).value = 'Düzey kısaltmaları: ' + Object.keys(_RISK_DUZEY_KISALTMA).map(e => `${_RISK_DUZEY_KISALTMA[e]} = ${e}`).join('  •  ') + '   |   Öncelik: risk düzeyine göre önem sırası (1 = en yüksek)';
+  ws.getCell(`A${B - 1}`).font = { italic: true, size: 8, color: { argb: 'FF4B5563' } };
+  ws.getCell(`A${B - 1}`).alignment = { horizontal: 'left', vertical: 'middle', wrapText: true };
+  ws.getRow(B - 1).height = 24;
+
+  const baslik = ws.getRow(B);
   baslik.values = kolonlar.map(k => k.baslik);
   baslik.height = 22;
   baslik.eachCell(c => {
@@ -759,7 +857,7 @@ async function riskRaporuExcelOlustur(hazirlayanAdi, fotografli) {
   }
 
   riskler.forEach((r, i) => {
-    const satir = ws.getRow(6 + i);
+    const satir = ws.getRow(B + 1 + i);
     kolonlar.forEach((k, j) => {
       const c = satir.getCell(j + 1);
       if (k.foto) {
@@ -769,7 +867,7 @@ async function riskRaporuExcelOlustur(hazirlayanAdi, fotografli) {
         c.alignment = { horizontal: 'center', vertical: 'middle' };
         if (f) {
           ws.addImage(wb.addImage({ base64: f.base64, extension: 'jpeg' }), {
-            tl: { col: j + (fotoPx.gen - f.gen) / 2 / fotoPx.gen, row: 5 + i + (fotoPx.yuk - f.yuk) / 2 / fotoPx.yuk },
+            tl: { col: j + (fotoPx.gen - f.gen) / 2 / fotoPx.gen, row: B + i + (fotoPx.yuk - f.yuk) / 2 / fotoPx.yuk },
             ext: { width: f.gen, height: f.yuk }, editAs: 'oneCell'
           });
         }
@@ -804,20 +902,29 @@ async function riskRaporuExcelOlustur(hazirlayanAdi, fotografli) {
     }
   });
 
-  const sonVeriSatiri = 5 + riskler.length;
-  ws.autoFilter = { from: { row: 5, column: 1 }, to: { row: sonVeriSatiri, column: kolonlar.length } };
-  ws.views = [{ state: 'frozen', ySplit: 5 }];
+  const sonVeriSatiri = B + riskler.length;
+  ws.autoFilter = { from: { row: B, column: 1 }, to: { row: sonVeriSatiri, column: kolonlar.length } };
+  ws.views = [{ state: 'frozen', ySplit: B }];
   ws.getCell(`A${sonVeriSatiri + 2}`).value = 'Puan sütunları sayıdır; başlıktaki filtre okları ile süzülüp sıralanabilir.';
   ws.getCell(`A${sonVeriSatiri + 2}`).font = { italic: true, size: 8, color: { argb: 'FF4B5563' } };
 
-  // Risk değerlendirme ekibi imza tablosu (4 parça: Görevi / Adı Soyadı /
-  // Belge No / İmza), sütun sayısına göre birleştirilmiş hücrelerle.
+  // Risk değerlendirme ekibi imza tablosu (5 parça: Görevi / Adı Soyadı /
+  // Unvanı / Belge No / İmza — md. 11(1)(b)), sütun sayısına göre birleştirilmiş hücrelerle.
   let e = sonVeriSatiri + 4;
   ws.getCell(`A${e}`).value = 'RİSK DEĞERLENDİRME EKİBİ';
   ws.getCell(`A${e}`).font = { bold: true, size: 11 };
   e++;
   const n = kolonlar.length;
-  const dilimler = [[1, Math.floor(n * 0.24)], [Math.floor(n * 0.24) + 1, Math.floor(n * 0.54)], [Math.floor(n * 0.54) + 1, Math.floor(n * 0.72)], [Math.floor(n * 0.72) + 1, n]];
+  const dilimler = [];
+  {
+    let toplam = 0, bas = 1;
+    _RISK_EKIP_TABLO_BASLIKLARI.forEach(([, oran], i) => {
+      toplam += oran;
+      const son = i === _RISK_EKIP_TABLO_BASLIKLARI.length - 1 ? n : Math.max(bas, Math.round(n * toplam / 100));
+      dilimler.push([bas, son]);
+      bas = son + 1;
+    });
+  }
   const ekipSatiri = (degerler, baslikMi) => {
     dilimler.forEach(([bas, son], i) => {
       if (son > bas) ws.mergeCells(e, bas, e, son);
@@ -831,9 +938,10 @@ async function riskRaporuExcelOlustur(hazirlayanAdi, fotografli) {
     ws.getRow(e).height = baslikMi ? 18 : 30;
     e++;
   };
-  ekipSatiri(['Görevi', 'Adı Soyadı', 'Belge No / Unvan', 'İmza'], true);
-  _riskEkipListesi(hazirlayanAdi).forEach(u => ekipSatiri([u.gorev, u.adSoyad, u.belgeNo, '']));
-  ws.getCell(`A${e + 1}`).value = `Tarih: ${bugun}`;
+  ekipSatiri(_RISK_EKIP_TABLO_BASLIKLARI.map(([b]) => b), true);
+  _riskEkipListesi(hazirlayanAdi).forEach(u => ekipSatiri(_riskEkipSatirDegerleri(u)));
+  const kunye = _riskRaporKunyesiGetir();
+  ws.getCell(`A${e + 1}`).value = `Tarih: ${gunAyYil(kunye.tarih)}${kunye.gecerlilik ? `   •   Geçerlilik Tarihi: ${gunAyYil(kunye.gecerlilik)}` : ''}`;
   ws.getCell(`A${e + 1}`).font = { bold: true, size: 10 };
 
   // ---- Yöntem sayfası ----
@@ -903,9 +1011,81 @@ async function riskRaporuExcelOlustur(hazirlayanAdi, fotografli) {
     y = Math.max(y, sonrasi);
   }
 
+  ys.pageSetup = { paperSize: 9, orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0, margins: { left: 0.4, right: 0.4, top: 0.5, bottom: 0.5, header: 0.2, footer: 0.2 } };
+  ys.headerFooter = { oddFooter: '&LParaf: ........................................&CSayfa &P / &N' };
+
+  _riskExcelYonetmelikSayfasi(wb, kenar);
+
   const buffer = await wb.xlsx.writeBuffer();
   const blob = new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
   saveAs(blob, `Risk_Degerlendirme_Raporu_${fotografli ? 'Fotografli_' : ''}${bugun.replace(/\./g, '-')}.xlsx`);
+}
+
+// Kullanıcı isteği (2026-12-02): "bir sheette bu yönetmeliğin özeti bulunsun,
+// çıktı alıp rapora ekleyeceğim". İSG Risk Değerlendirmesi Yönetmeliği
+// (RG 29.12.2012 / 28512) madde madde özeti — yazdırmaya hazır dikey A4.
+const _RISK_YONETMELIK_OZETI = [
+  ['1', 'Amaç', 'İşyerlerinde iş sağlığı ve güvenliği yönünden yapılacak risk değerlendirmesinin usul ve esaslarını düzenler.'],
+  ['2', 'Kapsam', '6331 sayılı İş Sağlığı ve Güvenliği Kanunu kapsamındaki tüm işyerleri.'],
+  ['3', 'Dayanak', '6331 sayılı Kanunun 10. ve 30. maddeleri.'],
+  ['4', 'Tanımlar', 'Kabul edilebilir risk seviyesi: yasal yükümlülüklere ve işyerinin önleme politikasına uygun, kayıp veya yaralanma oluşturmayacak risk seviyesi.\nRamak kala olay: çalışanı, işyerini ya da iş ekipmanını zarara uğratma potansiyeli olduğu halde zarara uğratmayan olay.\nRisk: tehlikeden kaynaklanacak kayıp, yaralanma ya da başka zararlı sonuç meydana gelme ihtimali.\nTehlike: işyerinde var olan ya da dışarıdan gelebilecek, zarar veya hasar verme potansiyeli.'],
+  ['5', 'İşverenin yükümlülüğü', 'İşveren risk değerlendirmesini yapar veya yaptırır. Risk değerlendirmesinin yapılmış olması, işverenin İSG\'yi sağlama yükümlülüğünü ortadan kaldırmaz. İşveren, ekibe ihtiyaç duyduğu her türlü bilgi ve belgeyi sağlar.'],
+  ['6', 'Risk değerlendirmesi ekibi', 'Ekip: (a) işveren veya işveren vekili, (b) iş güvenliği uzmanı ve işyeri hekimi, (c) çalışan temsilcileri, (ç) destek elemanları, (d) tüm birimleri temsil eden, tehlike ve riskler konusunda bilgi sahibi çalışanlar.\nGerektiğinde dışarıdan hizmet alınabilir; koordinasyon işveren veya ekipten görevlendirdiği kişi tarafından sağlanır. İşveren araç, gereç, mekân ve zaman sağlar; ekip bilgi ve belgeleri gizli tutar.'],
+  ['7', 'Risk değerlendirmesi aşamaları', 'Tasarım veya kuruluş aşamasından başlayarak: tehlikeleri tanımlama → riskleri belirleme ve analiz etme → risk kontrol tedbirlerinin kararlaştırılması → dokümantasyon → çalışmaların güncellenmesi ve gerektiğinde yenileme. Çalışanların görüşleri her aşamada alınır.'],
+  ['8', 'Tehlikelerin tanımlanması', 'Asgari toplanacak bilgiler: bina ve eklentiler; faaliyetler ve iş/işlemler; üretim süreç ve teknikleri; iş ekipmanları; kullanılan maddeler; artık ve atıklar; organizasyon, görev, yetki ve sorumluluklar; çalışanların tecrübe ve düşünceleri; çalışma izin belgeleri; çalışanların eğitim, yaş, cinsiyet özellikleri ve sağlık gözetimi kayıtları; genç, yaşlı, engelli, gebe veya emziren çalışanlar gibi özel politika gerektiren gruplar ile kadın çalışanlar; teftiş sonuçları; meslek hastalığı, iş kazası, maddi hasarlı olay ve ramak kala kayıtları; malzeme güvenlik bilgi formları; ortam ve kişisel maruziyet ölçümleri; önceki risk değerlendirmeleri; acil durum planları; sağlık ve güvenlik planı, patlamadan korunma dokümanı.\nBenzer işyerlerindeki kaza ve meslek hastalıkları da değerlendirilebilir. Fiziksel, kimyasal, biyolojik, psikososyal, ergonomik vb. tehlikeler (yer, bina, faaliyet, vardiya, ekipman, tesisat, yanıcı/patlayıcı madde, hijyen, ulaşım yolları, eğitim/talimat/çalışma izni eksikliği kaynaklı) belirlenip kayda alınır. Daha önce ölçüm yapılmamışsa gerekli kontrol, ölçüm ve araştırmalar yapılır.'],
+  ['9', 'Risklerin belirlenmesi ve analizi', 'Her tehlike ayrı ayrı ele alınır: riskin sıklığı, kimlerin/nelerin, ne şekilde ve hangi şiddette zarar görebileceği belirlenir; mevcut kontrol tedbirlerinin etkisi dikkate alınır. İşyerine uygun bir veya birkaç yöntem kullanılır. Farklı işlerin yürütüldüğü bölümler ayrı ayrı analiz edilir, etkileşimleri dikkate alınarak bir bütün olarak sonuçlandırılır. Riskler en yüksek risk seviyesinden başlanarak sıralanır ve yazılı hale getirilir.'],
+  ['10', 'Risk kontrol adımları', 'Planlama → kontrol tedbirlerinin kararlaştırılması: (1) tehlikeyi ortadan kaldırma, (2) tehlikeliyi tehlikesiz veya daha az tehlikeli olanla değiştirme, (3) riskle kaynağında mücadele → uygulama (iş adımları, uygulayan ve sorumlu kişi/bölüm, başlama ve bitiş tarihi içeren planlar) → uygulamaların izlenmesi ve düzeltici/önleyici işlemler.\nToplu korunma önlemlerine kişisel korunmaya göre öncelik verilir; tedbirler yeni risk doğurmamalıdır. Tedbirden sonra risk seviyesi yeniden belirlenir; kabul edilebilir seviyenin üzerindeyse adımlar tekrarlanır.'],
+  ['11', 'Dokümantasyon', 'Asgari içerik: (a) işyerinin unvanı, adresi, işverenin adı; (b) gerçekleştirenlerin isim ve unvanları, İGU ve işyeri hekiminin belge bilgileri; (c) gerçekleştirildiği tarih ve geçerlilik tarihi; (ç) bölümler için ayrı yapıldıysa bölüm adları; (d) tehlike kaynakları ve tehlikeler; (e) tespit edilen riskler; (f) kullanılan yöntem(ler); (g) önem ve öncelik sırasını içeren analiz sonuçları; (ğ) düzeltici ve önleyici tedbirler, gerçekleştirilme tarihleri ve sonrasındaki risk seviyesi.\nSayfalar numaralanır, gerçekleştirenlerce her sayfa paraflanır, son sayfa imzalanır ve işyerinde saklanır. Elektronik ortamda hazırlanıp arşivlenebilir.'],
+  ['12', 'Yenileme', 'En geç: çok tehlikeli işyerlerinde 2, tehlikeli işyerlerinde 4, az tehlikeli işyerlerinde 6 yılda bir yenilenir.\nAyrıca tamamen veya kısmen yenilenir: işyerinin taşınması veya binalarda değişiklik; teknoloji, madde veya ekipman değişikliği; üretim yöntemi değişikliği; iş kazası, meslek hastalığı veya ramak kala olay; sınır değerlere ilişkin mevzuat değişikliği; ortam ölçümü ve sağlık gözetimi sonuçları; işyeri dışından kaynaklanan yeni tehlike.'],
+  ['13', 'Büyük kaza önleme', 'Büyük kaza önleme politika belgesi veya güvenlik raporu hazırlanan işyerlerinde, bu belgelerde değerlendirilen riskler risk değerlendirmesinde dikkate alınır.'],
+  ['14', 'Birden fazla işveren', 'Aynı alanı paylaşan işverenler birbirlerinin işlerini dikkate alarak ayrı ayrı risk değerlendirmesi yapar, koordinasyon içinde yürütür, birbirlerini ve çalışan temsilcilerini bilgilendirir. İş merkezi, sanayi sitesi gibi yerlerde koordinasyonu yönetim yürütür; uyarılara uymayan işverenler Bakanlığa bildirilir.'],
+  ['15', 'Asıl işveren – alt işveren', 'Her alt işveren kendi işleri için risk değerlendirmesi yapar veya yaptırır; asıl işveren gerekli bilgi ve belgeleri sağlar, çalışmaları denetler ve koordine eder. Alt işveren bir nüshayı asıl işverene verir; asıl işveren bunu kendi çalışmasıyla bütünleştirir, tedbirlerin uygulanmasını izler ve uygunsuzlukları giderir.'],
+  ['16', 'Çalışanların bilgilendirilmesi', 'Çalışanlar, çalışan temsilcileri, başka işyerlerinden gelen çalışanlar ve bunların işverenleri; işyerindeki riskler ile düzeltici ve önleyici tedbirler hakkında bilgilendirilir.'],
+  ['17', 'Rehberler', 'Çalışan sayısı ve tehlike sınıfı dikkate alınarak sektör, meslek veya işe özgü rehberler hazırlanabilir; Bakanlıkça onaylananlar uygulama rehberi olarak yayımlanır.'],
+  ['Geçici 1', 'Geçiş hükmü', 'Ekipte iş güvenliği uzmanı ve işyeri hekimi bulundurma zorunluluğu, Kanunun 38. maddesindeki sürelere göre aranır.'],
+  ['18–19', 'Yürürlük ve yürütme', '30.12.2012 tarihinde yürürlüğe girmiştir; Çalışma ve Sosyal Güvenlik Bakanı yürütür.']
+];
+
+function _riskExcelYonetmelikSayfasi(wb, kenar) {
+  const ws = wb.addWorksheet('Yönetmelik Özeti', {
+    pageSetup: { paperSize: 9, orientation: 'portrait', fitToPage: true, fitToWidth: 1, fitToHeight: 0, margins: { left: 0.4, right: 0.4, top: 0.5, bottom: 0.5, header: 0.2, footer: 0.2 }, printTitlesRow: '4:4' },
+    headerFooter: { oddFooter: '&LParaf: ........................................&CSayfa &P / &N' }
+  });
+  ws.columns = [{ width: 9 }, { width: 22 }, { width: 78 }];
+  ws.mergeCells('A1:C1');
+  ws.getCell('A1').value = 'İŞ SAĞLIĞI VE GÜVENLİĞİ RİSK DEĞERLENDİRMESİ YÖNETMELİĞİ — ÖZET';
+  ws.getCell('A1').font = { bold: true, size: 13 };
+  ws.getCell('A1').alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
+  ws.getRow(1).height = 24;
+  ws.mergeCells('A2:C2');
+  ws.getCell('A2').value = 'Resmî Gazete: 29.12.2012, Sayı: 28512  •  Yürürlük: 30.12.2012  •  Dayanak: 6331 sayılı İSG Kanunu md. 10 ve 30';
+  ws.getCell('A2').font = { italic: true, size: 9, color: { argb: 'FF4B5563' } };
+  ws.getCell('A2').alignment = { horizontal: 'center' };
+  const baslik = ws.getRow(4);
+  baslik.values = ['Madde', 'Konu', 'Özet'];
+  baslik.height = 20;
+  baslik.eachCell(c => {
+    c.font = { bold: true, color: { argb: 'FFFFFFFF' }, size: 10 };
+    c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1D4ED8' } };
+    c.alignment = { horizontal: 'center', vertical: 'middle' };
+    c.border = kenar;
+  });
+  _RISK_YONETMELIK_OZETI.forEach(([madde, konu, ozet], i) => {
+    const satir = ws.getRow(5 + i);
+    satir.values = [madde, konu, ozet];
+    satir.getCell(1).alignment = { horizontal: 'center', vertical: 'top' };
+    satir.getCell(1).font = { bold: true, size: 10 };
+    satir.getCell(2).alignment = { vertical: 'top', wrapText: true };
+    satir.getCell(2).font = { bold: true, size: 10 };
+    satir.getCell(3).alignment = { vertical: 'top', wrapText: true };
+    satir.getCell(3).font = { size: 10 };
+    // Dokümantasyon ve yenileme maddeleri raporla doğrudan ilgili — vurgulu.
+    if (madde === '11' || madde === '12') [1, 2, 3].forEach(k => { satir.getCell(k).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFEF9C3' } }; });
+    [1, 2, 3].forEach(k => { satir.getCell(k).border = kenar; });
+    // Kaydırılan metnin yüksekliği (Excel birleştirilmemiş hücrede de kendisi hesaplamayabilir).
+    const satirSayisi = ozet.split('\n').reduce((t, p) => t + Math.max(1, Math.ceil(p.length / 92)), 0);
+    satir.height = Math.max(16, satirSayisi * 13 + 4);
+  });
 }
 
 // ==================== PPTX ====================

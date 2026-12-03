@@ -10,6 +10,14 @@ const RISK_YONTEMLERI = ['Fine-Kinney', '5x5'];
 // uygulanıyor (ör. termin "Sürekli"); açık iş sayılmaz, gecikmiş olmaz.
 const RISK_DURUMLARI = ['Açık', 'Devam Ediyor', 'Operasyonel', 'Kapalı', 'Gecikmiş', 'İptal'];
 
+// Tarih alanını YYYY-AA-GG'ye çevirir (form, Excel "GG.AA.YYYY" ya da ISO); tanınmazsa boş.
+function _riskTarihNormal(v) {
+  const s = String(v || '').trim();
+  if (/^\d{4}-\d{2}-\d{2}/.test(s)) return s.slice(0, 10);
+  const m = s.match(/^(\d{1,2})[./-](\d{1,2})[./-](\d{4})$/);
+  return m ? `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}` : '';
+}
+
 // Standart Fine-Kinney ölçekleri (Türkiye'de yaygın kullanılan referans tablo).
 const OLASILIK_SECENEKLERI = [
   { deger: 0.2, etiket: '0.2 - Neredeyse imkansız' },
@@ -476,6 +484,8 @@ function riskKaydiOlustur(veriler) {
     termin: veriler.termin || '',
     durum: veriler.durum || 'Açık',
     tespit: (veriler.tespit || '').trim(),
+    // Risk Değ. Yön. md. 11(ğ): tedbirin gerçekleştirilme tarihi (YYYY-AA-GG).
+    gerceklesmeTarihi: _riskTarihNormal(veriler.gerceklesmeTarihi),
     olusturmaTarihi: veriler.olusturmaTarihi || new Date().toISOString(),
 
     // Saha Dijital Haritası köprüsü — bkz. modules/harita.

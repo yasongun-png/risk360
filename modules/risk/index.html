@@ -323,6 +323,14 @@
             <input type="text" id="tespit">
           </div>
         </div>
+        <!-- Risk Değ. Yön. md. 11(ğ): kontrol tedbirlerinin gerçekleştirilme tarihi. -->
+        <div class="form-satir-ikili">
+          <div>
+            <label for="gerceklesmeTarihi">Tedbirin Gerçekleştirilme Tarihi</label>
+            <input type="date" id="gerceklesmeTarihi">
+          </div>
+          <div></div>
+        </div>
 
         <label>Konum</label>
         <div id="konumAlani" style="margin:-8px 0 14px;"></div>
@@ -390,12 +398,27 @@
         Ekip raporun sonunda imza tablosu olarak yer alır. Aşağıdaki satırlarda yalnızca bu rapor için değişiklik yapabilirsiniz;
         kalıcı değişiklik için "Risk Değerlendirme Ekipleri" sekmesini kullanın. Boş bırakılan satırlar boş imza satırı olarak basılır.
       </p>
+      <!-- Risk Değerlendirmesi Yönetmeliği md. 11(1)(a)(c): raporun künyesi.
+           Unvan/adres/işveren firma bazında hatırlanır; geçerlilik, tehlike
+           sınıfına göre (md. 12: 2/4/6 yıl) önerilir. -->
+      <div style="border:1px solid var(--kenarlik); border-radius:8px; padding:8px 10px 2px; margin-bottom:10px;">
+        <div style="font-weight:600; font-size:13px; margin-bottom:6px;">İşyeri Bilgileri (Yönetmelik md. 11)</div>
+        <div class="form-satir-ikili">
+          <div><label for="raporKunyeUnvan">İşyerinin Unvanı</label><input type="text" id="raporKunyeUnvan"></div>
+          <div><label for="raporKunyeIsveren">İşverenin / İşveren Vekilinin Adı</label><input type="text" id="raporKunyeIsveren"></div>
+        </div>
+        <label for="raporKunyeAdres">Adres</label><input type="text" id="raporKunyeAdres">
+        <div class="form-satir-ikili">
+          <div><label for="raporKunyeTarih">Gerçekleştirildiği Tarih</label><input type="date" id="raporKunyeTarih"></div>
+          <div><label for="raporKunyeGecerlilik">Geçerlilik Tarihi <span id="raporKunyeSinif" style="font-weight:400; color:var(--metin-soluk); font-size:12px;"></span></label><input type="date" id="raporKunyeGecerlilik"></div>
+        </div>
+      </div>
       <label for="raporEkipSec">Ekip</label>
       <select id="raporEkipSec"></select>
       <datalist id="riskEkibiPersonelListesi"></datalist>
       <div class="tablo-scroll">
         <table class="veri-tablosu">
-          <thead><tr><th style="width:34%;">Görevi</th><th>Adı Soyadı</th><th style="width:20%;">Belge No / Unvan</th><th style="width:40px;"></th></tr></thead>
+          <thead><tr><th style="width:28%;">Görevi</th><th>Adı Soyadı</th><th style="width:17%;">Unvan</th><th style="width:17%;">Belge No</th><th style="width:40px;"></th></tr></thead>
           <tbody id="riskEkibiGovde"></tbody>
         </table>
       </div>
@@ -451,14 +474,14 @@
   <script src="../personel/validation.js"></script>
   <script src="../personel/repository.js"></script>
   <script src="../personel/service.js"></script>
-  <script src="model.js?v=20261120m"></script>
+  <script src="model.js?v=20261203a"></script>
   <script src="validation.js?v=20261120k"></script>
   <script src="repository.js?v=20261120d"></script>
   <script src="sablon-repository.js"></script>
-  <script src="service.js?v=20261120m"></script>
-  <script src="cikti.js?v=20261121b"></script>
-  <script src="ui.js?v=20261202b"></script>
-  <script src="ekipler.js?v=20261120k"></script>
+  <script src="service.js?v=20261203a"></script>
+  <script src="cikti.js?v=20261203a"></script>
+  <script src="ui.js?v=20261203a"></script>
+  <script src="ekipler.js?v=20261203a"></script>
   <script src="inceleme.js?v=20261121a"></script>
   <script src="terminler.js?v=20261120m"></script>
   <script>

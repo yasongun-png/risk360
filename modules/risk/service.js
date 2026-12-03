@@ -391,6 +391,7 @@ function riskGuncelle(id, veriler) {
     termin: veriler.termin || '',
     durum: veriler.durum || 'Açık',
     tespit: (veriler.tespit || '').trim(),
+    gerceklesmeTarihi: veriler.gerceklesmeTarihi !== undefined ? _riskTarihNormal(veriler.gerceklesmeTarihi) : ((riskIdIleGetirRepo(id) || {}).gerceklesmeTarihi || ''),
     // Yasal şart: formda alan yoksa (undefined) mevcut değer korunur.
     yasalSartlar: Array.isArray(veriler.yasalSartlar) ? veriler.yasalSartlar.filter(Boolean) : ((riskIdIleGetirRepo(id) || {}).yasalSartlar || []),
     yasalSart: veriler.yasalSart !== undefined ? String(veriler.yasalSart || '').trim() : ((riskIdIleGetirRepo(id) || {}).yasalSart || '')

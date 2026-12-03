@@ -52,7 +52,8 @@ function _ekipKartiHtml(ekip, ekipIndex, bolumler) {
     <tr data-uye="${i}">
       <td><select data-alan="gorev" style="margin:0;">${_ekipGorevSecimiHtml(u.gorev)}</select></td>
       <td><input type="text" data-alan="adSoyad" list="riskEkibiPersonelListesi" value="${_ekipKacir(u.adSoyad)}" placeholder="Ad Soyad" style="margin:0;"></td>
-      <td><input type="text" data-alan="belgeNo" value="${_ekipKacir(u.belgeNo)}" placeholder="Belge No / Unvan" style="margin:0;"></td>
+      <td><input type="text" data-alan="unvan" value="${_ekipKacir(u.unvan)}" placeholder="Unvan" style="margin:0;"></td>
+      <td><input type="text" data-alan="belgeNo" value="${_ekipKacir(u.belgeNo)}" placeholder="İGU / hekim belge no" style="margin:0;"></td>
       <td style="white-space:nowrap;">
         <button type="button" class="tablo-buton" data-uye-yukari title="Yukarı" ${i === 0 ? 'disabled' : ''}>↑</button>
         <button type="button" class="tablo-buton" data-uye-asagi title="Aşağı" ${i === uyeler.length - 1 ? 'disabled' : ''}>↓</button>
@@ -69,8 +70,8 @@ function _ekipKartiHtml(ekip, ekipIndex, bolumler) {
       ${bolumler.length ? `<div style="margin-bottom:8px;"><div style="font-size:12px; color:var(--metin-soluk); margin-bottom:4px;">Kullanılacağı risk değerlendirme konuları (hiçbiri seçilmezse tüm konular):</div>${bolumSecenek}</div>` : ''}
       <div class="tablo-scroll">
         <table class="veri-tablosu">
-          <thead><tr><th style="width:30%;">Görevi</th><th>Adı Soyadı</th><th style="width:22%;">Belge No / Unvan</th><th style="width:120px;"></th></tr></thead>
-          <tbody>${satirlar || '<tr><td colspan="4" style="color:var(--metin-soluk);">Henüz üye yok.</td></tr>'}</tbody>
+          <thead><tr><th style="width:26%;">Görevi</th><th>Adı Soyadı</th><th style="width:16%;">Unvan</th><th style="width:16%;">Belge No</th><th style="width:120px;"></th></tr></thead>
+          <tbody>${satirlar || '<tr><td colspan="5"style="color:var(--metin-soluk);">Henüz üye yok.</td></tr>'}</tbody>
         </table>
       </div>
       <button type="button" class="ikincil" data-uye-ekle style="width:auto; margin-top:8px;">+ Üye Ekle</button>
@@ -104,7 +105,7 @@ function _ekipKonuyaAta(ekipler, konu, hedefIndex) {
 function _ekipKonuIcinOlustur(ekipler, konu) {
   const kaynak = ekipler.find(_ekipGenelMi) || ekipler[0];
   const uyeler = kaynak && (kaynak.uyeler || []).length
-    ? kaynak.uyeler.map(u => ({ gorev: u.gorev, adSoyad: _EKIP_BOLUME_OZGU_GOREVLER.includes(u.gorev) ? '' : u.adSoyad, belgeNo: _EKIP_BOLUME_OZGU_GOREVLER.includes(u.gorev) ? '' : u.belgeNo }))
+    ? kaynak.uyeler.map(u => ({ gorev: u.gorev, adSoyad: _EKIP_BOLUME_OZGU_GOREVLER.includes(u.gorev) ? '' : u.adSoyad, unvan: _EKIP_BOLUME_OZGU_GOREVLER.includes(u.gorev) ? '' : (u.unvan || ''), belgeNo: _EKIP_BOLUME_OZGU_GOREVLER.includes(u.gorev) ? '' : u.belgeNo }))
     : RISK_EKIBI_GOREVLERI.map(gorev => ({ gorev, adSoyad: '', belgeNo: '' }));
   // konuEkibi: konusu sonradan kaldırılsa bile "tüm konular" genel ekibi sayılmasın.
   const kisaAd = String(konu).replace(/\s*Risk Değerlendirmesi\s*$/i, '').trim() || konu;
