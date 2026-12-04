@@ -91,7 +91,12 @@ function _ekipmanZenginlestir(ek) {
   // Kullanıcı isteği: "3 gün kala yaklaşıyor desin, daha önce değil" --
   // diğer modüllerden farklı olarak ekipman kontrolleri için eşik 3 gün
   // (bkz. model.js durumTuret esikGun parametresi).
-  return Object.assign({}, ek, { durumGoruntu: durumTuret(ek.sonrakiKontrol, ek.durum, ['İptal', 'Pasif', 'Eksik'], 3) });
+  // Eski bir "sonraki kontrol" son kontrolden önce kalmışsa (form eski
+  // tarihi taşımış) gecikmiş görünmesin: son kontrol + periyottan hesapla.
+  const sonraki = (ek.sonKontrol && (!ek.sonrakiKontrol || ek.sonrakiKontrol <= ek.sonKontrol))
+    ? gunEkle(ek.sonKontrol, Number(ek.periyotGun || 30))
+    : ek.sonrakiKontrol;
+  return Object.assign({}, ek, { sonrakiKontrol: sonraki, durumGoruntu: durumTuret(sonraki, ek.durum, ['İptal', 'Pasif', 'Eksik'], 3) });
 }
 
 function ekipmanlariGetir(aramaMetni) {
@@ -217,7 +222,11 @@ function ekipmanGuncelle(id, veriler) {
   // Kullanıcı isteği: "tüm ekipmanlarda kontrol periyodunu 30 gün yap" --
   // varsayılan periyot 90 günden 30 güne düşürüldü.
   const periyotGun = Number(veriler.periyotGun || 30);
-  const sonrakiKontrol = veriler.sonrakiKontrol || (veriler.sonKontrol ? gunEkle(veriler.sonKontrol, periyotGun) : '');
+  // Sonraki kontrol son kontrolden önce/aynı günse (eski tarih kalmış)
+  // yeniden hesaplanır.
+  const sonrakiKontrol = (veriler.sonrakiKontrol && !(veriler.sonKontrol && veriler.sonrakiKontrol <= veriler.sonKontrol))
+    ? veriler.sonrakiKontrol
+    : (veriler.sonKontrol ? gunEkle(veriler.sonKontrol, periyotGun) : (veriler.sonrakiKontrol || ''));
   const mevcut = ekipmanIdIleGetirRepo(id) || {};
   const sorular = ekipmanSorulariGetir(veriler.tur, veriler.bolum, null, true);
   const guncellenen = ekipmanGuncelleRepo(id, {

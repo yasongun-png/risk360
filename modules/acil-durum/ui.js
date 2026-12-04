@@ -1318,6 +1318,13 @@ function yanginTupuBarkodTaramaDurdur() {
   _ytBarkodKamerayiDurdur();
 }
 
+function _ekipmanSonrakiKontroluHesapla() {
+  const son = document.getElementById('ekipmanSonKontrol').value;
+  const periyot = Number(document.getElementById('ekipmanPeriyot').value || 0);
+  if (!son || !(periyot > 0)) return;
+  document.getElementById('ekipmanSonrakiKontrol').value = gunEkle(son, periyot);
+}
+
 function ekipmanModalAc(ekipman) {
   _duzenlenenEkipmanId = ekipman ? ekipman.id : null;
   document.getElementById('ekipmanModalBaslik').textContent = ekipman ? 'Ekipmanı Düzenle' : 'Yeni Ekipman';
@@ -1334,6 +1341,11 @@ function ekipmanModalAc(ekipman) {
   document.getElementById('ekipmanPeriyot').value = ekipman ? ekipman.periyotGun : 90;
   document.getElementById('ekipmanSonKontrol').value = ekipman ? ekipman.sonKontrol : '';
   document.getElementById('ekipmanSonrakiKontrol').value = ekipman ? ekipman.sonrakiKontrol : '';
+  // Son Kontrol veya periyot değişince Sonraki Kontrol yeniden hesaplanır;
+  // aksi halde eski "sonraki" tarihi kalıyor ve son kontrolden önce
+  // görünüyordu (ör. son 04.12, sonraki 07.11).
+  document.getElementById('ekipmanSonKontrol').onchange = _ekipmanSonrakiKontroluHesapla;
+  document.getElementById('ekipmanPeriyot').oninput = _ekipmanSonrakiKontroluHesapla;
   document.getElementById('ekipmanSorumlu').value = ekipman ? ekipman.sorumlu : '';
   // Kullanıcı isteği: "bir yerde örneğin kimyasal var, orada göz duşu
   // olması gerekiyor ama şu anda yok, bu eksikliği de yazabilmem lazım" —

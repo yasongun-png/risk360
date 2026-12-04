@@ -672,7 +672,9 @@ function ekipmanOlustur(veriler) {
   // varsayılan periyot 90 günden 30 güne düşürüldü.
   const periyotGun = Number(veriler.periyotGun || 30);
   const sonKontrol = veriler.sonKontrol || '';
-  const sonrakiKontrol = veriler.sonrakiKontrol || (sonKontrol ? gunEkle(sonKontrol, periyotGun) : '');
+  const sonrakiKontrol = (veriler.sonrakiKontrol && !(sonKontrol && veriler.sonrakiKontrol <= sonKontrol))
+    ? veriler.sonrakiKontrol
+    : (sonKontrol ? gunEkle(sonKontrol, periyotGun) : (veriler.sonrakiKontrol || ''));
   const tur = veriler.tur || 'Diğer';
   const sorular = ekipmanSorulariGetir(tur, veriler.bolum, null, true);
   return {
