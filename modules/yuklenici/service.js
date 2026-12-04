@@ -471,7 +471,9 @@ function yukleniciKisiGuncelle(id, veriler) {
     gerekliEvraklar: veriler.gerekliEvraklar || VARSAYILAN_GEREKLI_EVRAKLAR.slice(),
     evraklar: veriler.evraklar || [],
     sonrakiKontrolTarihi: veriler.sonrakiKontrolTarihi || gunEkle(bugunIso(), 30),
-    notlar: (veriler.notlar || '').trim()
+    notlar: (veriler.notlar || '').trim(),
+    // Yalnızca formdan geldiyse yazılır; toplu düzenleme vb. göndermezse korunur.
+    ...(Array.isArray(veriler.ekBelgeler) ? { ekBelgeler: yukleniciEkBelgeleriNormallestir(veriler.ekBelgeler) } : {})
   });
   return { basarili: true, kisi: guncellenen };
 }
@@ -571,6 +573,10 @@ function yukleniciKisilerTopluEkle(kayitlarListesi) {
         // undefined değil) güncellenir — belirtilmemişse mevcut değer korunur.
         pasif: v.pasif !== undefined ? v.pasif : varOlan.pasif,
         ilkGiris: v.ilkGiris !== undefined ? v.ilkGiris : varOlan.ilkGiris,
+        // Ek belgeler dosyada varsa birleştirilir (aynı ad güncellenir), yoksa korunur.
+        ekBelgeler: Array.isArray(v.ekBelgeler) && v.ekBelgeler.length
+          ? yukleniciEkBelgeleriNormallestir(v.ekBelgeler.concat(varOlan.ekBelgeler || []))
+          : (varOlan.ekBelgeler || []),
         guncellemeTarihi: iz.zaman,
         guncelleyen: iz.kim
       });

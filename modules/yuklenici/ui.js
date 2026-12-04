@@ -988,7 +988,7 @@ function firmaPersoneliniCiz() {
     satir.innerHTML = `
       <td><input type="checkbox" data-fp-sec="${k.id}" ${seciliIdler.has(k.id) ? 'checked' : ''}></td>
       <td>${_ykKacir(k.personelNo)}</td>
-      <td>${_ykKacir(k.adSoyad)}${k.pasif ? ' <span class="genel-rozet rozet-pasif" style="font-size:10px;">Pasif</span>' : ''}</td>
+      <td>${_ykKacir(k.adSoyad)}${k.pasif ? ' <span class="genel-rozet rozet-pasif" style="font-size:10px;">Pasif</span>' : ''}${(k.ekBelgeler || []).length ? `<div style="font-size:11px; color:#15803d; margin-top:2px;" title="${_ykKacir(k.ekBelgeler.map(b => yukleniciEkBelgeMetni(b)).join('\n'))}">🎫 ${_ykKacir(k.ekBelgeler.map(b => b.ad).join(', '))}</div>` : ''}</td>
       <td>${_ykKacir(k.kimlikNo) || '-'}</td>
       <td>${bolumGorev}</td>
       <td>${_ykKacir(k.telefon) || '-'}</td>
@@ -1260,7 +1260,7 @@ function kisileriCiz(aramaMetni) {
     const sonTarihMetni = k.girisSonTarih.sonTarih ? formatTarihGoster(k.girisSonTarih.sonTarih) : '-';
     satir.innerHTML = `
       <td>${k.personelNo}</td>
-      <td>${_ykKacir(k.adSoyad)}${k.pasif ? ' <span class="genel-rozet rozet-pasif" style="font-size:10px;">Pasif</span>' : ''}</td>
+      <td>${_ykKacir(k.adSoyad)}${k.pasif ? ' <span class="genel-rozet rozet-pasif" style="font-size:10px;">Pasif</span>' : ''}${(k.ekBelgeler || []).length ? `<div style="font-size:11px; color:#15803d; margin-top:2px;" title="${_ykKacir(k.ekBelgeler.map(b => yukleniciEkBelgeMetni(b)).join('\n'))}">🎫 ${_ykKacir(k.ekBelgeler.map(b => b.ad).join(', '))}</div>` : ''}</td>
       <td>${_ykKacir(k.firmaAdi)}</td>
       <td><span class="genel-rozet rozet-${ykRozetSinifAdi(k.durumGoruntu)}">${_ykKacir(k.durumGoruntu)}</span>${k.kritikSebep ? `<div style="font-size:11px; color:var(--metin-soluk); margin-top:2px;">${_ykKacir(k.kritikSebep.sebep)}${k.eksikBelgeSayisi > 1 ? ` (+${k.eksikBelgeSayisi - 1} diğer)` : ''}</div>` : ''}</td>
       <td>${sonTarihMetni}</td>
@@ -1364,6 +1364,70 @@ function _kisiFirmaTehlikesiniUygula() {
     document.getElementById('kisiTehlikeSinifi'), document.getElementById('kisiTehlikeKaynak'));
 }
 
+// ==================== EK BELGELER / SERTİFİKALAR ====================
+// Kullanıcı isteği (2026-12-04): Forklift Operatör Belgesi gibi belgeler
+// tıklanarak işaretlensin. Katalogdaki her belge bir düğme; seçilenler alt
+// listede belge tarihi / geçerlilik bitişi (isteğe bağlı) ile görünür.
+// Katalogda olmayan belge "Diğer belge" kutusundan eklenir.
+let _kisiEkBelgeTaslak = [];
+
+function _kisiEkBelgeleriCiz() {
+  const kutu = document.getElementById('kisiEkBelgeler');
+  if (!kutu) return;
+  const secili = new Set(_kisiEkBelgeTaslak.map(b => b.ad.toLocaleLowerCase('tr')));
+  const ozel = _kisiEkBelgeTaslak.map(b => b.ad).filter(ad => !YUKLENICI_EK_BELGE_KATALOGU.some(k => k.toLocaleLowerCase('tr') === ad.toLocaleLowerCase('tr')));
+  const dugme = ad => {
+    const on = secili.has(ad.toLocaleLowerCase('tr'));
+    return `<button type="button" data-ek-belge="${_ykKacir(ad)}" style="width:auto; margin:0; padding:6px 10px; border-radius:16px; font-size:12.5px; cursor:pointer; border:1px solid ${on ? '#16a34a' : 'var(--kenarlik, #d1d5db)'}; background:${on ? '#dcfce7' : '#fff'}; color:${on ? '#15803d' : '#374151'}; font-weight:${on ? 600 : 400};">${on ? '✓ ' : '+ '}${_ykKacir(ad)}</button>`;
+  };
+  const bugun = bugunIso();
+  kutu.innerHTML = `
+    <div style="display:flex; flex-wrap:wrap; gap:6px; margin:6px 0 10px;">
+      ${YUKLENICI_EK_BELGE_KATALOGU.concat(ozel).map(dugme).join('')}
+    </div>
+    <div style="display:flex; gap:6px; align-items:center; margin-bottom:10px;">
+      <input type="text" id="kisiEkBelgeDiger" placeholder="Listede olmayan belge adı (ör. Hidrolik Platform Belgesi)" style="flex:1; margin:0;">
+      <button type="button" class="ikincil" id="kisiEkBelgeEkleBtn" style="width:auto; margin:0; white-space:nowrap;">+ Ekle</button>
+    </div>
+    ${_kisiEkBelgeTaslak.length ? `
+      <div style="border:1px solid var(--kenarlik, #e5e7eb); border-radius:8px; overflow:hidden;">
+        ${_kisiEkBelgeTaslak.map((b, i) => `
+          <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center; padding:8px 10px; ${i ? 'border-top:1px solid var(--kenarlik, #e5e7eb);' : ''}">
+            <b style="flex:1 1 200px; font-size:13px;">${_ykKacir(b.ad)}${b.bitis && b.bitis < bugun ? ' <span style="color:#b91c1c; font-weight:600; font-size:11.5px;">süresi dolmuş</span>' : ''}</b>
+            <label style="margin:0; font-size:11.5px; color:var(--metin-soluk);">Belge tarihi
+              <input type="date" data-ek-tarih="${i}" data-ek-alan="tarih" value="${_ykKacir(b.tarih)}" style="margin:2px 0 0; width:140px;"></label>
+            <label style="margin:0; font-size:11.5px; color:var(--metin-soluk);">Geçerlilik bitişi
+              <input type="date" data-ek-tarih="${i}" data-ek-alan="bitis" value="${_ykKacir(b.bitis)}" style="margin:2px 0 0; width:140px;"></label>
+            <button type="button" data-ek-sil="${i}" title="Belgeyi kaldır" style="width:auto; margin:0; background:none; border:none; color:#b91c1c; cursor:pointer; font-size:16px;">✕</button>
+          </div>`).join('')}
+      </div>` : ''}`;
+
+  kutu.querySelectorAll('[data-ek-belge]').forEach(el => el.addEventListener('click', () => {
+    const ad = el.getAttribute('data-ek-belge');
+    const i = _kisiEkBelgeTaslak.findIndex(b => b.ad.toLocaleLowerCase('tr') === ad.toLocaleLowerCase('tr'));
+    if (i === -1) _kisiEkBelgeTaslak.push({ ad, tarih: '', bitis: '' }); else _kisiEkBelgeTaslak.splice(i, 1);
+    _kisiEkBelgeleriCiz();
+  }));
+  // Tarih kutuları listeyi yeniden çizmez (yıl yazarken odak kaybolmasın — bkz. _ykBelgeListesiCiz).
+  kutu.querySelectorAll('[data-ek-tarih]').forEach(el => el.addEventListener('input', () => {
+    const b = _kisiEkBelgeTaslak[Number(el.getAttribute('data-ek-tarih'))];
+    if (b) b[el.getAttribute('data-ek-alan')] = el.value;
+  }));
+  kutu.querySelectorAll('[data-ek-sil]').forEach(el => el.addEventListener('click', () => {
+    _kisiEkBelgeTaslak.splice(Number(el.getAttribute('data-ek-sil')), 1);
+    _kisiEkBelgeleriCiz();
+  }));
+  const ekle = () => {
+    const inp = document.getElementById('kisiEkBelgeDiger');
+    const ad = inp.value.trim();
+    if (!ad) return;
+    if (!_kisiEkBelgeTaslak.some(b => b.ad.toLocaleLowerCase('tr') === ad.toLocaleLowerCase('tr'))) _kisiEkBelgeTaslak.push({ ad, tarih: '', bitis: '' });
+    _kisiEkBelgeleriCiz();
+  };
+  document.getElementById('kisiEkBelgeEkleBtn').addEventListener('click', ekle);
+  document.getElementById('kisiEkBelgeDiger').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); ekle(); } });
+}
+
 // varsayilanFirmaId: yeni kişide firma önceden seçili gelsin (Firma Personeli sayfası).
 function kisiModalAc(kisi, varsayilanFirmaId) {
   _duzenlenenKisiId = kisi ? kisi.id : null;
@@ -1389,6 +1453,8 @@ function kisiModalAc(kisi, varsayilanFirmaId) {
   _kisiFirmaSeciliGorunum();
   _kisiFirmaTehlikesiniUygula();
   _kisiBelgeListesiniCiz();
+  _kisiEkBelgeTaslak = yukleniciEkBelgeleriNormallestir(kisi && kisi.ekBelgeler);
+  _kisiEkBelgeleriCiz();
   temizleFormHatalari('kisiForm');
   document.getElementById('kisiModalKatman').classList.add('acik');
 }
@@ -1421,6 +1487,7 @@ function kisiFormGonderildi(e) {
     pasif: document.getElementById('kisiPasif').checked,
     ilkGiris: document.getElementById('kisiIlkGiris').checked,
     belgeler: _kisiBelgeTaslak,
+    ekBelgeler: _kisiEkBelgeTaslak,
     sonrakiKontrolTarihi: _duzenlenenKisi ? _duzenlenenKisi.sonrakiKontrolTarihi : undefined,
     notlar: document.getElementById('kisiNotlar').value
   };
@@ -1921,7 +1988,7 @@ function kayitlariCiz(aramaMetni) {
       <td><input type="checkbox" data-kayit-sec data-kind="${r.kind}" data-id="${r.id}"></td>
       <td>${_ykKacir(r.tur)}</td>
       <td>${_ykKacir(r.firma)}</td>
-      <td>${_ykKacir(r.kimlik)}</td>
+      <td>${_ykKacir(r.kimlik)}${r.kind === 'personel' && r.kaynak && (r.kaynak.ekBelgeler || []).length ? `<div style="font-size:11px; color:#15803d; margin-top:2px;" title="${_ykKacir(r.kaynak.ekBelgeler.map(b => yukleniciEkBelgeMetni(b)).join('\n'))}">🎫 ${_ykKacir(r.kaynak.ekBelgeler.map(b => b.ad).join(', '))}</div>` : ''}</td>
       <td>${r.uygunSayisi}/${r.toplamSayisi}</td>
       <td>${r.kayitTarihi ? formatTarihGoster(r.kayitTarihi) : '-'}</td>
       <td>${_ykKacir(r.egitmen)}</td>

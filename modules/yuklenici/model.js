@@ -196,6 +196,9 @@ function kisiOlustur(veriler) {
     // İSG onayı: eksik evrağa rağmen İSG Onaylı Listede "Uygun" görünür
     // (bkz. yukleniciGirebilecegiSonTarihHesapla).
     isgOnayBypass: !!veriler.isgOnayBypass,
+    // Ek belgeler / sertifikalar (Forklift Operatör Belgesi vb.) — bilgi amaçlı,
+    // girişe uygunluğu etkilemez (bkz. yukleniciEkBelgeleriNormallestir).
+    ekBelgeler: yukleniciEkBelgeleriNormallestir(veriler.ekBelgeler),
     // Sabit belge checklist'i: YUKLENICI_BELGE_TANIMLARI'ndaki her id için bir
     // kayıt tutar (bkz. yukleniciBosBelgeler). Şekli belge türüne göre değişir:
     // var-yok -> {deger:'Var'|'Yok'}, tarih-manuel -> {base,exp}, tarih-tehlike
@@ -289,6 +292,46 @@ const YUKLENICI_BELGE_TANIMLARI = [
   { id: 'operatorluk', ad: 'Operatörlük Belgesi', tur: 'var-yok', girisEngelleyici: false, operatorSart: true, bolum: 'operator' },
   { id: 'ehliyet', ad: 'Ehliyet', tur: 'var-yok', girisEngelleyici: false, operatorSart: true, bolum: 'operator' }
 ];
+
+// Kullanıcı isteği (2026-12-04): "bu kişi forklift operatör belgesi almış,
+// buraya işlemek istiyorum ... buna benzer durumların hepsini klik şeklinde".
+// Kişinin sahip olduğu ek belgeler tıklanarak seçilir; isteğe bağlı belge
+// tarihi ve geçerlilik bitişi girilir. Girişe uygunluğu ETKİLEMEZ.
+const YUKLENICI_EK_BELGE_KATALOGU = [
+  'Forklift Operatör Belgesi',
+  'Vinç Operatör Belgesi',
+  'Mobil Vinç Operatör Belgesi',
+  'Platform (Manlift / Makaslı) Operatör Belgesi',
+  'İş Makinası Operatör Belgesi',
+  'Sapancı (Rigger) Belgesi',
+  'İskele Kurulum Belgesi',
+  'Kaynakçı Sertifikası',
+  'Elektrik Yetki Belgesi',
+  'Basınçlı Kap Operatör Belgesi',
+  'İlkyardım Sertifikası',
+  'Kapalı Alanda Çalışma Eğitimi',
+  'Sıcak Çalışma Eğitimi',
+  'Yangın Söndürme Eğitimi',
+  'Tehlikeli Madde (ADR / SRC5) Belgesi'
+];
+
+// [{ ad, tarih, bitis }] — ad zorunlu, aynı ad bir kez.
+function yukleniciEkBelgeleriNormallestir(liste) {
+  if (!Array.isArray(liste)) return [];
+  const gorulen = new Set();
+  return liste.map(b => (typeof b === 'string' ? { ad: b } : (b || {})))
+    .map(b => ({ ad: String(b.ad || '').trim(), tarih: b.tarih || '', bitis: b.bitis || '' }))
+    .filter(b => { const k = b.ad.toLocaleLowerCase('tr'); if (!b.ad || gorulen.has(k)) return false; gorulen.add(k); return true; });
+}
+
+// "Forklift Operatör Belgesi (bitiş 01.05.2027)" biçiminde kısa metin; süresi
+// geçmişse "(süresi dolmuş …)".
+function yukleniciEkBelgeMetni(b, referansTarih) {
+  const bugun = referansTarih || bugunIso();
+  const tg = t => (typeof formatTarihGoster === 'function' ? formatTarihGoster(t) : t);
+  if (!b.bitis) return b.ad;
+  return b.bitis < bugun ? `${b.ad} (süresi dolmuş ${tg(b.bitis)})` : `${b.ad} (bitiş ${tg(b.bitis)})`;
+}
 
 function yukleniciBelgeTanimiGetir(id) {
   return YUKLENICI_BELGE_TANIMLARI.find(b => b.id === id) || null;

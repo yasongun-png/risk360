@@ -158,6 +158,7 @@ function yukleniciDetayliExcelAktar() {
         'Operatörlük (Var)': yukleniciBelgeVarMi(bg('operatorluk')) ? 'Evet' : 'Hayır',
         'Ehliyet (Var)': yukleniciBelgeVarMi(bg('ehliyet')) ? 'Evet' : 'Hayır',
         'Yüksekte Çalışma (Var)': yukleniciBelgeVarMi(bg('yuksekteCalisma')) ? 'Evet' : 'Hayır',
+        'Ek Belgeler': (k.ekBelgeler || []).map(b => yukleniciEkBelgeMetni(b)).join('; '),
         'Kayıt Tarihi': k.olusturmaTarihi ? formatTarihGoster(k.olusturmaTarihi.slice(0, 10)) : ''
       };
     });
@@ -169,6 +170,7 @@ function yukleniciDetayliExcelAktar() {
       if (k.includes('Firma') && !k.includes('Eğitimi')) return { wch: 28 };
       if (k.includes('Personel')) return { wch: 26 };
       if (k.includes('Eğitmen')) return { wch: 24 };
+      if (k === 'Ek Belgeler') return { wch: 50 };
       return { wch: 16 };
     });
     XLSX.utils.book_append_sheet(wb, ws, 'Detayli_Kriter');
@@ -223,8 +225,18 @@ const YUKLENICI_DETAYLI_ICE_AKTAR_KOLONLARI = [
   { anahtar: 'src', baslik: 'SRC (Var)' },
   { anahtar: 'operatorluk', baslik: 'Operatörlük (Var)' },
   { anahtar: 'ehliyet', baslik: 'Ehliyet (Var)' },
-  { anahtar: 'yuksekteCalisma', baslik: 'Yüksekte Çalışma (Var)' }
+  { anahtar: 'yuksekteCalisma', baslik: 'Yüksekte Çalışma (Var)' },
+  // 2026-12-04: "Forklift Operatör Belgesi (bitiş 01.05.2027); Kaynakçı Sertifikası"
+  { anahtar: 'ekBelgeler', baslik: 'Ek Belgeler' }
 ];
+
+// "Ad (bitiş 01.05.2027); Ad2 (süresi dolmuş 01.01.2026); Ad3" -> [{ad, bitis}]
+function _yukleniciEkBelgeMetniCoz(metin) {
+  return String(metin || '').split(/[;\n]+/).map(p => p.trim()).filter(Boolean).map(p => {
+    const m = p.match(/^(.*?)\s*\((?:bitiş|süresi dolmuş)\s+([^)]+)\)\s*$/i);
+    return m ? { ad: m[1].trim(), bitis: excelTarihiNormallestir(m[2].trim()) } : { ad: p };
+  });
+}
 
 function _yukleniciPersonelTuruCoz(deger) {
   const n = _basligiNormallestir(deger);
@@ -524,6 +536,7 @@ function _yukleniciDetayliExcelIceAktarUygula(dosya, tamamlaninca) {
         // undefined kalır ve yukleniciKisilerTopluEkle mevcut değeri korur.
         pasif: (s.pasif || '').trim() ? /evet/i.test(s.pasif) : undefined,
         ilkGiris: (s.ilkGiris || '').trim() ? /evet/i.test(s.ilkGiris) : undefined,
+        ekBelgeler: _yukleniciEkBelgeMetniCoz(s.ekBelgeler),
         belgeler
       };
     });
