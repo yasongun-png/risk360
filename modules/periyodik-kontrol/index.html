@@ -12,6 +12,12 @@
 <link rel="icon" href="../../assets/icons/favicon-32.png">
 <title>İSG Platform - Periyodik Kontrol</title>
 <link rel="stylesheet" href="../../assets/style.css">
+<style>
+  .hj-rapor-izgara { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 10px; margin-bottom: 14px; }
+  .hj-rapor-kart { padding: 12px 14px; cursor: pointer; border: 1.5px solid transparent; }
+  .hj-rapor-kart.secili { border-color: #1d4ed8; background: #eff6ff; }
+  .hj-cip { font-size: 10.5px; background: #eef2ff; color: #3730a3; border-radius: 999px; padding: 1px 7px; }
+</style>
 </head>
 <body>
   <div class="ust-cubuk">
@@ -30,6 +36,7 @@
     <div class="sekme-cubugu">
       <button type="button" data-sekme="ekipman">Ekipmanlar</button>
       <button type="button" data-sekme="kontrol" class="sekme-seciliDegil">Kontrol Kayıtları</button>
+      <button type="button" data-sekme="hijyen" class="sekme-seciliDegil">🔬 İş Hijyeni Ölçümleri</button>
       <button type="button" data-sekme="ozet" class="sekme-seciliDegil">Özet</button>
     </div>
 
@@ -85,13 +92,44 @@
       <div class="bos-durum" id="kontrolBosDurum"></div>
     </div>
 
-    <!-- ÖZET -->
-    <div id="bolum-ozet" style="display:none;">
+    <!-- İŞ HİJYENİ ÖLÇÜMLERİ (bkz. hijyen.js / hijyen-ui.js) -->
+    <div id="bolum-hijyen" style="display:none;">
+      <div id="hjRaporlar" class="hj-rapor-izgara"></div>
+      <div class="arac-cubugu">
+        <input type="text" id="hjArama" class="arama-kutusu" placeholder="Ölçüm yeri, personel veya açıklamaya göre ara...">
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <select id="hjRaporFiltre" style="width:auto; margin:0;"></select>
+          <select id="hjParametreFiltre" style="width:auto; margin:0;"></select>
+          <select id="hjUygunlukFiltre" style="width:auto; margin:0;"></select>
+          <button type="button" class="ikincil" id="hjSablonBtn">Şablon İndir</button>
+          <button type="button" class="ikincil" id="hjIceAktarBtn">İçe Aktar</button>
+          <input type="file" id="hjIceAktarDosya" accept=".xlsx,.xls" style="display:none;">
+          <button type="button" class="ikincil" id="hjDisaAktarBtn">Dışa Aktar</button>
+          <button type="button" class="ikincil" id="hjYazdirBtn">Yazdır</button>
+          <button type="button" class="ikincil sil" id="hjTopluSilBtn">Seçilenleri Sil</button>
+          <button type="button" class="ikincil" id="hjYeniRaporBtn">+ Yeni Ölçüm Raporu</button>
+          <button type="button" class="birincil" id="hjYeniOlcumBtn" style="width:auto;">+ Yeni Ölçüm</button>
+        </div>
+      </div>
+      <div id="hjOzet" style="margin-bottom:12px;"></div>
+      <div style="font-size:12px; color:var(--metin-soluk); margin-bottom:6px;" id="hjSayac"></div>
+      <div class="tablo-scroll">
+        <table class="veri-tablosu">
+          <thead><tr><th style="width:32px;"><input type="checkbox" id="hjTumunuSec"></th><th>Parametre</th><th>No</th><th>Tarih</th><th>Ölçüm Yeri / Personel</th><th>Ölçülen</th><th>Sınır</th><th>Uygunluk</th><th>İşlemler</th></tr></thead>
+          <tbody id="hjTabloGovde"></tbody>
+        </table>
+      </div>
+      <div class="bos-durum" id="hjBosDurum"></div>
+    </div>
+
+    <!-- ÖZET -->    <div id="bolum-ozet" style="display:none;">
       <div id="periyodikOzetKutusu"></div>
     </div>
   </div>
 
   <div id="yazdirmaAlani"></div>
+
+  <div class="modal-katman" id="hjModalKatman"><div class="modal-kutu" id="hjModalKutu" style="max-width:600px;"></div></div>
 
   <!-- EKİPMAN MODAL -->
   <div class="modal-katman" id="ekipmanModalKatman">
@@ -264,7 +302,9 @@
   <script src="validation.js"></script>
   <script src="repository.js"></script>
   <script src="service.js"></script>
-  <script src="ui.js"></script>
+  <script src="ui.js?v=20261207h"></script>
+  <script src="hijyen.js?v=20261207h"></script>
+  <script src="hijyen-ui.js?v=20261207h"></script>
   <script src="cikti.js"></script>
   <script>
     const kullanici = girisGerekliModul('periyodik-kontrol');

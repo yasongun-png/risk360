@@ -26,13 +26,14 @@ function periyodikSayfasiniBaslat() {
 
 function pkGorunumDegistir(gorunum) {
   _pkGorunum = gorunum;
-  ['ekipman', 'kontrol', 'ozet'].forEach(g => {
+  ['ekipman', 'kontrol', 'hijyen', 'ozet'].forEach(g => {
     document.querySelector(`[data-sekme="${g}"]`).classList.toggle('sekme-seciliDegil', g !== gorunum);
     document.getElementById('bolum-' + g).style.display = g === gorunum ? '' : 'none';
   });
 
   if (gorunum === 'ekipman') ekipmanlariCiz(document.getElementById('ekipmanAramaKutusu').value);
   else if (gorunum === 'kontrol') kontrolleriCiz(document.getElementById('kontrolAramaKutusu').value);
+  else if (gorunum === 'hijyen') hijyenSekmesiniBaslat();
   else pkOzetiCiz();
 }
 
