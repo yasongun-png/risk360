@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="manifest" href="../../manifest.json">
+<meta name="theme-color" content="#1d4ed8">
+<link rel="apple-touch-icon" href="../../assets/icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="İSG Platform">
+<link rel="icon" href="../../assets/icons/favicon-32.png">
+<title>İSG Platform - Patlamadan Korunma Dokümanı</title>
+<link rel="stylesheet" href="../../assets/style.css?v=1">
+<style>
+  .pkd-ozet { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; margin-bottom: 14px; }
+  .pkd-ozet-kart { background: #fff; border: 1px solid var(--kenarlik, #e5e7eb); border-radius: 10px; padding: 10px 12px; }
+  .pkd-ozet-sayi { font-size: 22px; font-weight: 800; }
+  .pkd-ozet-etiket { font-size: 12px; color: var(--metin-soluk, #6b7280); }
+  .pkd-rozet { display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: 11.5px; font-weight: 700; white-space: nowrap; vertical-align: middle; }
+  .pkd-r-taslak { background: #fef3c7; color: #b45309; }
+  .pkd-r-yururlukte { background: #dcfce7; color: #15803d; }
+  .pkd-r-arsiv { background: #f3f4f6; color: #4b5563; }
+  .pkd-z0 { background: #fee2e2; color: #b91c1c; }
+  .pkd-z1 { background: #ffedd5; color: #c2410c; }
+  .pkd-z2 { background: #fef9c3; color: #a16207; }
+  .pkd-zne { background: #e0f2fe; color: #0369a1; }
+  .pkd-bilgi { background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 10px; padding: 10px 12px; font-size: 13px; }
+  .pkd-taslak-bilgi { background: #fffbeb; border-color: #fde68a; }
+  .pkd-baslik { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; flex-wrap: wrap; }
+  .pkd-rev-secici { display: flex; gap: 8px; align-items: center; }
+  .pkd-arac { display: flex; gap: 8px; flex-wrap: wrap; margin: 12px 0; }
+  .pkd-izgara { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 14px; align-items: start; margin-top: 12px; }
+  @media (max-width: 980px) { .pkd-izgara { grid-template-columns: 1fr; } }
+  .pkd-panel { background: #fff; border: 1px solid var(--kenarlik, #e5e7eb); border-radius: 12px; padding: 14px 16px; margin-bottom: 14px; }
+  .pkd-form2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; }
+  .pkd-form2 .pkd-tam { grid-column: 1 / -1; }
+  @media (max-width: 640px) { .pkd-form2 { grid-template-columns: 1fr; } }
+  .pkd-tablo td { font-size: 12.5px; vertical-align: top; }
+  .pkd-fark { list-style: none; padding: 0; margin: 4px 0 10px; font-size: 12.5px; }
+  .pkd-fark li { padding: 6px 8px; border-radius: 8px; margin-bottom: 4px; }
+  .pkd-fark li div { margin-top: 3px; color: #374151; }
+  .pkd-f-ek { background: #f0fdf4; } .pkd-f-sil { background: #fef2f2; } .pkd-f-deg { background: #fffbeb; }
+  .pkd-bildirim { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); background: #111827; color: #fff; padding: 10px 18px; border-radius: 10px; font-size: 13px; z-index: 10000; transition: opacity .3s; pointer-events: none; }
+  .dkm-hata { color: var(--hata, #dc2626); font-size: 12px; margin: 4px 0 8px; }
+</style>
+</head>
+<body>
+  <div class="ust-cubuk">
+    <div class="marka" role="link" title="Ana sayfaya dön" style="cursor:pointer;" onclick="location.href='../../dashboard.html'">🛡️ İSG Yönetim Platformu</div>
+    <div class="kullanici-bilgi">
+      <span id="kullaniciEtiketi"></span>
+      <a class="cikis-linki" id="cikisLinki">Çıkış Yap</a>
+    </div>
+  </div>
+
+  <div class="icerik">
+    <div id="pkdAlan"></div>
+  </div>
+
+  <div id="yazdirmaAlani"></div>
+
+  <div class="modal-katman" id="pkdModalKatman">
+    <div class="modal-kutu" id="pkdModalKutu" style="max-width:560px;"></div>
+  </div>
+
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-storage-compat.js"></script>
+  <script src="../../core/data.js?v=7"></script>
+  <script src="../../core/auth.js"></script>
+  <script src="../../core/tenant.js"></script>
+  <script src="../../core/excel.js?v=3"></script>
+  <script src="../../core/rapor.js"></script>
+  <script src="pkd.js?v=20261207a"></script>
+  <script src="pkd-ui.js?v=20261207a"></script>
+  <script>
+    const kullanici = girisGerekliModul('pkd');
+
+    if (kullanici) {
+      document.getElementById('kullaniciEtiketi').textContent = '👤 ' + kullanici.adSoyad;
+      document.getElementById('cikisLinki').addEventListener('click', () => {
+        cikisYap();
+        window.location.href = '../../index.html';
+      });
+
+      const aktifFirma = aktifFirmaGetir();
+      if (!aktifFirma) {
+        window.location.href = '../../firma-sec.html';
+      } else {
+        bulutFirmaHazirOlduğunda(aktifFirma.slug, () => pkdSayfasiniBaslat());
+      }
+    }
+  </script>
+<script>if ('serviceWorker' in navigator) { navigator.serviceWorker.register('../../sw.js'); }</script>
+</body>
+</html>
