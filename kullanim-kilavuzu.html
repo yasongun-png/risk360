@@ -233,7 +233,7 @@
         <b>Risk ve Tehlike Yönetimi</b>
         <ul>
           <li><a href="#risk">⚠️ Risk Değerlendirmesi</a></li>
-          <li><a href="#jsa">🪜 İş Güvenliği Analizi (JSA)</a></li>
+          <li><a href="#jsa">🪜 İş Güvenliği Analizi (JSA) — Saha Denetim içinde</a></li>
           <li><a href="#tespit-oneri">📖 Tespit ve Öneri Defteri</a></li>
           <li><a href="#uygunsuzluk">✅ Uygunsuzluk (DÖF)</a></li>
           <li><a href="#saha-denetim">🔍 Saha Denetim</a></li>
@@ -274,6 +274,7 @@
           <li><a href="#tabela">🪧 Tabela Yönetimi</a></li>
           <li><a href="#raporlar">📊 Raporlar</a></li>
           <li><a href="#harita">🗺️ Saha Dijital Haritası</a></li>
+          <li><a href="#dokumantasyon">🗂️ Dokümantasyon</a></li>
         </ul>
       </div>
     </div>
@@ -418,7 +419,7 @@
         <div class="kk-blok"><h4>Kayıt Türleri</h4><p>JSA kaydı (adımlar ve her adımdaki tehlikeler iç içe tutulur).</p></div>
         <div class="kk-blok"><h4>Raporlar / Çıktılar</h4><p>JSA Raporu — hem PDF hem Word (docx) — genel bilgi, adım adım tehlike/kontrol tablosu, takip aksiyonları, imza kutuları.</p></div>
         <div class="kk-blok"><h4>Bağlantılar</h4>
-          <div class="kk-baglanti">Risk modülündeki Fine-Kinney ölçeğini aynen kullanır. Kaydedilen takip aksiyonları otomatik olarak Uygunsuzluk modülüne "Kaynak: JSA" etiketiyle işlenir.</div>
+          <div class="kk-baglanti">Ana ekranda ayrı kart olarak yer almaz; <b>Saha Denetim</b> sayfasındaki "🪜 İş Güvenliği Analizi (JSA)" butonundan açılır. Risk modülündeki Fine-Kinney ölçeğini aynen kullanır. Kaydedilen takip aksiyonları otomatik olarak Uygunsuzluk modülüne "Kaynak: JSA" etiketiyle işlenir.</div>
         </div>
         <div class="kk-blok"><h4>Fabrikadaki Önemi</h4>
           <div class="kk-onem">Bakım, yükseklik, kapalı alan gibi rutin dışı riskli işler öncesinde göreve özgü, imzalı bir güvenlik talimatı sağlar; iş öncesi toolbox-talk'ta doğrudan kullanılabilir.</div>
@@ -846,6 +847,29 @@
         </div>
         <div class="kk-blok"><h4>Fabrikadaki Önemi</h4>
           <div class="kk-onem">Geniş sahalı fabrikalarda "en yakın yangın tüpü nerede", "bu bölümde açık uygunsuzluk var mı", "kaçış yolu nereden geçiyor" sorularını görsel olarak anında yanıtlar.</div>
+        </div>
+      </div>
+    </details>
+
+    <details class="kk-modul" id="dokumantasyon">
+      <summary><span class="kk-modul-ikon">🗂️</span> Dokümantasyon</summary>
+      <div class="kk-modul-govde">
+        <div class="kk-blok"><h4>Amaç</h4>
+          <p class="kk-amac">İSG yönetim sisteminin prosedür, talimat, form, liste, plan, kayıt defteri, şema ve iç yönetmelik dokümanlarını uygulama içinde hazırlamak; numaralandırmak, onaylatmak, revize etmek ve Doküman Ana Listesi'ni güncel tutmak.</p>
+        </div>
+        <div class="kk-blok"><h4>Ne Girilir</h4><ul>
+          <li>Doküman türü (klasör sırası: 02_Yönetmelik … 10_Şema, 20_Acil Durum Planı), adı, sorumlu birim, ilgili mevzuat</li>
+          <li>İçerik bölümleri: metin (madde/alt başlık), boş yazı alanı, doldurulacak alanlar, ☐ işaret kutuları, tablo, imza sütunları, görsel (şema/kroki)</li>
+          <li>Hazırlayan / Kontrol Eden / Onaylayan ad-unvan ve dijital imza; isteğe bağlı ıslak imzalı PDF (Ek Dosya)</li>
+          <li>Ayarlar: numara biçimi (ön ek + sıra no + son ek, ör. P001 İSG), rol başlıkları, varsayılan onaycılar, gözden geçirme periyodu, sayfa alt bilgisi</li>
+        </ul></div>
+        <div class="kk-blok"><h4>Kayıt Türleri</h4><p>Doküman kaydı. Durum akışı: Taslak → Kontrolde → Onay Bekliyor → Yürürlükte (iade edilirse gerekçesiyle "İade Edildi"). Yürürlükteki doküman düzenlenmez; "Yeni Revizyon" sürüm numarası artırılmış bir taslak açar, o onaylanınca eski sürüm "Arşiv (Eski Sürüm)" olur.</p></div>
+        <div class="kk-blok"><h4>Raporlar / Çıktılar</h4><p>Her doküman için Word (.docx) ve Yazdır/PDF — her sayfada logo | doküman adı | Doküman No / Sürüm Tarihi / Sürüm No / Sayfa x/y üst bilgisi; sonda onay tablosu ve Doküman Tarihçesi. Doküman Ana Listesi (Excel ve yazdır).</p></div>
+        <div class="kk-blok"><h4>Bağlantılar</h4>
+          <div class="kk-baglanti">Hazır şablonlar (iş izin, sıcak iş, yüksekte çalışma, KKD, basınçlı su makinası, ramak kala formu…) firma adıyla doldurularak gelir. Acil Durum Planı'nın içeriği Acil Durum modülündeki Plan sayfasında hazırlanır, burada numarası/onayı takip edilir. "Uygulama Formları" sekmesi, diğer modüllerin çıktılarındaki doküman numaralarını (Form Ayarları) tek yerden gösterir ve ana listeye ekler.</div>
+        </div>
+        <div class="kk-blok"><h4>Fabrikadaki Önemi</h4>
+          <div class="kk-onem">ISO 45001 / denetimlerde istenen "geçerli doküman" kontrolünü sağlar: herkes yürürlükteki son sürümü kullanır, kimin hazırladığı/onayladığı ve ne zaman gözden geçirileceği görünür.</div>
         </div>
       </div>
     </details>

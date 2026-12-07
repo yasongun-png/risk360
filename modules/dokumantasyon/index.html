@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="manifest" href="../../manifest.json">
+<meta name="theme-color" content="#1d4ed8">
+<link rel="apple-touch-icon" href="../../assets/icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="İSG Platform">
+<link rel="icon" href="../../assets/icons/favicon-32.png">
+<title>İSG Platform - Dokümantasyon</title>
+<link rel="stylesheet" href="../../assets/style.css?v=1">
+<style>
+  .dkm-ozet { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-bottom: 14px; }
+  .dkm-ozet-kart { background: #fff; border: 1px solid var(--kenarlik, #e5e7eb); border-radius: 10px; padding: 10px 12px; }
+  .dkm-ozet-sayi { font-size: 22px; font-weight: 800; }
+  .dkm-ozet-etiket { font-size: 12px; color: var(--metin-soluk, #6b7280); }
+  .dkm-rozet { display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: 11.5px; font-weight: 700; white-space: nowrap; vertical-align: middle; }
+  .dkm-d-taslak { background: #f3f4f6; color: #4b5563; }
+  .dkm-d-iade-edildi { background: #fee2e2; color: #b91c1c; }
+  .dkm-d-kontrolde { background: #e0e7ff; color: #4338ca; }
+  .dkm-d-onay-bekliyor { background: #fef3c7; color: #b45309; }
+  .dkm-d-yururlukte { background: #dcfce7; color: #15803d; }
+  .dkm-d-yururlukten-kaldirildi { background: #e5e7eb; color: #374151; text-decoration: line-through; }
+  .dkm-d-arsiv-eski-surum { background: #f5f5f4; color: #78716c; }
+  .dkm-grup-satir td { background: #f8fafc; font-weight: 800; font-size: 12.5px; color: #334155; }
+  .dkm-bilgi { background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 10px; padding: 10px 12px; font-size: 13px; }
+  .dkm-hata { color: var(--hata, #dc2626); font-size: 12px; margin-top: -10px; margin-bottom: 8px; min-height: 0; }
+  .dkm-editor-ust { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin-bottom: 14px; }
+  .dkm-editor-izgara { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 14px; align-items: start; }
+  @media (max-width: 980px) { .dkm-editor-izgara { grid-template-columns: 1fr; } }
+  .dkm-panel { padding: 14px 16px; margin-bottom: 14px; }
+  .dkm-bolum-kart { border: 1px solid var(--kenarlik, #e5e7eb); border-radius: 10px; padding: 10px 12px; margin-bottom: 10px; background: #fcfcfd; }
+  .dkm-bolum-ust { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+  .dkm-bolum-no { font-weight: 800; min-width: 22px; color: #1d4ed8; }
+  .dkm-onay-adim { display: flex; gap: 10px; align-items: center; padding: 8px; border-radius: 8px; border: 1px solid transparent; }
+  .dkm-onay-adim.aktif { background: #fffbeb; border-color: #fde68a; }
+  .dkm-sablon-izgara { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 8px; margin-bottom: 6px; }
+  .dkm-sablon-kart { text-align: left; background: #fff; border: 1px solid var(--kenarlik, #e5e7eb); border-radius: 10px; padding: 10px; cursor: pointer; display: flex; flex-direction: column; gap: 3px; font: inherit; color: inherit; }
+  .dkm-sablon-kart:hover { border-color: #1d4ed8; background: #eff6ff; }
+  .dkm-sablon-tur { font-size: 11px; font-weight: 700; color: #1d4ed8; }
+  .dkm-sablon-ad { font-size: 13.5px; font-weight: 700; }
+  .dkm-sablon-alt { font-size: 11px; color: var(--metin-soluk, #6b7280); }
+  .dkm-onek-izgara { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 8px; }
+  .dkm-ayar-rol { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; margin-bottom: 6px; }
+  .dkm-bildirim { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); background: #111827; color: #fff; padding: 10px 18px; border-radius: 10px; font-size: 13px; z-index: 10000; transition: opacity .3s; pointer-events: none; }
+  .uc-imza-canvas { width: 100%; height: 120px; border: 1.5px dashed var(--kenarlik, #9ca3af); border-radius: 10px; touch-action: none; background: #fff; display: block; }
+  .uc-imza-arac { display: flex; justify-content: space-between; align-items: center; margin-top: 6px; }
+  .uc-imza-temizle { border: none; background: none; color: var(--hata, #dc2626); font-size: 11.5px; font-weight: 700; cursor: pointer; padding: 4px; }
+  .uc-imza-ipucu { font-size: 11px; color: var(--metin-soluk, #6b7280); }
+</style>
+</head>
+<body>
+  <div class="ust-cubuk">
+    <div class="marka" role="link" title="Ana sayfaya dön" style="cursor:pointer;" onclick="location.href='../../dashboard.html'">🛡️ İSG Yönetim Platformu</div>
+    <div class="kullanici-bilgi">
+      <span id="kullaniciEtiketi"></span>
+      <a class="cikis-linki" id="cikisLinki">Çıkış Yap</a>
+    </div>
+  </div>
+
+  <div class="icerik">
+    <div id="dkmListeAlani">
+      <a href="../../dashboard.html" class="geri-link">← Kontrol Paneline Dön</a>
+      <h2 style="margin-top:14px;">Dokümantasyon</h2>
+      <p style="color:#6b7280; font-size:13px; margin-top:-8px;" id="firmaEtiketi"></p>
+
+      <div class="sekme-cubugu">
+        <button type="button" id="dkmSekmeDokumanlar">Dokümanlar</button>
+        <button type="button" id="dkmSekmeFormlar" class="sekme-seciliDegil">Uygulama Formları</button>
+      </div>
+
+      <div id="dkmBolumDokumanlar">
+        <div class="dkm-ozet" id="dkmOzet"></div>
+        <div class="arac-cubugu">
+          <input type="text" id="dkmArama" class="arama-kutusu" placeholder="No, ad veya sorumlu birime göre ara...">
+          <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+            <select id="dkmTurFiltre" style="width:auto; margin:0;"></select>
+            <select id="dkmDurumFiltre" style="width:auto; margin:0;"></select>
+            <label style="display:flex; gap:5px; align-items:center; font-size:12.5px; font-weight:500; margin:0;"><input type="checkbox" id="dkmArsivGoster" style="width:auto; margin:0;"> Eski sürümler</label>
+            <button type="button" class="ikincil" id="dkmAnaListeExcelBtn">Ana Liste (Excel)</button>
+            <button type="button" class="ikincil" id="dkmAnaListeYazdirBtn">Ana Listeyi Yazdır</button>
+            <button type="button" class="ikincil" id="dkmAyarlarBtn">⚙ Numaralandırma / Onay Ayarları</button>
+            <button type="button" class="birincil" id="dkmYeniBtn" style="width:auto;">+ Yeni Doküman</button>
+          </div>
+        </div>
+        <div class="tablo-scroll">
+          <table class="veri-tablosu">
+            <thead><tr><th>Doküman No</th><th>Doküman Adı</th><th>Tür</th><th>Sürüm</th><th>Sürüm Tarihi</th><th>Durum</th><th>Gözden Geçirme</th><th>İşlemler</th></tr></thead>
+            <tbody id="dkmTabloGovde"></tbody>
+          </table>
+        </div>
+        <div class="bos-durum" id="dkmBosDurum"></div>
+      </div>
+
+      <div id="dkmBolumFormlar" style="display:none;">
+        <div class="dkm-bilgi" style="margin-bottom:12px;">Uygulamanın kendi ürettiği formların (DÖF, kaza raporu, iş izni, toplantı tutanağı…) doküman numarası ve sürümü burada toplu görülür. Numara girilen formlar <b>Doküman Ana Listesi</b>'ne de eklenir ve ilgili modülün Word/PDF çıktısının üst bilgisine basılır.</div>
+        <div class="tablo-scroll">
+          <table class="veri-tablosu">
+            <thead><tr><th>Form</th><th>Doküman No</th><th>Sürüm No</th><th>Sürüm Tarihi</th><th>İşlemler</th></tr></thead>
+            <tbody id="dkmFormlarGovde"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <div id="dkmBolumEditor" style="display:none;"></div>
+  </div>
+
+  <div id="yazdirmaAlani"></div>
+
+  <div class="modal-katman" id="dkmModalKatman">
+    <div class="modal-kutu" id="dkmModalKutu" style="max-width:560px;"></div>
+  </div>
+
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-storage-compat.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/docx@8.5.0/build/index.umd.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/file-saver@2.0.5/dist/FileSaver.min.js"></script>
+  <script src="../../core/data.js?v=7"></script>
+  <script src="../../core/auth.js"></script>
+  <script src="../../core/tenant.js"></script>
+  <script src="../../core/excel.js?v=3"></script>
+  <script src="../../core/rapor.js"></script>
+  <script src="../../core/form-ayarlari.js"></script>
+  <script src="model.js?v=20261207a"></script>
+  <script src="sablonlar.js?v=20261207a"></script>
+  <script src="validation.js?v=20261207a"></script>
+  <script src="repository.js?v=20261207a"></script>
+  <script src="service.js?v=20261207a"></script>
+  <script src="ui.js?v=20261207a"></script>
+  <script src="cikti.js?v=20261207a"></script>
+  <script>
+    const kullanici = girisGerekliModul('dokumantasyon');
+
+    if (kullanici) {
+      document.getElementById('kullaniciEtiketi').textContent = '👤 ' + kullanici.adSoyad;
+      document.getElementById('cikisLinki').addEventListener('click', () => {
+        cikisYap();
+        window.location.href = '../../index.html';
+      });
+
+      const aktifFirma = aktifFirmaGetir();
+      if (!aktifFirma) {
+        window.location.href = '../../firma-sec.html';
+      } else {
+        bulutFirmaHazirOlduğunda(aktifFirma.slug, () => {
+          document.getElementById('firmaEtiketi').textContent = aktifFirma.ad + ' — prosedür, talimat, form, plan ve şema dokümanları; numaralandırma ve onay akışı';
+          dokumantasyonSayfasiniBaslat();
+        });
+      }
+    }
+  </script>
+<script>if ('serviceWorker' in navigator) { navigator.serviceWorker.register('../../sw.js'); }</script>
+</body>
+</html>
