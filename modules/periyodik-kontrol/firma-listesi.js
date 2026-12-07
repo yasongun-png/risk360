@@ -120,7 +120,24 @@ function _flHijyenNoktalari(f) {
   });
   let liste = [...noktalar.values()];
   if (f.sadeceUygunDegil) liste = liste.filter(n => n.o.uygunluk === 'Uygun Değil' || n.o.uygunluk === 'Eylem Değeri Aşıldı');
-  liste.sort((a, b) => HIJYEN_PARAMETRELERI.indexOf(a.p) - HIJYEN_PARAMETRELERI.indexOf(b.p) || String(a.o.yer).localeCompare(String(b.o.yer), 'tr') || String(a.o.gorev).localeCompare(String(b.o.gorev), 'tr'));
+  liste.sort((a, b) => HIJYEN_PARAMETRELERI.indexOf(a.p) - HIJYEN_PARAMETRELERI.indexOf(b.p) || String(a.o.yer).localeCompare(String(b.o.yer), 'tr', { numeric: true }) || String(a.o.gorev).localeCompare(String(b.o.gorev), 'tr'));
+  if (f.ozet) {
+    // Alan bazında özet: "AS Gübre Giriş-3" → "AS Gübre Giriş"; aynı parametre + alan tek satır, nokta sayısıyla
+    const alanlar = new Map();
+    liste.forEach(n => {
+      const alan = String(n.o.yer || '').replace(/[\s-]*\d+$/, '').trim() || String(n.o.yer || '');
+      const anahtar = n.p.anahtar + '|' + alan.toLocaleLowerCase('tr');
+      const a = alanlar.get(anahtar) || { p: n.p, alan, nokta: 0, ud: 0, son: '', gorevler: new Set() };
+      a.nokta++; if (n.o.uygunluk === 'Uygun Değil' || n.o.uygunluk === 'Eylem Değeri Aşıldı') a.ud++;
+      if (String(n.o.tarih || '') > a.son) a.son = String(n.o.tarih || '');
+      if (n.o.gorev) a.gorevler.add(n.o.gorev);
+      alanlar.set(anahtar, a);
+    });
+    return [...alanlar.values()].map((a, i) => ({
+      sira: i + 1, parametre: a.p.ad, yontem: a.p.kisisel ? 'Kişisel' : 'Ortam', yer: a.alan, nokta: [...a.gorevler].join(', '),
+      noktaSayisi: a.nokta, oncekiTarih: a.son ? gunAyYil(a.son) : '', udSayisi: a.ud
+    }));
+  }
   return liste.map((n, i) => ({
     sira: i + 1, parametre: n.p.ad, yer: n.o.yer || '', nokta: n.o.gorev || '', yontem: n.p.kisisel ? 'Kişisel' : 'Ortam',
     oncekiTarih: n.o.tarih ? gunAyYil(n.o.tarih) : '', oncekiDeger: n.o.deger ? `${n.o.deger} ${n.o.birim || n.p.birim}` : '', sinir: n.o.sinir ? `${n.o.sinir} ${n.o.birim || n.p.birim}` : '',
@@ -137,21 +154,31 @@ function hijyenNoktaListesiAc() {
     <p style="font-size:12.5px;color:var(--metin-soluk);margin-top:-8px;">Önceki ölçüm raporlarındaki yer ve görev/nokta bilgilerinden tekrarsız nokta listesi çıkarır; her noktada en son ölçümün değeri ve sonucu gösterilir. Laboratuvardan yeni ölçüm teklifi istemek için kullanılır.</p>
     <div class="form-bolum-baslik">Parametre</div>
     <div id="flPar" class="fl-coklu">${parametreler.map(p => `<label><input type="checkbox" value="${p.anahtar}" style="width:auto;margin:0;"> ${_flKacir(p.ad)}</label>`).join('')}</div>
+    <div class="form-bolum-baslik">Liste biçimi</div>
+    <div style="display:flex;gap:16px;flex-wrap:wrap;font-size:13px;">
+      <label style="display:flex;gap:6px;align-items:center;font-weight:500;margin:0;"><input type="radio" name="flHjBicim" value="ozet" checked style="width:auto;margin:0;"> Alan bazında özet (nokta sayılı)</label>
+      <label style="display:flex;gap:6px;align-items:center;font-weight:500;margin:0;"><input type="radio" name="flHjBicim" value="detay" style="width:auto;margin:0;"> Nokta bazında detay (önceki değerlerle)</label>
+    </div>
     <label style="display:flex;gap:6px;align-items:center;font-weight:500;margin-top:8px;"><input type="checkbox" id="flHjUd" style="width:auto;margin:0;"> Yalnızca son ölçümü uygun olmayan / eylem değerini aşan noktalar</label>
-    <label style="display:flex;gap:6px;align-items:center;font-weight:500;"><input type="checkbox" id="flHjPer" style="width:auto;margin:0;"> Son ölçülen personel sütununu ekle (kişisel ölçümler)</label>
+    <label style="display:flex;gap:6px;align-items:center;font-weight:500;"><input type="checkbox" id="flHjPer" style="width:auto;margin:0;"> Son ölçülen personel sütununu ekle (detay listede, kişisel ölçümler)</label>
     <label>Liste başlığı</label><input id="flHjBaslik" value="İş Hijyeni Ölçüm Noktası Listesi">
     <label>Laboratuvara not</label><textarea id="flHjNot" rows="2" placeholder="ör. Aşağıdaki noktalarda ölçüm yapılması için teklifinizi rica ederiz."></textarea>
     <div id="flHjSayi" style="font-size:13px;font-weight:700;margin:8px 0;"></div>
     <div style="display:flex;gap:8px;"><button type="button" class="birincil" id="flHjYazdir" style="width:auto;">🖨 Yazdır / PDF</button><button type="button" class="ikincil" id="flHjExcel">Excel</button></div>`);
-  const filtre = () => ({ parametreler: _flSecilenler('flPar'), sadeceUygunDegil: document.getElementById('flHjUd').checked });
+  const ozetMi = () => (document.querySelector('input[name="flHjBicim"]:checked') || {}).value !== 'detay';
+  const filtre = () => ({ parametreler: _flSecilenler('flPar'), sadeceUygunDegil: document.getElementById('flHjUd').checked, ozet: ozetMi() });
   const say = () => {
     const s = _flHijyenNoktalari(filtre());
-    const ozet = {}; s.forEach(x => { ozet[x.parametre] = (ozet[x.parametre] || 0) + 1; });
-    document.getElementById('flHjSayi').innerHTML = `${s.length} ölçüm noktası<div style="font-weight:400;font-size:12px;color:var(--metin-soluk);">${Object.entries(ozet).map(([k, v]) => `${_flKacir(k)}: ${v}`).join(' · ')}</div>`;
+    const ozet = {}; s.forEach(x => { ozet[x.parametre] = (ozet[x.parametre] || 0) + (x.noktaSayisi || 1); });
+    const toplam = s.reduce((t, x) => t + (x.noktaSayisi || 1), 0);
+    document.getElementById('flHjSayi').innerHTML = `${toplam} ölçüm noktası${ozetMi() ? ` · ${s.length} alan satırı` : ''}<div style="font-weight:400;font-size:12px;color:var(--metin-soluk);">${Object.entries(ozet).map(([k, v]) => `${_flKacir(k)}: ${v}`).join(' · ')}</div>`;
   };
   document.querySelectorAll('#flModalKutu input').forEach(i => i.addEventListener('change', say));
   say();
   const kolonlar = () => {
+    if (ozetMi()) return [{ baslik: 'Sıra', anahtar: 'sira' }, { baslik: 'Parametre', anahtar: 'parametre' }, { baslik: 'Ölçüm Tipi', anahtar: 'yontem' },
+      { baslik: 'Ölçüm Alanı', anahtar: 'yer' }, { baslik: 'Görev / Nokta', anahtar: 'nokta' }, { baslik: 'Nokta Sayısı', anahtar: 'noktaSayisi' },
+      { baslik: 'Önceki Ölçüm', anahtar: 'oncekiTarih' }, { baslik: 'Uygun Olmayan Nokta', anahtar: 'udSayisi' }];
     const k = [{ baslik: 'Sıra', anahtar: 'sira' }, { baslik: 'Parametre', anahtar: 'parametre' }, { baslik: 'Ölçüm Tipi', anahtar: 'yontem' }, { baslik: 'Ölçüm Yeri', anahtar: 'yer' },
       { baslik: 'Görev / Nokta', anahtar: 'nokta' }, { baslik: 'Önceki Ölçüm', anahtar: 'oncekiTarih' }, { baslik: 'Önceki Değer', anahtar: 'oncekiDeger' },
       { baslik: 'Sınır', anahtar: 'sinir' }, { baslik: 'Önceki Sonuç', anahtar: 'oncekiSonuc' }, { baslik: 'Ölçüm Sayısı', anahtar: 'adet' }];
