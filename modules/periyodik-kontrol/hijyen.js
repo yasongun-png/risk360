@@ -13,7 +13,7 @@ const HIJYEN_PARAMETRELERI = [
   { anahtar: 'toz-maruziyet', ad: 'Solunabilir Toz Maruziyeti (kişisel)', birim: 'mg/m³', sinir: 5, eylem: '', yon: 'max', kisisel: true, mevzuat: 'Tozla Mücadele Yönetmeliği Ek-1' },
   { anahtar: 'toz-ortam', ad: 'Solunabilir Toz (ortam)', birim: 'mg/m³', sinir: '', eylem: '', yon: 'max', kisisel: false, mevzuat: 'Tozla Mücadele Yönetmeliği' },
   { anahtar: 'gurultu-kisisel', ad: 'Kişisel Gürültü Maruziyeti (LEX,8h)', birim: 'dB(A)', sinir: 87, eylem: 80, yon: 'max', kisisel: true, mevzuat: 'Gürültü Yönetmeliği (eylem 80/85, sınır 87 dB(A))' },
-  { anahtar: 'gurultu-ortam', ad: 'Tesis İçi Ortam Gürültüsü', birim: 'dB(A)', sinir: 85, eylem: 80, yon: 'max', kisisel: false, mevzuat: 'Gürültü Yönetmeliği' },
+  { anahtar: 'gurultu-ortam', ad: 'Tesis İçi Ortam Gürültüsü', birim: 'dB(A)', sinir: '', eylem: '', yon: 'max', kisisel: false, mevzuat: 'Ortam ölçümü — yönetmelikte sınır değer yok, bilgi amaçlıdır' },
   { anahtar: 'aydinlatma', ad: 'Aydınlatma', birim: 'lux', sinir: '', eylem: '', yon: 'min', kisisel: false, mevzuat: 'TS EN 12464-1' },
   { anahtar: 'termal', ad: 'Termal Konfor', birim: '°C', sinir: '', eylem: '', yon: 'max', kisisel: false, mevzuat: 'TS EN ISO 7730 / 7243' },
   { anahtar: 'titresim-vucut', ad: 'Tüm Vücut Titreşimi A(8)', birim: 'm/s²', sinir: 1.15, eylem: 0.5, yon: 'max', kisisel: true, mevzuat: 'Titreşim Yönetmeliği (eylem 0,5 / sınır 1,15 m/s²)' },
@@ -162,7 +162,8 @@ function hijyenOlcumDogrula(o) {
   const h = {};
   if (!o.raporId || !hijyenRaporGetir(o.raporId)) h.raporId = 'Ölçümün ait olduğu raporu seçin.';
   if (!o.yer && !o.personel) h.yer = 'Ölçüm yeri veya personel zorunludur.';
-  if (o.deger === '') h.deger = 'Ölçülen değer zorunludur.';
+  // Değer boş bırakılabilir yalnızca uygunluk elle seçildiyse (ör. "tespit edilmedi" gaz sonuçları).
+  if (o.deger === '') { if (!o.uygunlukElle) h.deger = 'Ölçülen değer zorunludur.'; }
   else if (hijyenSayi(o.deger) === null) h.deger = 'Ölçülen değer sayı olmalıdır.';
   if (o.sinir !== '' && hijyenSayi(o.sinir) === null) h.sinir = 'Sınır değer sayı olmalıdır.';
   return h;

@@ -127,7 +127,7 @@ function _hjTabloCiz() {
       <td>${_hjKacir(o.olcumNo) || '-'}</td>
       <td>${_hjKacir(gunAyYil(o.tarih) || '-')}</td>
       <td>${_hjKacir(o.yer) || '-'}${o.personel ? `<div style="font-size:12px;">👤 ${_hjKacir(o.personel)}${o.gorev ? ' · ' + _hjKacir(o.gorev) : ''}</div>` : ''}${o.kosullar ? `<div style="font-size:11px; color:var(--metin-soluk);">${_hjKacir(o.kosullar)}</div>` : ''}</td>
-      <td style="white-space:nowrap;"><b>${_hjSayiGoster(o.deger)}</b> ${_hjKacir(o.birim)}</td>
+      <td style="white-space:nowrap;">${o.deger === '' ? '<span style="color:var(--metin-soluk);">Tespit edilmedi</span>' : `<b>${_hjSayiGoster(o.deger)}</b>`} ${_hjKacir(o.birim)}</td>
       <td style="white-space:nowrap;">${sinir}${o.referans ? `<div style="font-size:11px; color:var(--metin-soluk);">Ref. ${_hjKacir(o.referans)}</div>` : ''}</td>
       <td>${_hjUygunlukRozet(o.uygunluk)}${o.aciklama ? `<div style="font-size:11px; color:var(--metin-soluk); max-width:220px;">${_hjKacir(o.aciklama)}</div>` : ''}</td>
       <td style="white-space:nowrap;"><button type="button" class="tablo-buton hj-duzenle" data-id="${o.id}">Düzenle</button> <button type="button" class="tablo-buton sil hj-sil" data-id="${o.id}">Sil</button></td>
