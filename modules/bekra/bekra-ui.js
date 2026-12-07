@@ -48,7 +48,7 @@ function _bkCiz() {
   const gecmis = dok.filter(d => d.gozdenGecirme && d.gozdenGecirme < bugun && d.durum !== 'Arşiv').length;
   const uyg = den.filter(d => d.durum !== 'Uygulanamaz');
   const hazir = uyg.filter(d => d.durum === 'Hazır').length;
-  const sekmeler = [['kurulus', 'Kuruluş & Bildirim'], ['maddeler', `Tehlikeli Maddeler (${h.satirlar.length})`], ['dokumanlar', `Dokümanlar (${dok.length})`], ['denetim', `Denetim Listesi (${hazir}/${uyg.length})`]];
+  const sekmeler = [['kurulus', 'Kuruluş & Bildirim'], ['maddeler', `Tehlikeli Maddeler (${h.satirlar.length})`], ['dokumanlar', `Güvenlik Raporu & Belgeler (${dok.length})`], ['denetim', `Denetim Listesi (${hazir}/${uyg.length})`]];
   _bkEl('bkAlan').innerHTML = `
     <a href="../../dashboard.html" class="geri-link">← Kontrol Paneline Dön</a>
     <h2 style="margin-top:14px;">SEVESO / BEKRA</h2>
@@ -64,6 +64,8 @@ function _bkCiz() {
     <div id="bkSekmeIcerik"></div>`;
   _bkEl('bkAlan').querySelectorAll('[data-sekme]').forEach(b => b.onclick = () => { _bkSekme = b.dataset.sekme; history.replaceState(null, '', location.pathname + '?sekme=' + _bkSekme); _bkCiz(); });
   ({ kurulus: _bkKurulusCiz, maddeler: _bkMaddelerCiz, dokumanlar: _bkDokumanlarCiz, denetim: _bkDenetimCiz }[_bkSekme] || _bkKurulusCiz)();
+  // Ortak "📁 Dokümanlar" ve "📊 Yıllık Özet" düğmeleri (core/dokumanlar.js) — sayfa her çizimde yenilendiği için yeniden eklenir.
+  if (typeof _dkmOtomatikButonuEkle === 'function') _dkmOtomatikButonuEkle();
 }
 
 // ---------- Kuruluş & Bildirim ----------

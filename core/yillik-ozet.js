@@ -73,6 +73,30 @@ function _mvDagilim(liste, fn) {
   return Array.from(m.entries()).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} (${v})`).join(', ');
 }
 
+// İş hijyeni ölçümleri (periyodik-kontrol/hijyen.js ile aynı anahtarlar).
+// Parametre adları bu sayfada hijyen.js yüklü değilse buradaki listeden gelir.
+const _YO_HIJYEN_AD = { 'gurultu-kisisel': 'Kişisel gürültü', 'gurultu-ortam': 'Ortam gürültüsü', 'toz-maruziyet': 'Kişisel toz', 'toz-ortam': 'Ortam tozu',
+  'aydinlatma': 'Aydınlatma', 'termal': 'Termal konfor', 'titresim-vucut': 'Tüm vücut titreşimi', 'titresim-elkol': 'El-kol titreşimi', 'anlik-gaz': 'Anlık gaz', 'kimyasal': 'Kimyasal maruziyet', 'diger': 'Diğer' };
+function _yoHijyen(y) {
+  const olcumler = _mvOku('periyodik_hijyen_olcumleri').filter(o => _mvYilMi(o.tarih, y));
+  const raporIds = new Set(olcumler.map(o => o.raporId));
+  const raporlar = _mvOku('periyodik_hijyen_raporlari').filter(r => raporIds.has(r.id));
+  const parametreAd = p => _YO_HIJYEN_AD[p] || (typeof hijyenParametreBilgisi === 'function' ? hijyenParametreBilgisi(p).ad : p);
+  return { olcumler, raporlar, parametreAd, laboratuvarlar: Array.from(new Set(raporlar.map(r => (r.laboratuvar || '').trim()).filter(Boolean))) };
+}
+// SEVESO / BEKRA (modules/bekra/bekra.js ile aynı anahtarlar).
+function _yoBekra(y) {
+  let ayar = {};
+  try { ayar = oku(tenantAnahtar('bekra_ayar'), {}) || {}; } catch (e) { ayar = {}; }
+  const dokumanlar = _mvOku('bekra_dokumanlar');
+  const denetim = _mvOku('bekra_denetim');
+  const uygulanir = denetim.filter(d => d.durum !== 'Uygulanamaz');
+  const bugun = bugunIsoMv();
+  return { ayar, dokumanlar, denetim, uygulanir, hazir: _mvSay(uygulanir, d => d.durum === 'Hazır'),
+    yilDok: dokumanlar.filter(d => _mvYilMi(d.tarih, y)),
+    gecmis: _mvSay(dokumanlar, d => d.gozdenGecirme && d.gozdenGecirme < bugun && d.durum !== 'Arşiv') };
+}
+
 // Rapordaki "Yapan Kişi" için: Hizmet Sözleşmeleri'nden o yıl geçerli İG uzmanı / hekim.
 function _mvHizmetPersoneli(yil) {
   const bas = `${yil}-01-01`, son = `${yil}-12-31`;
@@ -230,8 +254,71 @@ function yillikRaporModulOnerileri(yil, meta) {
     });
   }
 
+  // ---- İş hijyeni ölçümleri (Periyodik Kontrol > İş Hijyeni) ----
+  const hj = _yoHijyen(y);
+  if (hj.olcumler.length) {
+    const ud = _mvSay(hj.olcumler, o => o.uygunluk === 'Uygun Değil');
+    const eylem = _mvSay(hj.olcumler, o => o.uygunluk === 'Eylem Değeri Aşıldı');
+    ekle('hijyen', 'Periyodik Kontrol', {
+      work: 'Çalışma Ortamı Gözetimi — İş Hijyeni Ölçümleri',
+      date: _mvAralik(hj.olcumler.map(o => o.tarih), y),
+      person: hj.laboratuvarlar.length ? hj.laboratuvarlar.join(', ') + ' (yetkili laboratuvar)' : 'Yetkili laboratuvar',
+      repeat: hj.raporlar.length || 1,
+      method: 'İş Hijyeni Ölçüm, Test ve Analizi Yapan Laboratuvarlar Hakkında Yönetmelik; Gürültü, Titreşim ve Tozla Mücadele yönetmelikleri',
+      result: `${hj.olcumler.length} ölçüm yapılmıştır (${_mvDagilim(hj.olcumler, o => hj.parametreAd(o.parametre))}). ${ud ? `${ud} ölçüm sınır değeri aşmış` : 'Sınır değeri aşan ölçüm bulunmamış'}${eylem ? `, ${eylem} ölçüm eylem değerini aşmıştır` : ''}${ud || eylem ? '; iyileştirme önlemleri belirlenerek takip edilmektedir.' : '.'}`
+    });
+  }
+
+  // ---- Patlamadan Korunma Dokümanı ----
+  const pkdRevler = [], pkdTamam = [];
+  let pkdAcik = 0;
+  _mvOku('pkd_dokumanlari').forEach(d => (d.revizyonlar || []).forEach(r => {
+    if (_mvYilMi(r.tarih, y)) pkdRevler.push({ d, r });
+    (r.kontroller || []).forEach(k => { if (_mvYilMi(k.tamamlanma, y)) pkdTamam.push(k); });
+    if (r.durum === 'Yürürlükte') pkdAcik += _mvSay(r.kontroller || [], k => k.durum !== 'Evet' && !k.tamamlanma);
+  }));
+  if (pkdRevler.length || pkdTamam.length) {
+    const hazirlayan = Array.from(new Set(pkdRevler.map(x => (x.r.hazirlayanlar || x.d.hazirlayanKurum || '').trim()).filter(Boolean)));
+    ekle('pkd', 'Patlamadan Korunma Dokümanı', {
+      work: pkdRevler.length ? 'Patlamadan Korunma Dokümanının Hazırlanması / Revizyonu' : 'Patlamadan Korunma Dokümanı Aksiyonlarının Takibi',
+      date: pkdRevler.length ? _mvTarihListesi(pkdRevler.map(x => x.r.tarih), y) : `01.01.${y} - 31.12.${y}`,
+      person: hazirlayan.length ? hazirlayan.join(', ') : isgBirimi,
+      repeat: pkdRevler.length || pkdTamam.length,
+      method: 'Çalışanların Patlayıcı Ortamların Tehlikelerinden Korunması Hakkında Yönetmelik (md. 10)',
+      result: `${pkdRevler.length ? pkdRevler.map(x => `${x.d.ad || 'PKD'} Rev.${x.r.revNo}`).join(', ') + ' hazırlanmıştır. ' : ''}${pkdTamam.length ? `Dokümandaki ${pkdTamam.length} aksiyon tamamlanmıştır. ` : ''}${pkdAcik ? `${pkdAcik} aksiyonun takibi sürmektedir.` : 'Açık aksiyon bulunmamaktadır.'}`.trim()
+    });
+  }
+
+  // ---- SEVESO / BEKRA ----
+  const bk = _yoBekra(y);
+  if (bk.ayar.seviye || bk.dokumanlar.length) {
+    ekle('bekra', 'SEVESO / BEKRA', {
+      work: 'Büyük Endüstriyel Kazaların Önlenmesi (SEVESO / BEKRA) Çalışmaları',
+      date: bk.yilDok.length ? _mvTarihListesi(bk.yilDok.map(d => d.tarih), y) : `31.12.${y} itibarıyla`,
+      person: isgBirimi,
+      repeat: bk.yilDok.length || 1,
+      method: 'Büyük Endüstriyel Kazaların Önlenmesi ve Etkilerinin Azaltılması Hakkında Yönetmelik (BEKRA)',
+      result: `${bk.ayar.seviye ? `Kuruluş ${bk.ayar.seviye.toLocaleLowerCase('tr')} kuruluştur${bk.ayar.bildirimTarihi ? ` (son bildirim ${_mvTarih(bk.ayar.bildirimTarihi)})` : ''}. ` : ''}${bk.yilDok.length ? `Yıl içinde ${bk.yilDok.length} doküman hazırlanmış / revize edilmiştir (${_mvDagilim(bk.yilDok, d => d.tur)}). ` : ''}${bk.uygulanir.length ? `Denetim listesindeki ${bk.uygulanir.length} belgeden ${bk.hazir} adedi hazırdır.` : ''}${bk.gecmis ? ` Gözden geçirme tarihi geçmiş ${bk.gecmis} doküman bulunmaktadır.` : ''}`.trim()
+    });
+  }
+
+  // ---- İSG dokümantasyonu ----
+  const dkmYil = _mvOku('dokumantasyon_dokumanlari').filter(d => _mvYilMi(d.surumTarihi, y) && ['Yürürlükte', 'Arşiv (Eski Sürüm)', 'Yürürlükten Kaldırıldı'].includes(d.durum));
+  if (dkmYil.length) {
+    const turAd = { yonetmelik: 'yönetmelik', surec: 'süreç', prosedur: 'prosedür', talimat: 'talimat', form: 'form', liste: 'liste', plan: 'plan', defter: 'değer kayıt defteri', sema: 'şema', 'acil-durum-plani': 'acil durum planı' };
+    const yeni = _mvSay(dkmYil, d => !d.oncekiSurumId);
+    ekle('dokumantasyon', 'Dokümantasyon', {
+      work: 'İSG Dokümanlarının (Prosedür, Talimat, Form vb.) Hazırlanması ve Revizyonu',
+      date: _mvAralik(dkmYil.map(d => d.surumTarihi), y),
+      person: isgBirimi,
+      repeat: dkmYil.length,
+      method: 'Doküman kontrol ve onay süreci (hazırlayan / kontrol eden / onaylayan) — 6331 sayılı Kanun md. 4, 16',
+      result: `${dkmYil.length} doküman onaylanarak yürürlüğe alınmıştır (${_mvDagilim(dkmYil, d => turAd[d.tur] || d.tur)}); ${yeni} adedi yeni, ${dkmYil.length - yeni} adedi revizyondur.`
+    });
+  }
+
   // ---- İş kazaları ve ramak kala ----
-  const KAZA = ['Kayıp Gün (LTI)', 'Kısıtlı İş / Transfer (DART)', 'Tıbbi Tedavi', 'Ölüm'];
+  const KAZA =['Kayıp Gün (LTI)', 'Kısıtlı İş / Transfer (DART)', 'Tıbbi Tedavi', 'Ölüm'];
   const olaylar = _mvOku('olay_kaza_kayitlari').filter(k => _mvYilMi(k.kazaTarihi, y));
   const kazalar = olaylar.filter(k => KAZA.includes(k.olayTipi));
   const ramakKala = _mvSay(olaylar, k => k.olayTipi === 'Ramak Kala');
@@ -456,12 +543,46 @@ const _YO_MODULLER = {
       aylik: { baslik: 'Aylara göre ekipman kontrolü', sayilar: _yoAylik(ek.kontroller, x => x.tarih, y) },
       dagilimlar: [{ baslik: 'Kontrol edilen ekipman türleri', liste: _yoDag(ek.kontrolEdilen, x => x.tur, 12) }, { baslik: 'Son kontrol sonucu', liste: _yoDag(ek.kontrolEdilen, x => ek.sonuc(x)) }, { baslik: 'Tatbikat türleri', liste: _yoDag(l, x => x.tur) }] };
   } },
-  'periyodik-kontrol': { ad: 'Periyodik Kontrol', kaynak: k => k === 'periyodik', veri: y => {
+  'periyodik-kontrol': { ad: 'Periyodik Kontrol', kaynak: k => k === 'periyodik' || k === 'hijyen', veri: y => {
     const l = _mvOku('periyodik_kontroller').filter(k => _mvYilMi(k.kontrolTarihi, y));
     const ek = _mvOku('periyodik_ekipmanlar').reduce((m, e) => (m[e.id] = e, m), {});
-    return { kpi: [['Kontrol', l.length], ['Ekipman', new Set(l.map(k => k.ekipmanId)).size], ['Uygun', _mvSay(l, k => k.sonuc === 'Uygun')], ['Uygun değil', _mvSay(l, k => k.sonuc === 'Uygun Değil')]],
-      aylik: { baslik: 'Aylara göre periyodik kontrol', sayilar: _yoAylik(l, k => k.kontrolTarihi, y) },
-      dagilimlar: [{ baslik: 'Kontrol sonuçları', liste: _yoDag(l, k => k.sonuc) }, { baslik: 'Ekipman kategorileri', liste: _yoDag(l, k => (ek[k.ekipmanId] || {}).kategori, 12) }] };
+    const hj = _yoHijyen(y);
+    const kpi = [['Kontrol', l.length], ['Ekipman', new Set(l.map(k => k.ekipmanId)).size], ['Uygun', _mvSay(l, k => k.sonuc === 'Uygun')], ['Uygun değil', _mvSay(l, k => k.sonuc === 'Uygun Değil')]];
+    const dagilimlar = [{ baslik: 'Kontrol sonuçları', liste: _yoDag(l, k => k.sonuc) }, { baslik: 'Ekipman kategorileri', liste: _yoDag(l, k => (ek[k.ekipmanId] || {}).kategori, 12) }];
+    if (hj.olcumler.length) {
+      kpi.push(['İş hijyeni ölçümü', hj.olcumler.length], ['Hijyen: sınırı aşan', _mvSay(hj.olcumler, o => o.uygunluk === 'Uygun Değil')], ['Hijyen: eylem değeri aşan', _mvSay(hj.olcumler, o => o.uygunluk === 'Eylem Değeri Aşıldı')]);
+      dagilimlar.push({ baslik: 'İş hijyeni ölçümleri (parametre)', liste: _yoDag(hj.olcumler, o => hj.parametreAd(o.parametre), 12) }, { baslik: 'İş hijyeni sonuçları', liste: _yoDag(hj.olcumler, o => o.uygunluk) });
+    }
+    return { kpi, aylik: { baslik: 'Aylara göre periyodik kontrol', sayilar: _yoAylik(l, k => k.kontrolTarihi, y) }, dagilimlar };
+  } },
+  'pkd': { ad: 'Patlamadan Korunma Dokümanı', kaynak: k => k === 'pkd', veri: y => {
+    const dok = _mvOku('pkd_dokumanlari');
+    const rev = dok.flatMap(d => (d.revizyonlar || []).map(r => Object.assign({ dokAd: d.ad }, r)));
+    const yur = rev.filter(r => r.durum === 'Yürürlükte');
+    const aks = yur.flatMap(r => r.kontroller || []);
+    const acik = aks.filter(k => k.durum !== 'Evet' && !k.tamamlanma);
+    const bugun = bugunIsoMv();
+    return { kpi: [['PKD', dok.length], ['Yıl içindeki revizyon', _mvSay(rev, r => _mvYilMi(r.tarih, y))], ['Yürürlükteki yanıcı madde', yur.reduce((t, r) => t + (r.maddeler || []).length, 0)], ['Boşalma kaynağı', yur.reduce((t, r) => t + (r.kaynaklar || []).length, 0)],
+      ['Yıl içinde tamamlanan aksiyon', _mvSay(aks, k => _mvYilMi(k.tamamlanma, y))], ['Açık aksiyon', acik.length], ['Termini geçmiş aksiyon', _mvSay(acik, k => k.termin && k.termin < bugun)]],
+      aylik: { baslik: 'Aylara göre tamamlanan PKD aksiyonu', sayilar: _yoAylik(aks, k => k.tamamlanma, y) },
+      dagilimlar: [{ baslik: 'Aksiyon durumu (yürürlükteki revizyon)', liste: _yoDag(aks, k => k.durum === 'Evet' ? 'Uygun (Evet)' : k.tamamlanma ? 'Tamamlandı' : 'Açık') }, { baslik: 'Açık aksiyonların sorumlusu', liste: _yoDag(acik, k => k.sorumlu || 'Belirtilmemiş', 12) }] };
+  } },
+  'bekra': { ad: 'SEVESO / BEKRA', kaynak: k => k === 'bekra', veri: y => {
+    const bk = _yoBekra(y);
+    let maddeler = 0; try { maddeler = _mvOku('bekra_maddeler').length; } catch (e) { maddeler = 0; }
+    return { kpi: [['Bildirilen seviye', bk.ayar.seviye || '-'], ['Son bildirim', _mvTarih(bk.ayar.bildirimTarihi) || '-'], ['Tehlikeli madde', maddeler], ['Doküman', bk.dokumanlar.length], ['Yıl içinde hazırlanan / revize', bk.yilDok.length],
+      ['Gözden geçirmesi geçmiş', bk.gecmis], ['Denetim belgesi hazır', `${bk.hazir} / ${bk.uygulanir.length}`]],
+      dagilimlar: [{ baslik: 'Denetim listesi durumu', liste: _yoDag(bk.denetim, d => d.durum) }, { baslik: 'Doküman türleri', liste: _yoDag(bk.dokumanlar, d => d.tur, 12) }] };
+  } },
+  'dokumantasyon': { ad: 'Dokümantasyon', kaynak: k => k === 'dokumantasyon', veri: y => {
+    const turAd = { yonetmelik: 'Yönetmelik', surec: 'Süreç', prosedur: 'Prosedür', talimat: 'Talimat', form: 'Form', liste: 'Liste', plan: 'Plan', defter: 'Değer Kayıt Defteri', sema: 'Şema', 'acil-durum-plani': 'Acil Durum Planı' };
+    const tum = _mvOku('dokumantasyon_dokumanlari');
+    const yur = tum.filter(d => d.durum === 'Yürürlükte');
+    const yil = tum.filter(d => _mvYilMi(d.surumTarihi, y) && ['Yürürlükte', 'Arşiv (Eski Sürüm)', 'Yürürlükten Kaldırıldı'].includes(d.durum));
+    const bugun = bugunIsoMv();
+    return { kpi: [['Yürürlükteki doküman', yur.length], ['Yıl içinde yürürlüğe giren', yil.length], ['Bunların revizyonu', _mvSay(yil, d => !!d.oncekiSurumId)], ['Onay sürecinde', _mvSay(tum, d => ['Taslak', 'İade Edildi', 'Kontrolde', 'Onay Bekliyor'].includes(d.durum))], ['Gözden geçirmesi geçmiş', _mvSay(yur, d => d.gozdenGecirmeTarihi && d.gozdenGecirmeTarihi < bugun)]],
+      aylik: { baslik: 'Aylara göre yürürlüğe giren doküman', sayilar: _yoAylik(yil, d => d.surumTarihi, y) },
+      dagilimlar: [{ baslik: 'Yürürlükteki dokümanlar (tür)', liste: _yoDag(yur, d => turAd[d.tur] || d.tur, 12) }, { baslik: 'Doküman durumları', liste: _yoDag(tum, d => d.durum) }] };
   } },
   'olay-kaza': { ad: 'Olay / Kaza', kaynak: k => k === 'kaza', veri: y => {
     const KAZA = ['Kayıp Gün (LTI)', 'Kısıtlı İş / Transfer (DART)', 'Tıbbi Tedavi', 'Ölüm'];

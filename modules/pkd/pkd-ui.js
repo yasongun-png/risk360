@@ -99,6 +99,8 @@ function pkdListeyiCiz() {
   });
   if (_pkdEl('pkdYeniBtn')) _pkdEl('pkdYeniBtn').onclick = () => _pkdDokumanModal(null);
   history.replaceState(null, '', location.pathname);
+  // Ortak "📁 Dokümanlar" ve "📊 Yıllık Özet" düğmeleri (core/dokumanlar.js) — her çizimde yeniden eklenir.
+  if (typeof _dkmOtomatikButonuEkle === 'function') _dkmOtomatikButonuEkle();
 }
 
 function _pkdDokumanModal(d) {
@@ -174,6 +176,7 @@ function _pkdDokumanCiz() {
   if (_pkdEl('pkdBilgiDuzenle')) _pkdEl('pkdBilgiDuzenle').onclick = e => { e.preventDefault(); _pkdDokumanModal(d); };
   _pkdEl('pkdRevSec').onchange = e => { _pkdSeciliRevId = e.target.value; _pkdDokumanCiz(); };
   _pkdEl('pkdAlan').querySelectorAll('[data-sekme]').forEach(b => b.onclick = () => { _pkdSekme = b.dataset.sekme; _pkdDokumanCiz(); });
+  if (typeof _dkmOtomatikButonuEkle === 'function') _dkmOtomatikButonuEkle();
   if (_pkdEl('pkdYeniRevBtn')) _pkdEl('pkdYeniRevBtn').onclick = () => {
     const y = pkdYururlukteki(d);
     if (!confirm(`${y ? 'Yürürlükteki Rev.' + y.revNo : 'Son revizyon'} kopyalanarak yeni taslak revizyon açılsın mı?`)) return;

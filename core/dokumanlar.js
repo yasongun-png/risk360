@@ -18,10 +18,12 @@
 //     data-dokumanlar-satir-ici özniteliği taşıyan bir kapsayıcı olur ve
 //     dokumanKutuphanesiniKur(kapsayici) çağrılır; o zaman buton eklenmez.
 
-const DOKUMAN_TURLERI = ['Form', 'Talimat', 'Prosedür', 'Diğer'];
-const DOKUMAN_UZANTILARI = ['.pdf', '.doc', '.docx', '.xls', '.xlsx', '.jpg', '.jpeg', '.png'];
+const DOKUMAN_TURLERI = ['Form', 'Talimat', 'Prosedür', 'Sunum', 'Diğer'];
+const DOKUMAN_UZANTILARI = ['.pdf', '.doc', '.docx', '.xls', '.xlsx', '.ppt', '.pptx', '.jpg', '.jpeg', '.png'];
 const DOKUMAN_AZAMI_BOYUT = 50 * 1024 * 1024; // 50 MB
-const _DOKUMAN_ANAHTAR_ISTISNA = { yuklenici: 'yuklenici_formlar' };
+// bekra: modülün kendi "Güvenlik Raporu & Belgeler" listesi 'bekra_dokumanlar'
+// anahtarını kullandığı için ortak kütüphane ayrı anahtara yazar.
+const _DOKUMAN_ANAHTAR_ISTISNA = { yuklenici: 'yuklenici_formlar', bekra: 'bekra_genel_dokumanlar' };
 
 let _dkmListeKutusu = null;
 let _dkmSeciliDosya = null;
@@ -68,6 +70,7 @@ function _dkmDosyaTuru(dosyaAdi) {
   if (u === 'pdf') return 'PDF';
   if (u === 'doc' || u === 'docx') return 'Word';
   if (u === 'xls' || u === 'xlsx') return 'Excel';
+  if (u === 'ppt' || u === 'pptx') return 'PowerPoint';
   if (['jpg', 'jpeg', 'png'].includes(u)) return 'Resim';
   return u.toUpperCase() || '-';
 }
@@ -245,7 +248,7 @@ function dokumanKutuphanesiniKur(kapsayici) {
         <input type="file" id="dkmDosya" accept="${DOKUMAN_UZANTILARI.join(',')}" style="display:none;">
       </div>
     </div>
-    <p style="font-size:12.5px; color:var(--metin-soluk); margin:-4px 0 10px;">PDF, Word, Excel veya JPEG/PNG yükleyebilirsiniz; dosyayı bu alana sürükleyip bırakmak da olur.</p>
+    <p style="font-size:12.5px; color:var(--metin-soluk); margin:-4px 0 10px;">PDF, Word, Excel, PowerPoint veya JPEG/PNG yükleyebilirsiniz; dosyayı bu alana sürükleyip bırakmak da olur.</p>
     <div class="tablo-scroll">
       <table class="veri-tablosu">
         <thead><tr><th>Tür</th><th>Adı</th><th>Dosya</th><th>Boyut</th><th>Yükleme Tarihi</th><th>İşlemler</th></tr></thead>
@@ -325,7 +328,7 @@ function dokumanListesiniCiz() {
 
 function _dkmYuklemePenceresiAc(dosya) {
   if (!dosya) return;
-  if (!_dkmUzantiGecerliMi(dosya.name)) { alert('Sadece PDF, Word, Excel veya JPEG/PNG dosyaları yüklenebilir.'); return; }
+  if (!_dkmUzantiGecerliMi(dosya.name)) { alert('Sadece PDF, Word, Excel, PowerPoint veya JPEG/PNG dosyaları yüklenebilir.'); return; }
   _dkmSeciliDosya = dosya;
   document.getElementById('dkmYukleDosyaAdi').textContent = dosya.name + ' (' + _dkmBoyut(dosya.size) + ')';
   document.getElementById('dkmYukleAd').value = dosya.name.replace(/\.[^.]+$/, '');
@@ -420,6 +423,7 @@ async function dokumanOnizle(id) {
   const uzanti = _dkmUzanti(d.dosyaAdi);
   try {
     if (uzanti === 'doc' || uzanti === 'xls') throw new Error('Eski .doc/.xls biçimi uygulama içinde gösterilemiyor.');
+    if (uzanti === 'ppt' || uzanti === 'pptx') throw new Error('PowerPoint sunumları uygulama içinde gösterilemiyor; indirip PowerPoint ile açın.');
     const blob = await _dkmBlobAl(d);
     icerik.innerHTML = '';
 
@@ -534,14 +538,14 @@ function dokumanKutuphanesiPenceresiniAc() {
 // ---- "📊 Yıllık Özet" düğmesi (core/yillik-ozet.js) ----
 // Kullanıcı isteği (2026-12-02): her modülün yıllık özet raporu, Dokümanlar
 // düğmesinin yanında bir düğmeyle açılsın. Özet dosyası ilk tıklamada yüklenir.
-const _DKM_YILLIK_OZET_MODULLERI = ['risk', 'egitim', 'kurul', 'acil-durum', 'periyodik-kontrol', 'olay-kaza', 'uygunsuzluk', 'saha-denetim', 'tespit-oneri', 'kkd', 'is-izni', 'kimyasal', 'yuklenici', 'personel'];
+const _DKM_YILLIK_OZET_MODULLERI = ['risk', 'egitim', 'kurul', 'acil-durum', 'periyodik-kontrol', 'olay-kaza', 'uygunsuzluk', 'saha-denetim', 'tespit-oneri', 'kkd', 'is-izni', 'kimyasal', 'yuklenici', 'personel', 'dokumantasyon', 'pkd', 'bekra'];
 function _dkmCoreYolu(dosya) {
   const s = Array.from(document.scripts).find(x => /core\/dokumanlar\.js/.test(x.getAttribute('src') || ''));
   return s ? s.getAttribute('src').replace(/dokumanlar\.js.*$/, dosya) : '../../core/' + dosya;
 }
 async function _dkmYillikOzetAc() {
   try {
-    if (typeof yillikOzetPenceresiniAc !== 'function') await _dkmScriptYukle(_dkmCoreYolu('yillik-ozet.js?v=20261203a'));
+    if (typeof yillikOzetPenceresiniAc !== 'function') await _dkmScriptYukle(_dkmCoreYolu('yillik-ozet.js?v=20261207a'));
     yillikOzetPenceresiniAc();
   } catch (e) { alert('Yıllık özet açılamadı: ' + (e.message || e)); }
 }
