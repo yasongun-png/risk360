@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="manifest" href="../../manifest.json">
+<meta name="theme-color" content="#1d4ed8">
+<link rel="apple-touch-icon" href="../../assets/icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="İSG Platform">
+<link rel="icon" href="../../assets/icons/favicon-32.png">
+<title>İSG Platform - SEVESO / BEKRA</title>
+<link rel="stylesheet" href="../../assets/style.css?v=1">
+<style>
+  .bk-ozet { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; margin-bottom: 14px; }
+  .bk-ozet-kart { background: #fff; border: 1px solid var(--kenarlik, #e5e7eb); border-radius: 10px; padding: 10px 12px; }
+  .bk-ozet-sayi { font-size: 20px; font-weight: 800; }
+  .bk-ozet-etiket { font-size: 12px; color: var(--metin-soluk, #6b7280); }
+  .bk-rozet { display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: 11.5px; font-weight: 700; white-space: nowrap; }
+  .bk-ust { background: #fee2e2; color: #b91c1c; } .bk-alt { background: #fef3c7; color: #b45309; } .bk-dis { background: #f3f4f6; color: #4b5563; }
+  .bk-hazir { background: #dcfce7; color: #15803d; } .bk-bekliyor { background: #e0e7ff; color: #4338ca; }
+  .bk-secili { background: #1d4ed8 !important; color: #fff !important; }
+  .bk-izgara { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 14px; align-items: start; margin-top: 12px; }
+  @media (max-width: 980px) { .bk-izgara { grid-template-columns: 1fr; } }
+  .bk-panel { background: #fff; border: 1px solid var(--kenarlik, #e5e7eb); border-radius: 12px; padding: 14px 16px; margin-bottom: 14px; }
+  .bk-form2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; } .bk-form2 .bk-tam { grid-column: 1 / -1; }
+  @media (max-width: 640px) { .bk-form2 { grid-template-columns: 1fr; } }
+  .bk-liste { font-size: 12.5px; padding-left: 18px; line-height: 1.6; }
+  .bk-hata { color: var(--hata, #dc2626); font-size: 12px; margin: 4px 0 8px; }
+  .bk-bildirim { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); background: #111827; color: #fff; padding: 10px 18px; border-radius: 10px; font-size: 13px; z-index: 10000; transition: opacity .3s; pointer-events: none; }</style>
+</head>
+<body>
+  <div class="ust-cubuk">
+    <div class="marka" role="link" title="Ana sayfaya dön" style="cursor:pointer;" onclick="location.href='../../dashboard.html'">🛡️ İSG Yönetim Platformu</div>
+    <div class="kullanici-bilgi">
+      <span id="kullaniciEtiketi"></span>
+      <a class="cikis-linki" id="cikisLinki">Çıkış Yap</a>
+    </div>
+  </div>
+
+  <div class="icerik">
+    <div id="bkAlan"></div>
+  </div>
+
+  <div id="yazdirmaAlani"></div>
+
+  <div class="modal-katman" id="bkModalKatman">
+    <div class="modal-kutu" id="bkModalKutu" style="max-width:560px;"></div>
+  </div>
+
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-storage-compat.js"></script>
+  <script src="../../core/data.js?v=7"></script>
+  <script src="../../core/auth.js"></script>
+  <script src="../../core/tenant.js"></script>
+  <script src="../../core/excel.js?v=3"></script>
+  <script src="../../core/rapor.js"></script>
+  <script src="bekra.js?v=20261207a"></script>
+  <script src="bekra-ui.js?v=20261207a"></script>
+  <script>
+    const kullanici = girisGerekliModul('bekra');
+
+    if (kullanici) {
+      document.getElementById('kullaniciEtiketi').textContent = '👤 ' + kullanici.adSoyad;
+      document.getElementById('cikisLinki').addEventListener('click', () => {
+        cikisYap();
+        window.location.href = '../../index.html';
+      });
+
+      const aktifFirma = aktifFirmaGetir();
+      if (!aktifFirma) {
+        window.location.href = '../../firma-sec.html';
+      } else {
+        bulutFirmaHazirOlduğunda(aktifFirma.slug, () => bekraSayfasiniBaslat());
+      }
+    }
+  </script>
+<script>if ('serviceWorker' in navigator) { navigator.serviceWorker.register('../../sw.js'); }</script>
+</body>
+</html>
