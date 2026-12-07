@@ -17,6 +17,8 @@
   .hj-rapor-kart { padding: 12px 14px; cursor: pointer; border: 1.5px solid transparent; }
   .hj-rapor-kart.secili { border-color: #1d4ed8; background: #eff6ff; }
   .hj-cip { font-size: 10.5px; background: #eef2ff; color: #3730a3; border-radius: 999px; padding: 1px 7px; }
+  .fl-coklu { display: flex; flex-wrap: wrap; gap: 4px 14px; max-height: 150px; overflow-y: auto; border: 1px solid var(--kenarlik, #e5e7eb); border-radius: 8px; padding: 8px 10px; margin-bottom: 6px; }
+  .fl-coklu label { display: flex; gap: 5px; align-items: center; font-size: 12.5px; font-weight: 500; margin: 0; }
 </style>
 </head>
 <body>
@@ -61,6 +63,7 @@
           <input type="file" id="ekipmanIceAktarDosya" accept=".xlsx,.xls" style="display:none;">
           <button type="button" class="ikincil" id="formAyarlariBtn">Form Ayarları</button>
           <button type="button" class="ikincil" id="ekipmanDisaAktarBtn">Dışa Aktar</button>
+          <button type="button" class="ikincil" id="pkFirmaListeBtn" title="Muayene firmasına teklif / iş emri için ekipman listesi">📋 Kontrol Firması Listesi</button>
           <button type="button" class="birincil" id="yeniEkipmanBtn" style="width:auto;">+ Yeni Ekipman</button>
         </div>
       </div>
@@ -106,6 +109,7 @@
           <input type="file" id="hjIceAktarDosya" accept=".xlsx,.xls" style="display:none;">
           <button type="button" class="ikincil" id="hjDisaAktarBtn">Dışa Aktar</button>
           <button type="button" class="ikincil" id="hjYazdirBtn">Yazdır</button>
+          <button type="button" class="ikincil" id="hjNoktaListeBtn" title="Laboratuvara teklif için ölçüm noktası listesi">📋 Ölçüm Noktası Listesi</button>
           <button type="button" class="ikincil sil" id="hjTopluSilBtn">Seçilenleri Sil</button>
           <button type="button" class="ikincil" id="hjYeniRaporBtn">+ Yeni Ölçüm Raporu</button>
           <button type="button" class="birincil" id="hjYeniOlcumBtn" style="width:auto;">+ Yeni Ölçüm</button>
@@ -307,6 +311,7 @@
   <script src="hijyen.js?v=20261207i"></script>
   <script src="hijyen-ui.js?v=20261207j"></script>
   <script src="cikti.js"></script>
+  <script src="firma-listesi.js?v=20261207a"></script>
   <script>
     const kullanici = girisGerekliModul('periyodik-kontrol');
 
