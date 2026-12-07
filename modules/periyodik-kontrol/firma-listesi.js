@@ -42,8 +42,8 @@ function _flEkipmanSatirlari(f) {
       sira: i + 1, ekipmanNo: e.ekipmanNo, ad: e.ad, kategori: e.kategori,
       markaModel: [e.marka, e.model].filter(Boolean).join(' / '), seriNo: e.seriNo, imalYili: e.imalYili,
       yer: [e.bolum, e.lokasyon].filter(Boolean).join(' / '), periyot: e.periyotAy ? e.periyotAy + ' ay' : '',
-      sonKontrol: e.sonKontrolTarihi || '', sonSonuc: k ? k.sonuc : '', sonFirma: k ? k.firma : '', sonRapor: k ? k.raporNo : '',
-      sonraki: e.sonrakiKontrolTarihi || '', durum: e.durumGoruntu, teknik: e.notlar || ''
+      sonKontrol: e.sonKontrolTarihi ? gunAyYil(e.sonKontrolTarihi) : '', sonSonuc: k ? k.sonuc : '', sonFirma: k ? k.firma : '', sonRapor: k ? k.raporNo : '',
+      sonraki: e.sonrakiKontrolTarihi ? gunAyYil(e.sonrakiKontrolTarihi) : '', durum: e.durumGoruntu, teknik: e.notlar || ''
     };
   });
 }
@@ -123,7 +123,7 @@ function _flHijyenNoktalari(f) {
   liste.sort((a, b) => HIJYEN_PARAMETRELERI.indexOf(a.p) - HIJYEN_PARAMETRELERI.indexOf(b.p) || String(a.o.yer).localeCompare(String(b.o.yer), 'tr') || String(a.o.gorev).localeCompare(String(b.o.gorev), 'tr'));
   return liste.map((n, i) => ({
     sira: i + 1, parametre: n.p.ad, yer: n.o.yer || '', nokta: n.o.gorev || '', yontem: n.p.kisisel ? 'Kişisel' : 'Ortam',
-    oncekiTarih: n.o.tarih || '', oncekiDeger: n.o.deger ? `${n.o.deger} ${n.o.birim || n.p.birim}` : '', sinir: n.o.sinir ? `${n.o.sinir} ${n.o.birim || n.p.birim}` : '',
+    oncekiTarih: n.o.tarih ? gunAyYil(n.o.tarih) : '', oncekiDeger: n.o.deger ? `${n.o.deger} ${n.o.birim || n.p.birim}` : '', sinir: n.o.sinir ? `${n.o.sinir} ${n.o.birim || n.p.birim}` : '',
     oncekiSonuc: n.o.uygunluk || '', adet: n.adet, personel: n.o.personel || '', referans: n.o.referans || n.p.mevzuat || ''
   }));
 }
