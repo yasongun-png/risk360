@@ -107,10 +107,32 @@ function _hjOzetCiz() {
   kutu.innerHTML = `<div class="tablo-scroll"><table class="veri-tablosu" style="font-size:12.5px;">
     <thead><tr><th>Parametre</th><th>Ölçüm</th><th>Uygun</th><th>Eylem Değeri Aşıldı</th><th>Uygun Değil</th><th>Değerlendirilmedi</th><th>En düşük / En yüksek</th></tr></thead>
     <tbody>${ozet.map(s => `<tr class="hj-ozet-satir" data-p="${s.parametre.anahtar}" style="cursor:pointer;">
-      <td><b>${_hjKacir(s.parametre.ad)}</b></td><td>${s.toplam}</td><td>${s.uygun}</td>
-      <td>${s.eylem ? `<b style="color:#b45309;">${s.eylem}</b>` : 0}</td><td>${s.uygunDegil ? `<b style="color:#b91c1c;">${s.uygunDegil}</b>` : 0}</td><td>${s.degerlendirilmedi}</td>
-      <td>${s.enDusuk === null ? '-' : `${_hjSayiGoster(s.enDusuk)} / ${_hjSayiGoster(s.enYuksek)} ${_hjKacir(s.parametre.birim)}`}</td></tr>`).join('')}</tbody></table></div>`;
-  kutu.querySelectorAll('.hj-ozet-satir').forEach(tr => tr.onclick = () => { _hjEl('hjParametreFiltre').value = tr.dataset.p; _hjTabloCiz(); });
+      <td><b>${_hjKacir(s.parametre.ad)}</b></td><td data-u="">${s.toplam}</td><td data-u="Uygun">${s.uygun ? `<b style="color:#15803d;">${s.uygun}</b>` : 0}</td>
+      <td data-u="Eylem Değeri Aşıldı">${s.eylem ? `<b style="color:#b45309;">${s.eylem}</b>` : 0}</td><td data-u="Uygun Değil">${s.uygunDegil ? `<b style="color:#b91c1c;">${s.uygunDegil}</b>` : 0}</td><td data-u="Değerlendirilmedi">${s.degerlendirilmedi}</td>
+      <td>${s.enDusuk === null ? '-' : `${_hjSayiGoster(s.enDusuk)} / ${_hjSayiGoster(s.enYuksek)} ${_hjKacir(s.parametre.birim)}`}</td></tr>`).join('')}</tbody></table></div>
+    <div style="font-size:11.5px; color:var(--metin-soluk); margin:4px 0 8px;">Bir sayıya tıklayın: o parametrenin o sonuçtaki ölçümleri aşağıda listelenir.</div>`;
+  kutu.querySelectorAll('.hj-ozet-satir').forEach(tr => tr.onclick = e => {
+    const td = e.target.closest('td[data-u]');
+    _hjEl('hjParametreFiltre').value = tr.dataset.p;
+    _hjEl('hjUygunlukFiltre').value = td ? td.dataset.u : '';
+    _hjTabloCiz();
+    _hjEl('hjSayac').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  });
+}
+
+// Sonuç türüne göre hızlı süzgeç düğmeleri (sayılar diğer süzgeçlere göre).
+function _hjHizliFiltreCiz() {
+  const f = _hjFiltre();
+  const taban = hijyenOlcumleriGetir(Object.assign({}, f, { uygunluk: '' }));
+  const renk = { '': '#374151', 'Uygun Değil': '#b91c1c', 'Eylem Değeri Aşıldı': '#b45309', 'Uygun': '#15803d', 'Değerlendirilmedi': '#6b7280' };
+  const secenek = [['', 'Tümü'], ['Uygun Değil', 'Uygun Değil'], ['Eylem Değeri Aşıldı', 'Eylem Değeri Aşıldı'], ['Uygun', 'Uygun'], ['Değerlendirilmedi', 'Değerlendirilmedi']];
+  const kutu = _hjEl('hjHizliFiltre');
+  kutu.innerHTML = secenek.map(([u, ad]) => {
+    const n = u ? taban.filter(o => o.uygunluk === u).length : taban.length;
+    const secili = f.uygunluk === u;
+    return `<button type="button" class="tablo-buton hj-hizli" data-u="${u}" style="border:1.5px solid ${renk[u]}; color:${secili ? '#fff' : renk[u]}; background:${secili ? renk[u] : 'transparent'}; font-weight:700;">${ad} (${n})</button>`;
+  }).join('');
+  kutu.querySelectorAll('.hj-hizli').forEach(b => b.onclick = () => { _hjEl('hjUygunlukFiltre').value = b.dataset.u; _hjTabloCiz(); });
 }
 
 function _hjTabloCiz() {
@@ -133,7 +155,9 @@ function _hjTabloCiz() {
       <td style="white-space:nowrap;"><button type="button" class="tablo-buton hj-duzenle" data-id="${o.id}">Düzenle</button> <button type="button" class="tablo-buton sil hj-sil" data-id="${o.id}">Sil</button></td>
     </tr>`;
   }).join('');
-  _hjEl('hjSayac').textContent = `${l.length} ölçüm listeleniyor`;
+  _hjHizliFiltreCiz();
+  const fp = _hjEl('hjParametreFiltre').value, fu = _hjEl('hjUygunlukFiltre').value;
+  _hjEl('hjSayac').textContent = `${l.length} ölçüm listeleniyor${fp ? ' · ' + hijyenParametreBilgisi(fp).ad : ''}${fu ? ' · ' + fu : ''}${fp || fu ? ' (Excel/Yazdır bu listeyi alır)' : ''}`;
   const bos = _hjEl('hjBosDurum');
   bos.classList.toggle('gorunur', !l.length);
   bos.textContent = hijyenOlcumleriTumunuGetir().length ? 'Filtreye uyan ölçüm yok.' : 'Henüz ölçüm sonucu yok.';
