@@ -233,10 +233,13 @@ async function _rhbAdimGoster() {
   _rhbRehberModallariniKapat();
   try { if (adim.hazirla) adim.hazirla(); } catch (e) { console.error('Rehber hazırla', e); }
   await new Promise(r => setTimeout(r, 120));
+  // Beklerken rehber kapatıldıysa ya da başka adıma geçildiyse bu adımı çizme.
+  if (!_rhbDurum || _rhbDurum.konu !== konu || konu.adimlar[_rhbDurum.adim] !== adim) return;
   const hedef = _rhbHedefBul(adim);
   if (hedef) {
     hedef[0].scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'auto' });
     await new Promise(r => setTimeout(r, 80));
+    if (!_rhbDurum || _rhbDurum.konu !== konu || konu.adimlar[_rhbDurum.adim] !== adim) return;
   }
   _rhbDurum.hedef = hedef;
   _rhbKartCiz();
