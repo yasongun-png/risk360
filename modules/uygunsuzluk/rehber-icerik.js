@@ -223,11 +223,12 @@
               <p>Kapatırken <b>Kapanış Tarihi</b>'ni ve <b>Kapanış Açıklaması</b>'nı (ne yapıldığı, kanıt) doldurun; <b>sonrası fotoğrafını</b> eklemeyi unutmayın.</p>`
           },
           {
-            hedef: () => el('durum'),
+            hedef: () => [el('durum'), el('onayGerekliMi') && el('onayGerekliMi').closest('label')].filter(Boolean),
             hazirla: yeniForm, temizle: formKapat,
-            baslik: '3. Yönetici onayına gönderme',
-            metin: `<p>Kapanışın bir yöneticinin onayından geçmesini istiyorsanız Durum'u <b>Onay Bekliyor</b> yapıp kaydedin.</p>
-              <p>Satırda <b>Onayla</b> ve <b>Reddet</b> düğmeleri çıkar:</p>
+            baslik: '3. Yönetici onayı',
+            metin: `<p><b>Kapanış için yönetici onayı gereksin</b> işaretliyse (yeni kayıtta işaretli gelir), Durum'u <b>Kapalı</b> seçip kaydettiğinizde kayıt doğrudan kapanmaz, <b>Onay Bekliyor</b>'a geçer.</p>
+              <p>Onay istemediğiniz kayıtlarda işareti kaldırın; o zaman Kapalı seçince kayıt hemen kapanır.</p>
+              <p>Onay bekleyen kayıtta satırda <b>Onayla</b> ve <b>Reddet</b> düğmeleri çıkar:</p>
               <ul><li><b>Onayla</b>: onaylayanın adı sorulur, kayıt <b>Kapalı</b> olur</li>
               <li><b>Reddet</b>: red sebebi sorulur, kayıt <b>Devam Ediyor</b>'a döner</li></ul>`
           },

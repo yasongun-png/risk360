@@ -1406,6 +1406,22 @@ function formGonderildi(e) {
     kanitAciklamasi: document.getElementById('kanitAciklamasi').value
   };
 
+  // Kullanıcı isteği (2026-12-08): "Kapanış için yönetici onayı gereksin"
+  // işaretliyken formda "Kapalı" seçilirse kayıt doğrudan kapanmaz, önce
+  // "Onay Bekliyor"a geçer; satırdaki Onayla ile kapanır. Zaten kapalı
+  // (onaylanmış) bir kayıt düzenlenirken kapalı kalır.
+  const mevcutKayit = _duzenlenenKayitId ? uygunsuzlukIdIleGetirRepo(_duzenlenenKayitId) : null;
+  let onayaGonderildi = false;
+  if (veriler.durum === 'Kapalı') {
+    if (veriler.onayGerekliMi && !(mevcutKayit && mevcutKayit.durum === 'Kapalı')) {
+      veriler.durum = 'Onay Bekliyor';
+      veriler.onayDurumu = 'Onay Bekliyor';
+      onayaGonderildi = true;
+    } else if (!veriler.onayGerekliMi) {
+      veriler.onayDurumu = 'Onay Gerekmiyor';
+    }
+  }
+
   if (!_duzenlenenKayitId && _bekleyenHaritaKonum) {
     veriler.haritaTesisId = _bekleyenHaritaKonum.tesisId;
     veriler.haritaX = _bekleyenHaritaKonum.x;
@@ -1424,4 +1440,5 @@ function formGonderildi(e) {
   _bekleyenHaritaKonum = null;
   kayitModalKapat();
   kayitlariCiz(document.getElementById('aramaKutusu').value);
+  if (onayaGonderildi) alert('Kapanış için yönetici onayı gerektiğinden kayıt "Onay Bekliyor" durumuna alındı. Satırdaki "Onayla" ile kapatılır, "Reddet" ile "Devam Ediyor"a döner.');
 }

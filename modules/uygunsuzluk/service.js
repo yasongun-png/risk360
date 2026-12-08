@@ -103,7 +103,7 @@ function uygunsuzlukGuncelle(id, veriler) {
   const dogrulama = uygunsuzlukDogrula(veriler);
   if (!dogrulama.gecerli) return { basarili: false, hatalar: dogrulama.hatalar };
 
-  const guncellenen = uygunsuzlukGuncelleRepo(id, {
+  const guncellenen = uygunsuzlukGuncelleRepo(id, Object.assign(veriler.onayDurumu ? { onayDurumu: veriler.onayDurumu } : {}, {
     konuId: veriler.konuId || '',
     konuAdi: (veriler.konuAdi || '').trim(),
     baslik: veriler.baslik.trim(),
@@ -137,7 +137,7 @@ function uygunsuzlukGuncelle(id, veriler) {
     durum: veriler.durum || 'Açık',
     kapanisTarihi: veriler.kapanisTarihi || '',
     kanitAciklamasi: (veriler.kanitAciklamasi || '').trim()
-  });
+  }));
   return { basarili: true, kayit: guncellenen };
 }
 
