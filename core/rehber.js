@@ -84,7 +84,9 @@ function _rhbButonuEkle() {
   btn.title = 'Bu modülün adım adım kullanım rehberi';
   btn.addEventListener('click', rehberMenusunuAc);
 
-  const ust = document.querySelector('.dashboard-ust');
+  // Yalnızca sayfanın üst başlık satırı: sekme içindeki (gizli olabilecek)
+  // .dashboard-ust'lar sayılmaz (ör. KKD > Malzeme Talep).
+  const ust = document.querySelector('.icerik > .dashboard-ust');
   if (ust) {
     btn.className = 'ikincil';
     btn.style.cssText = 'padding:9px 18px; display:inline-flex; align-items:center; border-radius:8px; font-size:13px; font-weight:600; width:auto; border-color:#f59e0b; background:#fffbeb; color:#92400e;';
