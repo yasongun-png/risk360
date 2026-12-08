@@ -423,7 +423,7 @@ async function dokumanOnizle(id) {
   const uzanti = _dkmUzanti(d.dosyaAdi);
   try {
     if (uzanti === 'doc' || uzanti === 'xls') throw new Error('Eski .doc/.xls biçimi uygulama içinde gösterilemiyor.');
-    if (uzanti === 'ppt' || uzanti === 'pptx') throw new Error('PowerPoint sunumları uygulama içinde gösterilemiyor; indirip PowerPoint ile açın.');
+    if (uzanti === 'ppt') throw new Error('Eski .ppt biçimi uygulama içinde gösterilemiyor; .pptx olarak kaydedip yükleyin ya da indirip PowerPoint ile açın.');
     const blob = await _dkmBlobAl(d);
     icerik.innerHTML = '';
 
@@ -444,6 +444,22 @@ async function dokumanOnizle(id) {
       kap.style.cssText = 'background:#e5e7eb; padding:12px; overflow:auto; height:100%;';
       icerik.appendChild(kap);
       await modul.renderAsync(await blob.arrayBuffer(), kap, null, { className: 'docx', inWrapper: true, ignoreWidth: false, breakPages: true });
+    } else if (uzanti === 'pptx') {
+      await _dkmScriptYukle('https://cdn.jsdelivr.net/npm/pptx-preview@1.0.7/dist/pptx-preview.umd.js');
+      if (typeof pptxPreview === 'undefined') throw new Error('Sunum görüntüleyici yüklenemedi; internet bağlantısını kontrol edin.');
+      const kap = document.createElement('div');
+      kap.style.cssText = 'background:#e5e7eb; padding:12px; overflow:auto; height:100%; box-sizing:border-box;';
+      const ic = document.createElement('div');
+      ic.className = 'dkm-pptx';
+      kap.appendChild(ic);
+      icerik.appendChild(kap);
+      const genislik = Math.max(320, Math.min(960, kap.clientWidth - 24));
+      const gosterici = pptxPreview.init(ic, { width: genislik, height: Math.round(genislik * 9 / 16), mode: 'list' });
+      await gosterici.preview(await blob.arrayBuffer());
+      // Kütüphane slaytları sabit yükseklikli siyah bir kutuda kaydırıyor; dış kap kaysın.
+      const sarici = ic.querySelector('.pptx-preview-wrapper');
+      if (sarici) { sarici.style.height = 'auto'; sarici.style.background = 'transparent'; sarici.style.overflow = 'visible'; }
+      ic.querySelectorAll('.pptx-preview-slide-wrapper').forEach(s => { s.style.boxShadow = '0 1px 4px rgba(0,0,0,.25)'; s.style.marginBottom = '14px'; });
     } else if (uzanti === 'xlsx') {
       await _dkmXlsxHazir();
       const wb = XLSX.read(await blob.arrayBuffer(), { type: 'array' });
@@ -484,7 +500,8 @@ function dokumanOnizlemeyiYazdir() {
   if (pdfCerceve) {
     try { pdfCerceve.contentWindow.focus(); pdfCerceve.contentWindow.print(); return; } catch (e) { console.error(e); }
   }
-  const kaynak = icerik.querySelector('img, .docx-wrapper, #dkmOnizlemeExcel');
+  const sunum = icerik.querySelector('.dkm-pptx');
+  const kaynak = sunum || icerik.querySelector('img, .docx-wrapper, #dkmOnizlemeExcel');
   if (!kaynak) { alert('Bu dosya uygulama içinde yazdırılamıyor; İndir ile indirip yazdırabilirsiniz.'); return; }
 
   const cerceve = document.createElement('iframe');
@@ -503,6 +520,9 @@ function dokumanOnizlemeyiYazdir() {
       #dkmOnizlemeExcel td { border: 1px solid #94a3b8; padding: 3px 6px; font-size: 11px; }
       .docx-wrapper { background: none !important; padding: 0 !important; }
       .docx-wrapper > section.docx { box-shadow: none !important; margin: 0 !important; }
+      ${sunum ? `@page { size: A4 landscape; margin: 8mm; }
+      .pptx-preview-slide-wrapper { box-shadow: none !important; margin: 0 auto !important; break-after: page; page-break-after: always; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+      .pptx-preview-slide-wrapper:last-child { break-after: auto; page-break-after: auto; }` : ''}
     </style></head><body>${kaynak.outerHTML}</body></html>`);
   belge.close();
 
