@@ -1925,18 +1925,32 @@ async function pptxOlustur() {
       const tabloWKi = SW - 2 * M;
       const bas = (t, hiza) => ({ text: t, options: { bold: true, color: 'FFFFFF', fill: { color: R.birincil }, align: hiza || 'center' } });
       sl.addText('Toplantı bazında kararlar', { x: M, y: 3.55, w: tabloWKi, h: 0.32, fontSize: 13, bold: true, color: R.baslik });
-      sl.addTable([
-        [bas('Toplantı', 'left'), bas('Alınan Karar'), bas('Tamamlanan'), bas('Açık')],
-        ...kiPptx.toplantilar.slice(-8).map((t, i) => {
-          const zemin = { fill: { color: i % 2 ? R.bg : 'FFFFFF' } };
-          return [
-            { text: t.toplantiNo, options: Object.assign({ color: R.baslik }, zemin) },
-            { text: String(t.alinan), options: Object.assign({ color: R.baslik, align: 'center' }, zemin) },
-            { text: String(t.tamamlanan), options: Object.assign({ color: '15803D', bold: true, align: 'center' }, zemin) },
-            { text: String(t.acik), options: Object.assign({ color: 'B45309', bold: true, align: 'center' }, zemin) }
-          ];
-        })
-      ], { x: M, y: 3.9, w: tabloWKi, colW: [tabloWKi * 0.4, tabloWKi * 0.2, tabloWKi * 0.2, tabloWKi * 0.2], fontSize: 12, rowH: 0.34, border: { type: 'solid', color: R.cizgi, pt: 0.75 }, autoPage: false });
+      // Kullanıcı raporu: "burada bizim eklediğimiz 2026 yılı toplantıları yok"
+      // -- tablo sığsın diye yalnızca son 8 toplantı gösteriliyordu, geriye
+      // dönük eklenen Ocak–Mart düşüyordu. Yılın bütün toplantıları gösterilir;
+      // 6'dan fazlaysa iki yan yana tabloya bölünür (en fazla 12 aylık toplantı).
+      const tumToplantilar = kiPptx.toplantilar;
+      const sutunSayisi = tumToplantilar.length > 6 ? 2 : 1;
+      const satirBasina = Math.ceil(tumToplantilar.length / sutunSayisi);
+      const sutunAralik = 0.3;
+      const tekW = (tabloWKi - (sutunSayisi - 1) * sutunAralik) / sutunSayisi;
+      const satirH = satirBasina > 6 ? Math.max(0.22, 2.75 / (satirBasina + 1)) : 0.34;
+      for (let s = 0; s < sutunSayisi; s++) {
+        const parca = tumToplantilar.slice(s * satirBasina, (s + 1) * satirBasina);
+        if (!parca.length) continue;
+        sl.addTable([
+          [bas('Toplantı', 'left'), bas('Alınan Karar'), bas('Tamamlanan'), bas('Açık')],
+          ...parca.map((t, i) => {
+            const zemin = { fill: { color: i % 2 ? R.bg : 'FFFFFF' } };
+            return [
+              { text: t.toplantiNo, options: Object.assign({ color: R.baslik }, zemin) },
+              { text: String(t.alinan), options: Object.assign({ color: R.baslik, align: 'center' }, zemin) },
+              { text: String(t.tamamlanan), options: Object.assign({ color: '15803D', bold: true, align: 'center' }, zemin) },
+              { text: String(t.acik), options: Object.assign({ color: 'B45309', bold: true, align: 'center' }, zemin) }
+            ];
+          })
+        ], { x: M + s * (tekW + sutunAralik), y: 3.9, w: tekW, colW: [tekW * 0.34, tekW * 0.22, tekW * 0.22, tekW * 0.22], fontSize: satirH < 0.3 ? 11 : 12, rowH: satirH, border: { type: 'solid', color: R.cizgi, pt: 0.75 }, autoPage: false });
+      }
     }
   }
 
