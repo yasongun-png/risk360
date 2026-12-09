@@ -210,15 +210,39 @@ function toplantiKararGruplariniGetir(toplantiId) {
   const tumu = kararTumunuGetir().map(_kararZenginlestir);
   const yeni = tumu.filter(k => k.toplantiId === toplantiId);
 
-  const devreden = tumu.filter(k => {
-    if (k.toplantiId === toplantiId) return false;
+  // Kullanıcı isteği (2026-12-09): geçmiş toplantılar geriye dönük girildiğinde
+  // devreden listesi o toplantının TARİHİNE göre hesaplansın. Kapanış tarihi
+  // olan kapalı karar: bu toplantıdan sonra kapandıysa o gün hâlâ açıktı
+  // (açık gösterilir); önceki toplantıdan bu yana kapandıysa bir kez
+  // "Tamamlandı" olarak görünür; daha önce kapandıysa görünmez. Kapanış tarihi
+  // olmayan eski kayıtlarda "bir kez gösterildi" bayrağı kuralı sürer.
+  const oncekiTarih = toplanti.tarih
+    ? toplantiTumunuGetir().map(t => t.tarih || '').filter(t => t && t < toplanti.tarih).sort().pop() || ''
+    : '';
+  const devreden = [];
+  tumu.forEach(k => {
+    if (k.toplantiId === toplantiId) return;
     const eviToplanti = toplantiIdIleGetirRepo(k.toplantiId);
-    if (eviToplanti && eviToplanti.tarih && toplanti.tarih && eviToplanti.tarih >= toplanti.tarih) return false;
+    if (eviToplanti && eviToplanti.tarih && toplanti.tarih && eviToplanti.tarih >= toplanti.tarih) return;
     // İptal edilen karar da (pasif karar gibi) gündemden düşer.
-    if (k.durum === 'İptal') return false;
-    if (!kararKapaliMi(k.durum)) return !kararToplantidaPasifMi(k, toplanti.tarih);
-    return !k.devredenTamamlandiGosterildi;
-  }).concat(_olayKaynakliDevredenKararlariGetir(toplanti));
+    if (k.durum === 'İptal') return;
+    if (!kararKapaliMi(k.durum)) { if (!kararToplantidaPasifMi(k, toplanti.tarih)) devreden.push(k); return; }
+    if (k.kapanisTarihi && toplanti.tarih) {
+      if (k.kapanisTarihi > toplanti.tarih) {
+        // Yalnızca bu toplantının görünümü için: o tarihte karar açıktı.
+        if (!kararToplantidaPasifMi(k, toplanti.tarih)) {
+          const o = Object.assign({}, k, { durum: 'Devam Ediyor', kapanisTarihi: '', tarihselAcik: true });
+          o.durumGoruntu = kararGecikmisMi(o, toplanti.tarih) ? 'Gecikmiş' : kararDurumGoster(o.durum);
+          devreden.push(o);
+        }
+        return;
+      }
+      if (!oncekiTarih || k.kapanisTarihi > oncekiTarih) devreden.push(k);
+      return;
+    }
+    if (!k.devredenTamamlandiGosterildi) devreden.push(k);
+  });
+  devreden.push(..._olayKaynakliDevredenKararlariGetir(toplanti));
 
   // Kullanıcı isteği: devreden kararlar karar numarasına göre, en eskiden başlayarak sıralı olsun
   // (numara "AY.YIL/SIRA" biçimindedir: önce yıl, sonra ay, sonra sıra). Numarası çözülemeyenler sona kalır.
