@@ -362,6 +362,7 @@ function _inKartHtml(r) {
           ? `<button type="button" class="ikincil" data-in-kaydet="${r.id}">💾 Değişiklikleri Kaydet</button><button type="button" class="ikincil" data-in-geri="${r.id}">↺ Onayı Geri Al</button>`
           : `<button type="button" class="birincil" data-in-onayla="${r.id}">✓ Kaydet ve Onayla</button><button type="button" class="ikincil" data-in-kaydet="${r.id}">💾 Sadece Kaydet</button><button type="button" class="ikincil" data-in-atla="${r.id}" title="Bugünün listesinden çıkar, yerine sıradakini getir">Atla</button>`}
         <button type="button" class="tablo-buton" data-in-form="${r.id}" title="Fotoğraf, harita ve tüm alanlar için tam formu açar">Tam formda aç</button>
+        <button type="button" class="tablo-buton" data-in-tasi="${r.id}" title="Bu riski başka bir tesis/konuya taşır ya da kopyalar">📦 Taşı / Kopyala</button>
         <button type="button" class="tablo-buton sil" data-in-sil="${r.id}" title="Bu risk kaydını tamamen siler; bugünkü listede incelenmiş sayılır" style="margin-left:auto;">🗑 Riski Sil</button>
       </div>
     </div>
@@ -511,8 +512,23 @@ function riskIncelemeBaslat() {
     if (b.hasAttribute('data-in-yil')) { const y = Number(b.getAttribute('data-in-yil')); if (typeof _riskYilSec === 'function') _riskYilSec(y); else { riskAktifYilAyarla(y); riskIncelemeCiz(); } return; }
     if (b.id === 'inDahaBtn') { const n = riskGunlukListeyeEkle(RISK_GUNLUK_HEDEF); if (!n) alert('Onaylanmamış başka risk kalmadı.'); riskIncelemeCiz(); return; }
     if (b.id === 'inGecmisBtn') { _inGecmisAcik = !_inGecmisAcik; riskIncelemeCiz(); return; }
-    const id = b.getAttribute('data-in-onayla') || b.getAttribute('data-in-kaydet') || b.getAttribute('data-in-atla') || b.getAttribute('data-in-geri') || b.getAttribute('data-in-form') || b.getAttribute('data-in-sil');
+    const id = b.getAttribute('data-in-onayla') || b.getAttribute('data-in-kaydet') || b.getAttribute('data-in-atla') || b.getAttribute('data-in-geri') || b.getAttribute('data-in-form') || b.getAttribute('data-in-sil') || b.getAttribute('data-in-tasi');
     if (!id) return;
+    // Kullanıcı isteği (2026-12-09): "günlük risk kontrolünde risklere taşıma
+    // özelliği de ekle" — risk listesindeki Taşı / Kopyala penceresi tek risk
+    // için açılır; işlem bitince günlük liste yeniden çizilir (bkz. ui.js).
+    if (b.hasAttribute('data-in-tasi')) {
+      const r = riskIdIleGetirRepo(id);
+      if (!r) return;
+      const hedefler = bolumleriGetir().filter(x => x.ad !== r.bolum);
+      if (!hedefler.length) { alert('Taşınacak başka tesis/konu yok. Önce Risk Listesi\'nden yeni tesis/konu ekleyin.'); return; }
+      _riskTasinacakIdler = [id];
+      document.getElementById('topluTasiSayisi').textContent = `${r.riskNo || 'Risk'} — "${r.bolum || '-'}" konusundaki bu risk. Kartta kaydedilmemiş değişiklik varsa önce kaydedin.`;
+      document.getElementById('topluTasiBolum').innerHTML = hedefler.map(x => `<option value="${_inK(x.ad)}">${_inK(x.ad)}</option>`).join('');
+      document.getElementById('topluTasiIslem').value = 'tasi';
+      document.getElementById('topluTasiKatman').classList.add('acik');
+      return;
+    }
     if (b.hasAttribute('data-in-sil')) {
       const r = riskIdIleGetirRepo(id);
       if (!r || !(await onayModali(`${r.riskNo || 'Bu'} risk kaydı tamamen silinsin mi? (${(r.tehlike || '').slice(0, 80)}) Aynı yıldaki numaralar boşluk kalmayacak şekilde yeniden sıralanır.`, 'Sil'))) return;

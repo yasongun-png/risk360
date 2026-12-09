@@ -334,6 +334,8 @@ function riskSayfasiniBaslat() {
       : `${sonuc.tasinan} risk kaydı "${yeniBolum}" konusuna taşındı.`);
     _bolumFiltreDoldur();
     kayitlariCiz(document.getElementById('aramaKutusu').value);
+    // Günlük İnceleme kartından açıldıysa günlük liste de güncellensin (bkz. inceleme.js).
+    if (_riskGorunum === 'inceleme' && typeof riskIncelemeCiz === 'function') riskIncelemeCiz();
   });
   // Kullanıcı isteği: aynı Excel birkaç kez içe aktarılınca oluşan
   // tekrar eden kayıtları temizlemek.
