@@ -142,9 +142,27 @@ function aksiyonOlustur(veriler) {
     durum: veriler.durum || 'Açık',
     kanit: (veriler.kanit || '').trim(),
     // Kullanıcı isteği: kanıt yanına fotoğraf — satırın kanıt/kapanış fotoğrafı (tek fotoğraf).
-    kanitFoto: veriler.kanitFoto || ''
+    kanitFoto: veriler.kanitFoto || '',
+    // Rapor iyileştirmesi (2026-12-09): önlemin kontrol hiyerarşisindeki yeri
+    // ve önlemin işe yarayıp yaramadığının kontrol edildiği tarih.
+    onlemTuru: (veriler.onlemTuru || '').trim(),
+    etkinlikKontrolTarihi: veriler.etkinlikKontrolTarihi || ''
   };
 }
+
+// Kontrol hiyerarşisi (en etkiliden en aza) — raporda önlem türü sütunu.
+const ONLEM_TURLERI = ['Ortadan Kaldırma', 'İkame', 'Mühendislik Önlemi', 'İdari Önlem', 'KKD'];
+
+// Olayın risk değerlendirmesiyle ilişkisi (raporda "Risk Değerlendirmesiyle İlişki").
+const RISK_ILISKI_SECENEKLERI = [
+  'Risk değerlendirmesinde tanımlı, önlemler yeterli',
+  'Risk değerlendirmesinde tanımlı, önlemler yetersiz — revizyon gerekli',
+  'Risk değerlendirmesinde tanımlı değil — eklendi',
+  'Risk değerlendirmesinde tanımlı değil — eklenmesi gerekli'
+];
+
+// Raporun dağıtılacağı yerler için varsayılan öneri.
+const OLAY_VARSAYILAN_DAGITIM = 'İşveren / İşveren Vekili\nİSG Kurulu\nİlgili Bölüm Yöneticisi\nÇalışan Temsilcisi';
 
 // Olay Kronolojisi satırı (saat + gelişme) — kaza anına kadarki ve sonraki
 // dakika dakika gelişmeleri tutar.
@@ -253,7 +271,31 @@ function olayKaydiOlustur(veriler) {
     // gibi alanlar undefined kalıp arayüzde çökmeye yol açar.
     aksiyonlar: Array.isArray(veriler.aksiyonlar) ? veriler.aksiyonlar.map(aksiyonOlustur) : [],
 
+    // Rapor iyileştirmesi (2026-12-09) — neden analizinin ayrıştırılması:
+    // doğrudan nedenler (güvensiz davranış / güvensiz durum) ve kök neden
+    // (yönetim sistemindeki eksiklik). 5N1K alanları olduğu gibi kalır.
+    guvensizDavranis: (veriler.guvensizDavranis || '').trim(),
+    guvensizDurum: (veriler.guvensizDurum || '').trim(),
+    kokNeden: (veriler.kokNeden || '').trim(),
+
+    // Yasal bildirim ve sağlık süreci (iş kazası tiplerinde formda görünür).
+    sgkBildirimTarihi: veriler.sgkBildirimTarihi || '',
+    saglikKurulusu: (veriler.saglikKurulusu || '').trim(),
+    iseDonusTarihi: veriler.iseDonusTarihi || '',
+
+    // Risk değerlendirmesiyle ilişki.
+    riskIliskisi: (veriler.riskIliskisi || '').trim(),
+    riskNoBaglanti: (veriler.riskNoBaglanti || '').trim(),
+
+    // Ramak kala / tehlike bildiriminde bildiren kişiye dönüş.
+    geriBildirimTarihi: veriler.geriBildirimTarihi || '',
+    geriBildirimNotu: (veriler.geriBildirimNotu || '').trim(),
+
     sonucDegerlendirme: (veriler.sonucDegerlendirme || '').trim(),
+
+    // Raporun dağıtımı (satır satır) ve ek listesi (satır satır).
+    dagitim: (veriler.dagitim || '').trim(),
+    ekler: (veriler.ekler || '').trim(),
 
     // Rapor üst bilgisi / imza alanları (Hazırlayan, Soruşturma Ekibi Üyesi,
     // Onaylayan) — gerçek rapor örneğindeki 3 imzalı kapanış formatı.

@@ -224,6 +224,23 @@
         </div>
         </div>
 
+        <div class="form-bolum-baslik katlanir kapali" data-bolum-toggle id="yasalBildirimBaslik">Yasal Bildirim ve Sağlık Süreci</div>
+        <div class="form-bolum-icerik kapali" id="yasalBildirimIcerik">
+        <p style="font-size:12px; color:var(--metin-soluk); margin-top:-4px;">İş kazası, kazadan sonraki 3 iş günü içinde SGK'ya bildirilir. Raporda bildirimin kaçıncı iş gününde yapıldığı gösterilir.</p>
+        <div class="form-satir-ikili">
+          <div>
+            <label for="yasalSgkBildirimTarihi">SGK Bildirim Tarihi</label>
+            <input type="date" id="yasalSgkBildirimTarihi">
+          </div>
+          <div>
+            <label for="yasalIseDonusTarihi">İşe Dönüş Tarihi</label>
+            <input type="date" id="yasalIseDonusTarihi">
+          </div>
+        </div>
+        <label for="yasalSaglikKurulusu">Sevk Edilen Sağlık Kuruluşu</label>
+        <input type="text" id="yasalSaglikKurulusu" placeholder="örn. Devlet Hastanesi Acil Servisi">
+        </div>
+
         <div class="form-bolum-baslik katlanir kapali" data-bolum-toggle>Olay Kronolojisi</div>
         <div class="form-bolum-icerik kapali">
         <div id="kronolojiListesi"></div>
@@ -275,6 +292,17 @@
         <textarea id="analiz5n1kNeden"></textarea>
         </div>
 
+        <div class="form-bolum-baslik katlanir kapali" data-bolum-toggle>Doğrudan ve Kök Nedenler</div>
+        <div class="form-bolum-icerik kapali">
+        <p style="font-size:12px; color:var(--metin-soluk); margin-top:-4px;">Doğrudan nedenler olayı hemen tetikleyen davranış ve koşullardır; kök neden bunlara izin veren yönetim eksikliğidir (talimat, eğitim, denetim, bakım, tasarım vb.).</p>
+        <label for="nedenGuvensizDavranis">Güvensiz Davranış</label>
+        <textarea id="nedenGuvensizDavranis" placeholder="örn. Makine durdurulmadan koruyucu açıldı"></textarea>
+        <label for="nedenGuvensizDurum">Güvensiz Durum</label>
+        <textarea id="nedenGuvensizDurum" placeholder="örn. Koruyucu kapakta kilitleme (interlock) yok"></textarea>
+        <label for="nedenKokNeden">Kök Neden (Yönetim Sistemi Eksikliği)</label>
+        <textarea id="nedenKokNeden" placeholder="örn. LOTO talimatı uygulamada denetlenmiyor"></textarea>
+        </div>
+
         <div class="form-bolum-baslik katlanir kapali" data-bolum-toggle>İlgili Mevzuat</div>
         <div class="form-bolum-icerik kapali">
         <label style="display:block; font-weight:400; font-size:12px; color:var(--metin-soluk); margin-top:-4px;">İlgili gördüğünüz madde/yönetmelikleri işaretleyin.</label>
@@ -288,6 +316,29 @@
         <p style="font-size:12px; color:var(--metin-soluk); margin-top:-4px;">Eklediğin her satır otomatik olarak Uygunsuzluk modülüne de işlenir (Kaynak: İş Kazası).</p>
         <div id="aksiyonListesi"></div>
         <button type="button" class="ikincil" id="aksiyonEkleBtn" style="width:auto; margin-bottom:14px;">+ Uygunsuzluk Ekle</button>
+        </div>
+
+        <div class="form-bolum-baslik katlanir kapali" data-bolum-toggle>Risk Değerlendirmesiyle İlişki</div>
+        <div class="form-bolum-icerik kapali">
+        <div class="form-satir-ikili">
+          <div>
+            <label for="riskIliskisi">Bu tehlike risk değerlendirmesinde</label>
+            <select id="riskIliskisi"></select>
+          </div>
+          <div>
+            <label for="riskNoBaglanti">İlgili Risk No</label>
+            <input type="text" id="riskNoBaglanti" placeholder="örn. URT-012">
+          </div>
+        </div>
+        </div>
+
+        <div class="form-bolum-baslik katlanir kapali" data-bolum-toggle id="geriBildirimBaslik">Bildirene Geri Bildirim</div>
+        <div class="form-bolum-icerik kapali" id="geriBildirimIcerik">
+        <p style="font-size:12px; color:var(--metin-soluk); margin-top:-4px;">Bildirimi yapan kişiye ne yapıldığının söylenmesi bildirim kültürünü güçlendirir.</p>
+        <label for="geriBildirimTarihi">Geri Bildirim Tarihi</label>
+        <input type="date" id="geriBildirimTarihi">
+        <label for="geriBildirimNotu">Bildirene Ne Söylendi</label>
+        <textarea id="geriBildirimNotu" placeholder="örn. Korkuluk onarıldı, bildirimin için teşekkür edildi"></textarea>
         </div>
 
         <div class="form-bolum-baslik katlanir kapali" data-bolum-toggle>Sonuç ve Değerlendirme</div>
@@ -333,6 +384,17 @@
             <input type="date" id="raporSorusturmaBitis">
           </div>
         </div>
+        <div class="form-satir-ikili">
+          <div>
+            <label for="raporDagitim">Dağıtım <span style="color:var(--metin-soluk); font-weight:400;">(her satıra bir yer)</span></label>
+            <textarea id="raporDagitim" rows="4"></textarea>
+          </div>
+          <div>
+            <label for="raporEkler">Ekler <span style="color:var(--metin-soluk); font-weight:400;">(her satıra bir ek)</span></label>
+            <textarea id="raporEkler" rows="4" placeholder="örn. SGK iş kazası bildirim formu&#10;Hastane raporu"></textarea>
+          </div>
+        </div>
+        <p style="font-size:12px; color:var(--metin-soluk); margin-top:-6px;">Fotoğraflar, tanık ifadeleri ve yüklenen imzalı belge ek listesine kendiliğinden yazılır.</p>
         </div>
 
         <div class="form-bolum-baslik katlanir kapali" data-bolum-toggle>Kapanış</div>
@@ -415,14 +477,14 @@
   <script src="../uygunsuzluk/repository.js"></script>
   <script src="../uygunsuzluk/service.js?v=20261112c"></script>
   <script src="../../core/kaza-istatistik.js?v=5"></script>
-  <script src="model.js?v=7"></script>
+  <script src="model.js?v=8"></script>
   <script src="validation.js?v=2"></script>
   <script src="repository.js"></script>
   <script src="service.js?v=20261209c"></script>
-  <script src="cikti.js?v=20261209c"></script>
+  <script src="cikti.js?v=20261209e"></script>
   <script src="kiyas-paneli.js?v=2"></script>
-  <script src="ui.js?v=20261209c"></script>
-  <script src="excel-aktar.js?v=4"></script>
+  <script src="ui.js?v=20261209d"></script>
+  <script src="excel-aktar.js?v=5"></script>
   <script src="risk-analizi.js?v=20261202b"></script>
   <script>
     const kullanici = girisGerekliModul('olay-kaza');
@@ -450,6 +512,6 @@
 <script>if ('serviceWorker' in navigator) { navigator.serviceWorker.register('../../sw.js'); }</script>
 <script src="../../core/dokumanlar.js?v=20261208a"></script>
 <script src="../../core/rehber.js?v=20261208c"></script>
-<script src="rehber-icerik.js?v=20261209c"></script>
+<script src="rehber-icerik.js?v=20261209d"></script>
 </body>
 </html>

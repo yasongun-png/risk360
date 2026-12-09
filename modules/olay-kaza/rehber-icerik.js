@@ -27,6 +27,12 @@
   const formAc = (...bolumler) => () => {
     sekme('kayitlar')();
     if (typeof kayitModalAc === 'function') kayitModalAc();
+    // Ramak Kala/Tehlike sekmesinde form o tiple açılır ve türe bağlı bölümler
+    // gizlenir; rehberde tüm bölümler görünsün diye tip boşaltılır.
+    if (el('temelOlayTipi') && el('temelOlayTipi').value && typeof _okKisiBolumleriniGuncelle === 'function') {
+      el('temelOlayTipi').value = '';
+      _okKisiBolumleriniGuncelle();
+    }
     bolumler.forEach(m => {
       const b = bolumBaslik(m);
       if (b && b.classList.contains('kapali')) { b.click(); _acilanBolumler.push(b); }
@@ -158,6 +164,13 @@
               <p><b>Kayıp Gün</b> kaza oranlarında (LTIFR, şiddet oranı) kullanılır. Kayıp günü olan Tıbbi Tedavi kazası da istatistikte kayıp günlü kaza sayılır.</p>`
           },
           {
+            hedef: bolumIcerik('Yasal Bildirim'),
+            hazirla: formAc('Yasal Bildirim'), temizle: formKapat,
+            baslik: 'Yasal bildirim ve sağlık süreci',
+            metin: `<p>Yalnız iş kazası tiplerinde görünür. SGK bildirim tarihi, sevk edilen sağlık kuruluşu ve işe dönüş tarihi girilir.</p>
+              <p>Raporda bildirimin kazadan sonraki kaçıncı iş gününde yapıldığı ve 3 iş günlük yasal süre içinde olup olmadığı yazılır (hafta sonları sayılmaz, resmî tatiller hesaba katılmaz). Tarih girilmemişse raporda hatırlatma notu çıkar.</p>`
+          },
+          {
             hedef: () => document.querySelector('#kayitForm .modal-eylemler'),
             hazirla: formAc(), temizle: formKapat,
             baslik: 'Kaydet',
@@ -200,6 +213,13 @@
               <p><b>Neden</b> cevabı, bu kayıttan açılan uygunsuzluklara <b>kök neden</b> olarak taşınır.</p>`
           },
           {
+            hedef: bolumIcerik('Doğrudan ve Kök'),
+            hazirla: formAc('Doğrudan ve Kök'), temizle: formKapat,
+            baslik: 'Doğrudan ve kök nedenler',
+            metin: `<p><b>Güvensiz davranış</b> ve <b>güvensiz durum</b> olayı doğrudan tetikleyen nedenlerdir. <b>Kök neden</b> bunlara izin veren yönetim eksikliğidir: talimat, eğitim, denetim, bakım, tasarım gibi.</p>
+              <p>Üçü raporda ayrı bir bölümde yazılır. Önlemler kök nedene yönelikse olayın tekrarı önlenir.</p>`
+          },
+          {
             hedef: bolumIcerik('İlgili Mevzuat'),
             hazirla: formAc('İlgili Mevzuat'), temizle: formKapat,
             baslik: 'İlgili mevzuat',
@@ -225,7 +245,22 @@
             hazirla: formAc('Uygunsuzluk'), temizle: formKapat,
             baslik: 'Uygunsuzluk satırları',
             metin: `<p><b>+ Uygunsuzluk Ekle</b> ile her satıra uygunsuzluk tanımı, düzeltici faaliyet, sorumlu, termin, durum ve kanıt girilir. 📷 ile satıra bir kanıt fotoğrafı eklenir.</p>
+              <p>Satırın altında <b>Önlem Türü</b> (kontrol hiyerarşisi: Ortadan Kaldırma, İkame, Mühendislik Önlemi, İdari Önlem, KKD) ve <b>etkinlik kontrol tarihi</b> seçilir. Etkinlik kontrolü, önlemin gerçekten işe yaradığının kontrol edildiği tarihtir.</p>
               <p>Durumlar: Açık, Devam, Tamamlandı, İptal. Tamamlanmamış ve iptal edilmemiş satırlar RCA İstatistik'te <b>Açık Aksiyon</b>, termini geçmişse <b>Gecikmiş Aksiyon</b> sayılır.</p>`
+          },
+          {
+            hedef: bolumIcerik('Risk Değerlendirmesiyle'),
+            hazirla: formAc('Risk Değerlendirmesiyle'), temizle: formKapat,
+            baslik: 'Risk değerlendirmesiyle ilişki',
+            metin: `<p>Bu tehlikenin risk değerlendirmesinde tanımlı olup olmadığı ve önlemlerin yeterliliği seçilir; ilgili risk numarası yazılır.</p>
+              <p>Kayıt <b>⚠ Riske Aktar</b> ile aktarılmışsa risk no kendiliğinden önerilir. "Revizyon gerekli" seçildiyse risk değerlendirmesini güncellemeyi unutmayın.</p>`
+          },
+          {
+            hedef: bolumIcerik('Bildirene Geri'),
+            hazirla: formAc('Bildirene Geri'), temizle: formKapat,
+            baslik: 'Bildirene geri bildirim',
+            metin: `<p>Yalnız Ramak Kala ve Tehlike Bildirimi kayıtlarında görünür. Bildirimi yapan kişiye ne zaman ve ne söylendiği yazılır.</p>
+              <p>Bildirene dönüş yapılması, çalışanların bildirim yapmaya devam etmesini sağlar. Bilgi raporda ayrı bölüm olarak yer alır.</p>`
           },
           {
             hedef: bolumIcerik('Uygunsuzluk'),
@@ -254,7 +289,8 @@
             hazirla: formAc('Rapor Bilgileri'), temizle: formKapat,
             baslik: 'Rapor bilgileri',
             metin: `<p>Hazırlayan, soruşturma ekibi, bölüm yöneticisi, kaza sınıfı ve soruşturma tarihleri raporun üst bilgisi ve imza alanları için girilir.</p>
-              <p><b>+ Ekip Üyesi Ekle</b> ile istediğiniz kadar üye eklenir. Ad yazarken personel listesi önerilir; seçilen kişinin görevi unvana yazılır. Listede olmayan biri (ör. OSGB uzmanı) elle yazılabilir.</p>`
+              <p><b>+ Ekip Üyesi Ekle</b> ile istediğiniz kadar üye eklenir. Ad yazarken personel listesi önerilir; seçilen kişinin görevi unvana yazılır. Listede olmayan biri (ör. OSGB uzmanı) elle yazılabilir.</p>
+              <p><b>Dağıtım</b> raporun gönderileceği yerlerdir; yeni kayıtta varsayılan liste gelir. <b>Ekler</b>e her satıra bir ek yazılır; fotoğraflar, tanık ifadeleri ve imzalı belge listeye kendiliğinden eklenir.</p>`
           },
           {
             hedef: bolumIcerik('Kapanış'),
@@ -269,8 +305,9 @@
             baslik: 'Rapor Word',
             metin: `<p>Satırdaki <b>Rapor Word</b> düğmesi kaydın raporunu Word olarak indirir. Rapor olay türüne göre düzenlenir:</p>
               <p><b>İş kazası</b> → İş Kazası Araştırma Raporu (kazazede, kıdem, yaralanma, kayıp gün); <b>Ramak Kala</b> → Ramak Kala Olay Raporu ("yaralanma veya hasar oluşmamıştır" notu, gerçekleşseydi olası sonuç); <b>Tehlike Bildirimi</b> → Tehlike Tespit ve Bildirim Raporu ("olay değil, tespit edilen tehlike" notu, bildiren imzası); diğer olaylar → Olay Araştırma Raporu.</p>
-              <p>Rapor; üst bilgi (kayıt durumu dahil), genel bilgiler, olay özeti, fotoğraflar, kronoloji, tanık ifadeleri, 5N1K, mevzuat, faaliyetler ve sonuçtan oluşur.</p>
-              <p>Doldurulmamış bölümler başlıklarıyla birlikte hiç yazılmaz, numaralar kaymaz. Sonda hazırlayan, her ekip üyesi ve bölüm yöneticisi için imza alanı bulunur.</p>`
+              <p>Her sayfanın üstünde firma logosu, rapor adı ve doküman bilgileri (Doküman No, Sürüm Tarihi, Sürüm No, Sayfa) yer alır. Doküman bilgileri <b>Form Ayarları</b>ndan gelir.</p>
+              <p>Rapor; genel bilgiler, olay özeti, fotoğraflar, yasal bildirim (iş kazası), kronoloji, tanık ifadeleri, 5N1K, doğrudan ve kök nedenler, risk değerlendirmesiyle ilişki, mevzuat, önlem türlü faaliyetler, bildirene geri bildirim, sonuç ile dağıtım ve eklerden oluşur.</p>
+              <p>Doldurulmamış bölümler başlıklarıyla birlikte hiç yazılmaz, numaralar kaymaz. Sonda her kişi için ayrı imza kutusu (ad, unvan, imza, tarih) bulunur.</p>`
           }
         ]
       },

@@ -48,9 +48,23 @@ const OLAY_IMPORT_KOLONLARI = [
   { anahtar: 'analizNasil', baslik: '5N1K - Nasıl', esanlamlar: ['Nasıl'], ornek: 'Makine durdurulmadan müdahale' },
   { anahtar: 'analizNeden', baslik: '5N1K - Neden', esanlamlar: ['Neden', 'Kök Neden'], ornek: 'Kilitleme-etiketleme uygulanmadı' },
 
+  { anahtar: 'guvensizDavranis', baslik: 'Güvensiz Davranış', ornek: 'Makine durdurulmadan koruyucu açıldı' },
+  { anahtar: 'guvensizDurum', baslik: 'Güvensiz Durum', ornek: 'Koruyucu kapakta kilitleme yok' },
+  { anahtar: 'kokNeden', baslik: 'Kök Neden (Yönetim Sistemi)', ornek: 'LOTO talimatı uygulamada denetlenmiyor' },
+
+  { anahtar: 'sgkBildirimTarihi', baslik: 'SGK Bildirim Tarihi', tur: 'tarih', aciklama: 'GG.AA.YYYY (iş kazasında)', ornek: '16.10.2026' },
+  { anahtar: 'saglikKurulusu', baslik: 'Sevk Edilen Sağlık Kuruluşu', ornek: 'Devlet Hastanesi Acil Servisi' },
+  { anahtar: 'iseDonusTarihi', baslik: 'İşe Dönüş Tarihi', tur: 'tarih', aciklama: 'GG.AA.YYYY', ornek: '18.10.2026' },
+
   { anahtar: 'ilgiliMevzuat', baslik: 'İlgili Mevzuat', tur: 'liste', aciklama: 'Her satır (Alt+Enter) bir mevzuat maddesi.', ornek: '6331 Sayılı İSG Kanunu Md. 4' },
-  { anahtar: 'aksiyonlar', baslik: 'Düzeltici / Önleyici Faaliyetler', esanlamlar: ['Aksiyonlar', 'DÖF'], tur: 'liste', aciklama: 'Her satır (Alt+Enter) bir faaliyet: Bulgu | Faaliyet | Sorumlu | Termin (GG.AA.YYYY) | Durum (Açık/Kapalı)', ornek: 'Kilitleme yapılmadı | LOTO eğitimi verilecek | Bakım Şefi | 30.11.2026 | Açık' },
+  { anahtar: 'aksiyonlar', baslik: 'Düzeltici / Önleyici Faaliyetler', esanlamlar: ['Aksiyonlar', 'DÖF'], tur: 'liste', aciklama: 'Her satır (Alt+Enter) bir faaliyet: Bulgu | Faaliyet | Sorumlu | Termin (GG.AA.YYYY) | Durum (Açık/Kapalı) | Önlem Türü | Etkinlik Kontrol Tarihi (son ikisi isteğe bağlı)', ornek: 'Kilitleme yapılmadı | LOTO eğitimi verilecek | Bakım Şefi | 30.11.2026 | Açık | İdari Önlem | 15.12.2026' },
+  { anahtar: 'riskIliskisi', baslik: 'Risk Değerlendirmesiyle İlişki', aciklama: '"Listeler" sayfasındaki seçeneklerden biri.', ornek: RISK_ILISKI_SECENEKLERI[1] },
+  { anahtar: 'riskNoBaglanti', baslik: 'İlgili Risk No', ornek: 'URT-012' },
+  { anahtar: 'geriBildirimTarihi', baslik: 'Geri Bildirim Tarihi', tur: 'tarih', aciklama: 'Ramak kala / tehlike bildiriminde bildirene dönüş tarihi', ornek: '' },
+  { anahtar: 'geriBildirimNotu', baslik: 'Bildirene Geri Bildirim', ornek: '' },
   { anahtar: 'sonucDegerlendirme', baslik: 'Sonuç ve Değerlendirme', esanlamlar: ['Sonuç / Değerlendirme'], ornek: '' },
+  { anahtar: 'dagitim', baslik: 'Dağıtım', tur: 'liste', aciklama: 'Her satır (Alt+Enter) bir yer', ornek: 'İşveren Vekili\nİSG Kurulu' },
+  { anahtar: 'ekler', baslik: 'Ekler', tur: 'liste', aciklama: 'Her satır (Alt+Enter) bir ek', ornek: 'SGK iş kazası bildirim formu' },
 
   { anahtar: 'kazaSinifi', baslik: 'Kaza Sınıfı', ornek: '' },
   { anahtar: 'sorusturmaBaslangic', baslik: 'Soruşturma Başlangıcı', tur: 'tarih', aciklama: 'GG.AA.YYYY', ornek: '15.10.2026' },
@@ -92,7 +106,9 @@ function olaySablonIndir() {
       ['Olasılık (O)', ...fk(OLASILIK_SECENEKLERI)],
       ['Frekans (F)', ...fk(FREKANS_SECENEKLERI)],
       ['Şiddet (Ş)', ...fk(SIDDET_SECENEKLERI)],
-      ['Genel Durum', ...OLAY_DURUMLARI]
+      ['Genel Durum', ...OLAY_DURUMLARI],
+      ['Önlem Türü', ...ONLEM_TURLERI],
+      ['Risk Değerlendirmesiyle İlişki', ...RISK_ILISKI_SECENEKLERI]
     ];
     const enUzun = Math.max(...sutunlar.map(s => s.length));
     const listeler = XLSX.utils.aoa_to_sheet(Array.from({ length: enUzun }, (_, i) => sutunlar.map(s => s[i] || '')));
@@ -116,7 +132,12 @@ function olayExcelDisaAktar(kayitlar) {
     if (k.anahtar === 'kronoloji') return (d || []).map(x => [x.saat, x.gelisme].join(' | ')).join('\n');
     if (k.anahtar === 'tanikIfadeleri') return (d || []).map(x => [x.adSoyad, x.unvan, x.ifade].join(' | ')).join('\n');
     if (k.anahtar === 'ekipUyeleri') return olayEkipUyeleriniGetir(kayit).map(x => [x.adSoyad, x.unvan].join(' | ')).join('\n');
-    if (k.anahtar === 'aksiyonlar') return (d || []).map(x => [x.baslik, x.duzelticiFaaliyet, x.sorumlu, tarih(x.termin), x.durum].join(' | ')).join('\n');
+    if (k.anahtar === 'aksiyonlar') return (d || []).map(x => {
+      const p = [x.baslik, x.duzelticiFaaliyet, x.sorumlu, tarih(x.termin), x.durum];
+      if (x.onlemTuru || x.etkinlikKontrolTarihi) p.push(x.onlemTuru || '', tarih(x.etkinlikKontrolTarihi));
+      return p.join(' | ');
+    }).join('\n');
+    if (k.anahtar === 'dagitim' || k.anahtar === 'ekler') return d || '';
     return d == null ? '' : String(d);
   };
   xlsxHazirOlduğunda(() => {
@@ -213,9 +234,17 @@ function _okImportSatiriniDonustur(ham) {
   if (v.ekipUyeleri.length === 1 && !v.ekipUyeleri[0].unvan) v.ekipUyeleri[0].unvan = v.ekipUyesiUnvan;
   v.aksiyonlar = v.aksiyonlar.map(s => {
     const p = _okParcalar(s);
-    return { baslik: p[0] || '', duzelticiFaaliyet: p[1] || '', sorumlu: p[2] || '', termin: _okExcelTarih(p[3] || ''), durum: _okEsle(p[4] || '', ['Açık', 'Kapalı']) || 'Açık' };
+    return {
+      baslik: p[0] || '', duzelticiFaaliyet: p[1] || '', sorumlu: p[2] || '', termin: _okExcelTarih(p[3] || ''),
+      durum: _okEsle(p[4] || '', AKSIYON_DURUMLARI.concat(['Kapalı'])) || 'Açık',
+      onlemTuru: _okEsle(p[5] || '', ONLEM_TURLERI) || (p[5] || ''),
+      etkinlikKontrolTarihi: _okExcelTarih(p[6] || '')
+    };
   }).filter(a => a.baslik || a.duzelticiFaaliyet);
   v.ilgiliMevzuat = v.ilgiliMevzuat.join('\n');
+  v.dagitim = v.dagitim.join('\n');
+  v.ekler = v.ekler.join('\n');
+  v.riskIliskisi = _okEsle(v.riskIliskisi, RISK_ILISKI_SECENEKLERI) || v.riskIliskisi;
   return v;
 }
 

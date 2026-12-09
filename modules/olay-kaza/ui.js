@@ -653,7 +653,8 @@ function aksiyonSatiriEkle() {
 function aksiyonListesiniCiz() {
   const kutu = document.getElementById('aksiyonListesi');
   kutu.innerHTML = _aksiyonTaslak.map(a => `
-    <div style="display:grid; grid-template-columns: 1.6fr 1.6fr 1fr 110px 110px 1fr 96px 32px; gap:8px; align-items:start; margin-bottom:8px;">
+    <div style="border-bottom:1px dashed var(--kenarlik); padding-bottom:6px; margin-bottom:8px;">
+    <div style="display:grid; grid-template-columns: 1.6fr 1.6fr 1fr 110px 110px 1fr 96px 32px; gap:8px; align-items:start; margin-bottom:4px;">
       <input placeholder="Uygunsuzluk Tanımı" data-aksiyon-alan="baslik" data-aksiyon-id="${a.id}" value="${a.baslik.replace(/"/g, '&quot;')}">
       <input placeholder="Düzeltici Faaliyet" data-aksiyon-alan="duzelticiFaaliyet" data-aksiyon-id="${a.id}" value="${a.duzelticiFaaliyet.replace(/"/g, '&quot;')}">
       <input placeholder="Sorumlu" data-aksiyon-alan="sorumlu" data-aksiyon-id="${a.id}" value="${a.sorumlu.replace(/"/g, '&quot;')}">
@@ -667,6 +668,15 @@ function aksiyonListesiniCiz() {
         ${a.kanitFoto ? `<span style="display:inline-flex; flex-direction:column; align-items:center;"><img data-foto-ref="${a.kanitFoto}" style="width:40px; height:40px; object-fit:cover; border-radius:6px; border:1px solid var(--kenarlik);"><button type="button" class="tablo-buton sil" data-aksiyon-foto-kaldir="${a.id}" style="font-size:10px; padding:0 4px;">Kaldır</button></span>` : ''}
       </div>
       <button type="button" class="tablo-buton sil" data-aksiyon-sil="${a.id}" title="Sil">✕</button>
+    </div>
+    <div style="display:grid; grid-template-columns: 1fr 1fr 2fr; gap:8px; align-items:center;">
+      <select data-aksiyon-alan="onlemTuru" data-aksiyon-id="${a.id}" title="Önlemin kontrol hiyerarşisindeki yeri">
+        <option value="">Önlem Türü —</option>
+        ${ONLEM_TURLERI.concat(a.onlemTuru && !ONLEM_TURLERI.includes(a.onlemTuru) ? [a.onlemTuru] : []).map(t => `<option ${a.onlemTuru === t ? 'selected' : ''}>${_okKacir(t)}</option>`).join('')}
+      </select>
+      <input type="date" data-aksiyon-alan="etkinlikKontrolTarihi" data-aksiyon-id="${a.id}" value="${a.etkinlikKontrolTarihi || ''}" title="Etkinlik kontrol tarihi: önlemin işe yaradığının kontrol edildiği tarih">
+      <span style="font-size:11px; color:var(--metin-soluk);">← Önlem türü ve etkinlik kontrol tarihi (önlemin işe yaradığı kontrol edildiğinde)</span>
+    </div>
     </div>
   `).join('') || '<p style="font-size:12px; color:var(--metin-soluk);">Henüz uygunsuzluk eklenmedi.</p>';
 
@@ -830,8 +840,13 @@ function ekipUyeListesiniCiz() {
 function _okKisiBolumleriniGuncelle() {
   const tip = document.getElementById('temelOlayTipi').value;
   const goster = !tip || OLAY_KISI_ZORUNLU_TIPLERI.includes(tip);
-  ['kisiBilgileriBaslik', 'kisiBilgileriIcerik', 'yaralanmaBilgileriBaslik', 'yaralanmaBilgileriIcerik'].forEach(id => {
+  ['kisiBilgileriBaslik', 'kisiBilgileriIcerik', 'yaralanmaBilgileriBaslik', 'yaralanmaBilgileriIcerik', 'yasalBildirimBaslik', 'yasalBildirimIcerik'].forEach(id => {
     document.getElementById(id).style.display = goster ? '' : 'none';
+  });
+  // Bildirene geri bildirim yalnız ramak kala / tehlike bildiriminde anlamlı.
+  const bildirimMi = !tip || _OK_BILDIRIM_TIPLERI.includes(tip);
+  ['geriBildirimBaslik', 'geriBildirimIcerik'].forEach(id => {
+    document.getElementById(id).style.display = bildirimMi ? '' : 'none';
   });
 }
 
@@ -924,8 +939,33 @@ function kayitModalAc(kayitHam) {
   // Aksiyonlar (DÖF)
   aksiyonListesiniCiz();
 
+  // Doğrudan / kök nedenler
+  document.getElementById('nedenGuvensizDavranis').value = kayit ? kayit.guvensizDavranis : '';
+  document.getElementById('nedenGuvensizDurum').value = kayit ? kayit.guvensizDurum : '';
+  document.getElementById('nedenKokNeden').value = kayit ? kayit.kokNeden : '';
+
+  // Yasal bildirim ve sağlık süreci
+  document.getElementById('yasalSgkBildirimTarihi').value = kayit ? kayit.sgkBildirimTarihi : '';
+  document.getElementById('yasalIseDonusTarihi').value = kayit ? kayit.iseDonusTarihi : '';
+  document.getElementById('yasalSaglikKurulusu').value = kayit ? kayit.saglikKurulusu : '';
+
+  // Risk değerlendirmesiyle ilişki — Riske Aktar ile aktarılmışsa risk no önerilir.
+  const riskIliskiDegeri = kayit ? kayit.riskIliskisi : '';
+  const riskSecenekleri = RISK_ILISKI_SECENEKLERI.includes(riskIliskiDegeri) || !riskIliskiDegeri ? RISK_ILISKI_SECENEKLERI : RISK_ILISKI_SECENEKLERI.concat([riskIliskiDegeri]);
+  document.getElementById('riskIliskisi').innerHTML = '<option value="">— Seçiniz —</option>' + riskSecenekleri.map(s => `<option ${s === riskIliskiDegeri ? 'selected' : ''}>${_okKacir(s)}</option>`).join('');
+  const aktarilanRiskNo = kayit && typeof riskeAktarilanRiskNo === 'function' ? riskeAktarilanRiskNo('olay-kaza', kayit.id) : null;
+  document.getElementById('riskNoBaglanti').value = kayit ? (kayit.riskNoBaglanti || (aktarilanRiskNo && aktarilanRiskNo !== '✓' ? aktarilanRiskNo : '')) : '';
+
+  // Bildirene geri bildirim
+  document.getElementById('geriBildirimTarihi').value = kayit ? kayit.geriBildirimTarihi : '';
+  document.getElementById('geriBildirimNotu').value = kayit ? kayit.geriBildirimNotu : '';
+
   // Sonuç ve Değerlendirme
   document.getElementById('sonucDegerlendirme').value = kayit ? kayit.sonucDegerlendirme : '';
+
+  // Dağıtım / ekler — yeni kayıtta varsayılan dağıtım listesi önerilir.
+  document.getElementById('raporDagitim').value = kayit ? kayit.dagitim : OLAY_VARSAYILAN_DAGITIM;
+  document.getElementById('raporEkler').value = kayit ? kayit.ekler : '';
 
   // Rapor Bilgileri (Hazırlayan / Soruşturma Ekibi / Onaylayan)
   document.getElementById('raporHazirlayanAdi').value = kayit ? kayit.hazirlayanAdi : '';
@@ -1011,7 +1051,23 @@ async function formGonderildi(e) {
 
     aksiyonlar: _aksiyonTaslak.filter(a => a.baslik.trim() || a.duzelticiFaaliyet.trim()),
 
+    guvensizDavranis: document.getElementById('nedenGuvensizDavranis').value,
+    guvensizDurum: document.getElementById('nedenGuvensizDurum').value,
+    kokNeden: document.getElementById('nedenKokNeden').value,
+
+    sgkBildirimTarihi: document.getElementById('yasalSgkBildirimTarihi').value,
+    iseDonusTarihi: document.getElementById('yasalIseDonusTarihi').value,
+    saglikKurulusu: document.getElementById('yasalSaglikKurulusu').value,
+
+    riskIliskisi: document.getElementById('riskIliskisi').value,
+    riskNoBaglanti: document.getElementById('riskNoBaglanti').value,
+
+    geriBildirimTarihi: document.getElementById('geriBildirimTarihi').value,
+    geriBildirimNotu: document.getElementById('geriBildirimNotu').value,
+
     sonucDegerlendirme: document.getElementById('sonucDegerlendirme').value,
+    dagitim: document.getElementById('raporDagitim').value,
+    ekler: document.getElementById('raporEkler').value,
 
     hazirlayanAdi: document.getElementById('raporHazirlayanAdi').value,
     hazirlayanUnvan: document.getElementById('raporHazirlayanUnvan').value,
