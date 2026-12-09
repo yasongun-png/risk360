@@ -73,7 +73,7 @@
           },
           {
             baslik: 'Kaydettiğiniz olay başka modüllere de gider',
-            metin: `<p><b>Risk Değerlendirmesi</b>: Olay Yeri dolu her yeni kayıt, "İş Kazaları" konusu altında bir risk olarak da eklenir.</p>
+            metin: `<p><b>Risk Değerlendirmesi</b>: Her yeni kayıt, "İş Kazaları" konusu altında bir risk olarak da eklenir.</p>
               <p><b>Uygunsuzluk</b>: formdaki her uygunsuzluk satırı, kaynağı "İş Kazası" olan bir uygunsuzluk kaydı olarak açılır.</p>
               <p><b>İş Planım</b>: kayıp günlü iş kazasında işe dönüş eğitimi hatırlatması kendiliğinden eklenir; Eğitim modülüne işe dönüş eğitimi girilince tamamlanır.</p>`
           },
@@ -123,7 +123,7 @@
             hazirla: formAc(), temizle: formKapat,
             baslik: 'Tarih, saat ve olay yeri',
             metin: `<p><b>Kazanın Olduğu Bölüm</b>, çalışanın kendi bölümünden farklı olabilir; istatistikte ikisi ayrı sayılır.</p>
-              <p><b>Olay Yeri</b> ayrıntılı serbest metindir (ör. "Buhar ventili platformu merdiveni"). Zorunlu değildir, ama boş bırakılırsa kayıt Risk Değerlendirmesi'ne aktarılamaz.</p>`
+              <p><b>Olay Yeri</b> ayrıntılı serbest metindir (ör. "Buhar ventili platformu merdiveni"). Zorunlu değildir; boş bırakılırsa Risk Değerlendirmesi'ne aktarılan kayıtta yer olarak Kazanın Olduğu Bölüm, o da boşsa Çalıştığı Bölüm yazılır.</p>`
           },
           {
             hedef: bolumIcerik('Olay Yeri Fotoğrafları'),
@@ -158,7 +158,7 @@
             hazirla: formAc(), temizle: formKapat,
             baslik: 'Kaydet',
             metin: `<p>Zorunlu alan boşsa altında kırmızı uyarı çıkar ve kayıt yapılmaz.</p>
-              <p>Yeni kayıt kaydedilince olay, Risk Değerlendirmesi'ne "İş Kazaları" konusu altında risk olarak da eklenir. Olay Yeri boşsa bu aktarım yapılamaz; kayıt yine kaydedilir ve uyarı çıkar. Fine-Kinney puanı girilmişse o puanlar, girilmemişse olay tipine göre bir başlangıç puanı kullanılır; puanı Risk Değerlendirmesi'nde düzeltebilirsiniz.</p>`
+              <p>Yeni kayıt kaydedilince olay, Risk Değerlendirmesi'ne "İş Kazaları" konusu altında risk olarak da eklenir. Olay Yeri boşsa yer olarak bölüm bilgisi kullanılır. Fine-Kinney puanı girilmişse o puanlar, girilmemişse olay tipine göre bir başlangıç puanı kullanılır; puanı Risk Değerlendirmesi'nde düzeltebilirsiniz.</p>`
           }
         ]
       },
@@ -328,7 +328,7 @@
             hazirla: sekme('kayitlar'),
             baslik: 'Şablon İndir ve İçe Aktar',
             metin: `<p>Şablonda üç sayfa vardır: veri girilen <b>Olaylar</b>, her sütunun nasıl doldurulacağını anlatan <b>Açıklama</b> ve seçilebilir değerlerin bulunduğu <b>Listeler</b>.</p>
-              <p>Kronoloji, tanıklar, ekip ve faaliyetler aynı hücrede Alt+Enter ile alt alta, parçaları "|" ile ayrılarak yazılır. Her satır formdaki gibi doğrulanır; içe aktarılan kayıtlar da formdaki gibi Uygunsuzluk'a ve (Olay Yeri doluysa) Risk Değerlendirmesi'ne aktarılır.</p>`
+              <p>Kronoloji, tanıklar, ekip ve faaliyetler aynı hücrede Alt+Enter ile alt alta, parçaları "|" ile ayrılarak yazılır. Her satır formdaki gibi doğrulanır; içe aktarılan kayıtlar da formdaki gibi Uygunsuzluk'a ve Risk Değerlendirmesi'ne aktarılır.</p>`
           },
           {
             hedef: '#disaAktarBtn',

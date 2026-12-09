@@ -160,7 +160,10 @@ function _kaydiRiskeYaz(olayKaydi) {
   const sonuc = riskEkle({
     yontem: 'Fine-Kinney',
     bolum: 'İş Kazaları',
-    yer: olayKaydi.kazaYeri,
+    // Risk modülünde "yer" zorunludur; Olay Yeri boşsa önce Kazanın Olduğu
+    // Bölüm'e, o da boşsa (zorunlu olan) Çalıştığı Bölüm'e düşülür — böylece
+    // aktarım Olay Yeri boş diye başarısız olmaz (Riske Aktar da böyle yapar).
+    yer: olayKaydi.kazaYeri || olayKaydi.kazaBolumu || olayKaydi.bolum,
     // isTanimi (Yapılan İş) olay/kaza formunda opsiyoneldir ama risk
     // modülünde "faaliyet" zorunludur — boşsa olayKaydiDogrula'nın zaten
     // garanti ettiği (dolu olmak zorunda) aciklama alanına düşülür ki
