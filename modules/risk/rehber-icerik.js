@@ -408,7 +408,7 @@
             baslik: 'İnceleme kartı',
             metin: `<p>Her kartta riskin tüm alanları doğrudan düzenlenebilir: konu, lokasyon, tehlike, önlemler, puanlar, sorumlu, termin, durum ve fotoğraflar.</p>
               <p><b>✓ Kaydet ve Onayla</b> değişiklikleri kaydedip riski onaylar. <b>💾 Sadece Kaydet</b> onaylamadan kaydeder. <b>Atla</b> riski bugünkü listeden çıkarıp yerine sıradakini getirir.</p>
-              <p><b>Tam formda aç</b> riski normal formda açar; <b>🗑 Riski Sil</b> kaydı tamamen siler.</p>`
+              <p><b>Tam formda aç</b> riski normal formda açar; <b>🗑 Riski Sil</b> kaydı tamamen siler; silinen risk bugünkü listede "İncelendi · Silindi" olarak kalır ve günün sayısına dahil edilir (yerine yeni risk gelmez).</p>`
           }
         ]
       },

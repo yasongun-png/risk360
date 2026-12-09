@@ -111,12 +111,12 @@ function riskGunlukListeGetir(yil) {
     if ((l.idler || []).some(id => !mevcutIdler.has(id))) { l.idler = l.idler.filter(id => mevcutIdler.has(id)); degisti = true; }
   }
   if (degisti) yaz(_inAnahtar(), k);
-  return { yil, tarih: k.tarih, idler: (l.idler || []).slice(), atlananlar: (l.atlananlar || []).slice() };
+  return { yil, tarih: k.tarih, idler: (l.idler || []).slice(), atlananlar: (l.atlananlar || []).slice(), silinenler: (l.silinenler || []).slice() };
 }
 
 function _inListeKaydet(liste) {
   const k = _inGunlukKayit();
-  k.yillar[String(liste.yil)] = { idler: liste.idler, atlananlar: liste.atlananlar || [] };
+  k.yillar[String(liste.yil)] = { idler: liste.idler, atlananlar: liste.atlananlar || [], silinenler: liste.silinenler || [] };
   yaz(_inAnahtar(), k);
 }
 
@@ -140,20 +140,30 @@ function riskGunlukListeyeEkle(adet) {
 // Kullanıcı isteği (2026-11-20): "burada istersem riski tamamen sil butonu
 // olsun, silebileyim kontrol ederken" — risk kaydı silinir (riskSil), günün
 // listesinde yerine sıradaki onaylanmamış risk gelir.
+// Kullanıcı isteği (2026-12-09): "günlük risk incelemesinde incelediğim riski
+// silersem bu da günlük 10 riskin içinde olsun" — silinen risk günün
+// listesinden çıkar ama yerine yenisi GELMEZ; günün "silinenler" listesine
+// (riskNo/tehlike özetiyle) yazılır ve bugünkü sayıda incelenmiş sayılır.
 function riskGunlukSil(id) {
   // Liste silmeden ÖNCE alınır: sonra okunursa silinen id listeden zaten
-  // atılmış olur ve yerine yenisi konamaz.
+  // atılmış olur.
   const r0 = riskIdIleGetirRepo(id);
   const kayit = riskGunlukListeGetir(r0 ? riskYili(r0) : undefined);
   const s = riskSil(id);
   if (!s.basarili) return s;
   _inTurOnbellekSifirla();
-  const haric = new Set(kayit.idler.concat(kayit.atlananlar || []));
-  const yerine = _inAdaylar(kayit.yil, haric)[0];
-  kayit.idler = kayit.idler.flatMap(x => x === id ? (yerine ? [yerine.id] : []) : [x]);
+  const listedeydi = kayit.idler.includes(id);
+  kayit.idler = kayit.idler.filter(x => x !== id);
   kayit.atlananlar = (kayit.atlananlar || []).filter(x => x !== id);
+  if (listedeydi && r0) {
+    const k = oturumdakiKullanici ? oturumdakiKullanici() : null;
+    kayit.silinenler = (kayit.silinenler || []).filter(x => x.id !== id).concat([{
+      id, riskNo: r0.riskNo || '', tehlike: r0.tehlike || '', bolum: r0.bolum || '',
+      zaman: new Date().toISOString(), kullanici: (k && k.adSoyad) || ''
+    }]);
+  }
   _inListeKaydet(kayit);
-  return { basarili: true, yerine: yerine || null };
+  return { basarili: true };
 }
 
 // Riski bugünkü listeden çıkarıp yerine sıradaki adayı koyar.
@@ -194,9 +204,11 @@ function riskIncelemeIstatistik(yil) {
   const onayli = liste.filter(riskOnayliMi);
   const kayit = riskGunlukListeGetir(yil);
   const bugunkuler = kayit.idler.map(id => liste.find(r => r.id === id)).filter(Boolean);
+  // Bugün silinen riskler günün listesinde incelenmiş sayılır.
+  const silinen = (kayit.silinenler || []).length;
   return {
     yil, tur: riskIncelemeTuru(yil), toplam: liste.length, onayli: onayli.length,
-    bugunToplam: bugunkuler.length, bugunOnayli: bugunkuler.filter(riskOnayliMi).length,
+    bugunToplam: bugunkuler.length + silinen, bugunOnayli: bugunkuler.filter(riskOnayliMi).length + silinen, bugunSilinen: silinen,
     bugunOnaylanan: liste.filter(_inBugunOnaylandiMi).length
   };
 }
@@ -350,7 +362,7 @@ function _inKartHtml(r) {
           ? `<button type="button" class="ikincil" data-in-kaydet="${r.id}">💾 Değişiklikleri Kaydet</button><button type="button" class="ikincil" data-in-geri="${r.id}">↺ Onayı Geri Al</button>`
           : `<button type="button" class="birincil" data-in-onayla="${r.id}">✓ Kaydet ve Onayla</button><button type="button" class="ikincil" data-in-kaydet="${r.id}">💾 Sadece Kaydet</button><button type="button" class="ikincil" data-in-atla="${r.id}" title="Bugünün listesinden çıkar, yerine sıradakini getir">Atla</button>`}
         <button type="button" class="tablo-buton" data-in-form="${r.id}" title="Fotoğraf, harita ve tüm alanlar için tam formu açar">Tam formda aç</button>
-        <button type="button" class="tablo-buton sil" data-in-sil="${r.id}" title="Bu risk kaydını tamamen siler; yerine sıradaki risk gelir" style="margin-left:auto;">🗑 Riski Sil</button>
+        <button type="button" class="tablo-buton sil" data-in-sil="${r.id}" title="Bu risk kaydını tamamen siler; bugünkü listede incelenmiş sayılır" style="margin-left:auto;">🗑 Riski Sil</button>
       </div>
     </div>
   </div>`;
@@ -363,6 +375,7 @@ function riskIncelemeCiz() {
   const ist = riskIncelemeIstatistik();
   const riskler = kayit.idler.map(id => riskIdIleGetirRepo(id)).filter(Boolean);
   const kalan = riskler.filter(r => !riskOnayliMi(r)).length;
+  const silinenler = kayit.silinenler || [];
   const yuzde = (a, b) => b ? Math.round(a * 100 / b) : 0;
   const gecmis = _inGecmisAcik ? riskTumunuGetir().filter(r => riskYili(r) === ist.yil && riskOnayliMi(r) && r.inceleme.tarih)
     .sort((a, b) => (b.inceleme.zaman || b.inceleme.tarih || '').localeCompare(a.inceleme.zaman || a.inceleme.tarih || '')) : [];
@@ -391,8 +404,8 @@ function riskIncelemeCiz() {
       </div>
     </div>
     <p class="in-bilgi" style="margin:6px 0 12px;">Her gün her değerlendirme yılı için, o yılın bu turda henüz onaylanmamış risklerinden ${RISK_GUNLUK_HEDEF} tanesi en yüksek risk düzeyinden başlayarak listelenir (yılı üstten seçin). Alanları düzenleyip <b>Kaydet ve Onayla</b>'ya basın. Yılın tüm riskleri onaylanınca inceleme baştan başlar (yeni tur).</p>
-    ${_inGecmisAcik ? _inGecmisHtml(gecmis) : (riskler.length
-      ? (kalan ? '' : `<div class="in-tamam">🎉 Bugünün ${riskler.length} riski onaylandı.${dahaVar ? ` İsterseniz "+${RISK_GUNLUK_HEDEF} risk daha" ile devam edebilirsiniz.` : ''}</div>`) + riskler.map(_inKartHtml).join('')
+    ${_inGecmisAcik ? _inGecmisHtml(gecmis) : ((riskler.length || silinenler.length)
+      ? (kalan ? '' : `<div class="in-tamam">🎉 Bugünün ${riskler.length + silinenler.length} riski incelendi${silinenler.length ? ` (${riskler.length} onaylandı, ${silinenler.length} silindi)` : ''}.${dahaVar ? ` İsterseniz "+${RISK_GUNLUK_HEDEF} risk daha" ile devam edebilirsiniz.` : ''}</div>`) + riskler.map(_inKartHtml).join('') + silinenler.map(_inSilinenKartHtml).join('')
       : `<div class="in-tamam">${ist.toplam ? `${ist.yil} yılı için bugün incelenecek risk kalmadı.` : `${ist.yil} yılında henüz risk kaydı yok.`}</div>`)}`;
 
   if (typeof fotoReferanslariCoz === 'function') fotoReferanslariCoz(kutu);
@@ -401,6 +414,21 @@ function riskIncelemeCiz() {
     riskler.forEach(r => { if (document.getElementById('inSorumluBtn_' + r.id)) bolumButonlariCiz('inSorumluBtn_' + r.id, 'inSorumlu_' + r.id, 'tekli'); });
   }
   _riskIncelemeSekmeEtiketi();
+}
+
+// Bugün incelenip silinen risk: günün listesinde incelenmiş sayılır.
+function _inSilinenKartHtml(s) {
+  const saat = s.zaman ? new Date(s.zaman).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' }) : '';
+  return `<div class="in-kart onayli" style="opacity:.75;">
+    <div class="in-kart-bas" style="cursor:default;">
+      <div>
+        <div class="in-baslik" style="text-decoration:line-through;">${_inK(s.riskNo || 'Risk')}</div>
+        <div class="in-bilgi">${_inK(s.bolum || '')}</div>
+        <div class="in-ozet">${_inK(s.tehlike || '')}</div>
+      </div>
+      <div><span class="genel-rozet rozet-uygun">🗑 İncelendi · Silindi${saat ? ' · ' + _inK(saat) : ''}${s.kullanici ? ' · ' + _inK(s.kullanici) : ''}</span></div>
+    </div>
+  </div>`;
 }
 
 function _inGecmisHtml(liste) {
