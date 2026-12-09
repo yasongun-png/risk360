@@ -11,8 +11,10 @@
   const Y = rehberYardim;
   const el = id => document.getElementById(id);
   const sekme = ad => () => {
-    const b = el(ad === 'rca' ? 'sekmeRCA' : 'sekmeKayitlar');
-    if (b && b.classList.contains('sekme-seciliDegil') && typeof gorunumDegistir === 'function') gorunumDegistir(ad);
+    // Kayıt sekmeleri (İş Kazaları/Ramak Kala/...) arasında geçiş yapılmaz;
+    // yalnızca RCA'dan kayıt listesine (veya tersi) dönülür.
+    const simdiki = typeof _okGorunum !== 'undefined' ? _okGorunum : 'kayitlar';
+    if (simdiki !== ad && typeof gorunumDegistir === 'function') gorunumDegistir(ad);
   };
   const tablo = () => el('tabloGovde') && el('tabloGovde').closest('table');
   const satir = sec => () => Y.ilkSatirDugmesi('tabloGovde', sec) || tablo();
@@ -58,10 +60,12 @@
               <p>İleri ile adım adım gezebilir, klavyede ◀ ▶ ok tuşlarını kullanabilirsiniz.</p>`
           },
           {
-            hedef: dugmeler('sekmeKayitlar', 'sekmeRCA'),
+            hedef: dugmeler('sekmeIsKazasi', 'sekmeRamakKala', 'sekmeTehlike', 'sekmeDiger', 'sekmeTumu', 'sekmeRCA'),
             hazirla: sekme('kayitlar'),
             baslik: 'Sekmeler',
-            metin: `<p><b>Kayıtlar</b>: tüm olayların listesi, kayıt formu, Excel ve rapor işlemleri.</p>
+            metin: `<p>Kayıtlar türüne göre ayrı sekmelerde listelenir; parantez içindeki sayı o sekmedeki kayıt sayısıdır:</p>
+              <p><b>🩹 İş Kazaları</b> (İlk Yardım, Tıbbi Tedavi, Kayıp Gün, Ölüm), <b>⚠️ Ramak Kala</b>, <b>🚧 Tehlike Bildirimi</b>, <b>📋 Diğer Olaylar</b> (maddi hasar, çevre, yangın ve diğer acil durumlar) ve hepsini birlikte gösteren <b>Tümü</b>.</p>
+              <p>Ramak Kala veya Tehlike Bildirimi sekmesinde <b>+ Yeni Kayıt</b> o türle açılır. Kaydettiğiniz kayıt başka bir türdeyse liste kendi sekmesine geçer.</p>
               <p><b>RCA İstatistik</b>: 5 yıllık iş kazası karşılaştırması, OSHA / Avrupa oranları, aylık çalışma saatleri ve dağılımlar.</p>`
           },
           {
@@ -243,7 +247,7 @@
       {
         id: 'rapor', ikon: '📄',
         baslik: 'Rapor ve kapanış',
-        ozet: 'Soruşturma ekibi, Olay Araştırma Raporu (Word), imzalı belge',
+        ozet: 'Soruşturma ekibi, türe göre Word raporu, imzalı belge',
         adimlar: [
           {
             hedef: bolumIcerik('Rapor Bilgileri'),
@@ -263,8 +267,9 @@
             hedef: satir('[data-rapor-word]'),
             hazirla: sekme('kayitlar'),
             baslik: 'Rapor Word',
-            metin: `<p>Satırdaki <b>Rapor Word</b> düğmesi, kaydın <b>Olay Araştırma Raporu</b>'nu Word olarak indirir.</p>
-              <p>Rapor; üst bilgi, genel bilgiler (kıdem işe giriş tarihinden kendiliğinden hesaplanır), olay özeti, fotoğraflar, kronoloji, tanık ifadeleri, 5N1K, mevzuat, faaliyetler ve sonuçtan oluşur.</p>
+            metin: `<p>Satırdaki <b>Rapor Word</b> düğmesi kaydın raporunu Word olarak indirir. Rapor olay türüne göre düzenlenir:</p>
+              <p><b>İş kazası</b> → İş Kazası Araştırma Raporu (kazazede, kıdem, yaralanma, kayıp gün); <b>Ramak Kala</b> → Ramak Kala Olay Raporu ("yaralanma veya hasar oluşmamıştır" notu, gerçekleşseydi olası sonuç); <b>Tehlike Bildirimi</b> → Tehlike Tespit ve Bildirim Raporu ("olay değil, tespit edilen tehlike" notu, bildiren imzası); diğer olaylar → Olay Araştırma Raporu.</p>
+              <p>Rapor; üst bilgi (kayıt durumu dahil), genel bilgiler, olay özeti, fotoğraflar, kronoloji, tanık ifadeleri, 5N1K, mevzuat, faaliyetler ve sonuçtan oluşur.</p>
               <p>Doldurulmamış bölümler başlıklarıyla birlikte hiç yazılmaz, numaralar kaymaz. Sonda hazırlayan, her ekip üyesi ve bölüm yöneticisi için imza alanı bulunur.</p>`
           }
         ]
@@ -273,20 +278,14 @@
       {
         id: 'liste', ikon: '📋',
         baslik: 'Liste, filtre ve satır işlemleri',
-        ozet: 'Arama, hızlı filtreler, Ramak Kala Bildir, Düzenle / Riske Aktar / Sil',
+        ozet: 'Arama, filtreler, Ramak Kala Bildir, Düzenle / Riske Aktar / Sil',
         adimlar: [
           {
-            hedef: dugmeler('aramaKutusu', 'olayTipiFiltre', 'durumFiltre'),
+            hedef: () => ['aramaKutusu', 'olayTipiFiltre', 'durumFiltre'].map(el).filter(e => e && e.offsetParent),
             hazirla: sekme('kayitlar'),
             baslik: 'Arama ve filtreler',
-            metin: `<p>Arama kutusu kayıt no, kişi, bölüm ve olay anlatımında arar.</p>
-              <p>Olay tipi filtresindeki <b>İş Kazaları</b> seçeneği yaralanmalı tiplerin hepsini birlikte getirir.</p>`
-          },
-          {
-            hedef: dugmeler('isKazasiFiltreBtn', 'ramakKalaFiltreBtn', 'tehlikeBildirimFiltreBtn'),
-            hazirla: sekme('kayitlar'),
-            baslik: 'Hızlı filtre düğmeleri',
-            metin: `<p>Tek tıkla yalnızca iş kazalarını, ramak kalaları ya da tehlike bildirimlerini listeler. Aynı düğmeye tekrar basınca filtre kalkar.</p>`
+            metin: `<p>Arama kutusu açık sekmede kayıt no, kişi, bölüm ve olay anlatımında arar.</p>
+              <p>Olay tipi filtresi yalnızca o sekmenin tiplerini gösterir (ör. İş Kazaları'nda İlk Yardım, Tıbbi Tedavi, Kayıp Gün, Ölüm). Ramak Kala ve Tehlike Bildirimi tek tip olduğu için orada bu filtre görünmez, Yaralanma Türü sütunu da gizlenir.</p>`
           },
           {
             hedef: '#ramakKalaBildirBtn',
@@ -334,20 +333,20 @@
             hedef: '#disaAktarBtn',
             hazirla: sekme('kayitlar'),
             baslik: 'Dışa Aktar',
-            metin: `<p>Tüm kayıtları şablonla aynı sütunlarla Excel'e verir; dosya düzeltilip yeniden içe aktarılabilir. Sondaki "Fine-Kinney RP" sütunu yalnızca bilgi içindir.</p>`
+            metin: `<p>Açık sekmedeki kayıtları (Tümü sekmesinde hepsini) şablonla aynı sütunlarla Excel'e verir; arama ve filtreler dikkate alınmaz; dosya düzeltilip yeniden içe aktarılabilir. Sondaki "Fine-Kinney RP" sütunu yalnızca bilgi içindir.</p>`
           },
           {
             hedef: dugmeler('jsonDisaAktarBtn', 'jsonIceAktarBtn'),
             hazirla: sekme('kayitlar'),
             baslik: 'JSON yedekleme',
-            metin: `<p>JSON, kaydın tüm ayrıntısını (fotoğraflar, kronoloji, ekip, faaliyetler) olduğu gibi taşır; yedekleme ve firmalar arası taşıma içindir. Dışa aktarım ekrandaki arama ve filtrelere uyar.</p>
+            metin: `<p>JSON, kaydın tüm ayrıntısını (fotoğraflar, kronoloji, ekip, faaliyetler) olduğu gibi taşır; yedekleme ve firmalar arası taşıma içindir. Dışa aktarım açık sekmeye, arama ve filtrelere uyar.</p>
               <p>İçe aktarımda aynı kayıt ikinci kez yüklenmez; kayıt no'lar korunur. Eski "KazaPaneli" yedek dosyaları da tanınır.</p>`
           },
           {
             hedef: '#listeYazdirBtn',
             hazirla: sekme('kayitlar'),
             baslik: 'Listeyi Yazdır',
-            metin: `<p>Ekrandaki arama ve filtrelere uyan kayıtları yazdırılabilir liste olarak açar.</p>`
+            metin: `<p>Açık sekmede arama ve filtrelere uyan kayıtları yazdırılabilir liste olarak açar; başlık sekmeye göre verilir (ör. "Ramak Kala Listesi").</p>`
           }
         ]
       },
@@ -437,10 +436,10 @@
               <p>Altında bölüme, kazanın olduğu bölüme, kişiye, olay tipine, yaralanma türüne, tehlikeli maddeye göre dağılımlar, aylık trend ve en yüksek Fine-Kinney puanlı 10 olay yer alır.</p>`
           },
           {
-            hedef: '#sekmeKayitlar',
+            hedef: dugmeler('sekmeIsKazasi', 'sekmeRamakKala', 'sekmeTehlike', 'sekmeDiger', 'sekmeTumu'),
             hazirla: sekme('kayitlar'),
             baslik: 'Kayıtlara dönüş',
-            metin: `<p>Kayıt listesine bu sekmeden dönülür. Rehbere sağ üstteki <b>📘 Nasıl Kullanılır</b> düğmesinden her zaman ulaşabilirsiniz.</p>`
+            metin: `<p>Kayıt listesine bu sekmelerden dönülür. Rehbere sağ üstteki <b>📘 Nasıl Kullanılır</b> düğmesinden her zaman ulaşabilirsiniz.</p>`
           }
         ]
       }

@@ -12,6 +12,10 @@
 <link rel="icon" href="../../assets/icons/favicon-32.png">
 <title>İSG Platform - Olay / Kaza Takibi</title>
 <link rel="stylesheet" href="../../assets/style.css">
+<style>
+  .ok-sekme-sayac { font-size: 11px; opacity: .75; font-weight: 400; }
+  table.ok-yaralanmasiz .ok-yaralanma-kol { display: none; }
+</style>
 </head>
 <body>
   <div class="ust-cubuk">
@@ -28,7 +32,11 @@
     <p style="color:#6b7280; font-size:13px; margin-top:-8px;" id="firmaEtiketi"></p>
 
     <div class="sekme-cubugu">
-      <button type="button" id="sekmeKayitlar">Kayıtlar</button>
+      <button type="button" id="sekmeIsKazasi">🩹 İş Kazaları <span class="ok-sekme-sayac"></span></button>
+      <button type="button" id="sekmeRamakKala" class="sekme-seciliDegil">⚠️ Ramak Kala <span class="ok-sekme-sayac"></span></button>
+      <button type="button" id="sekmeTehlike" class="sekme-seciliDegil">🚧 Tehlike Bildirimi <span class="ok-sekme-sayac"></span></button>
+      <button type="button" id="sekmeDiger" class="sekme-seciliDegil">📋 Diğer Olaylar <span class="ok-sekme-sayac"></span></button>
+      <button type="button" id="sekmeTumu" class="sekme-seciliDegil">Tümü <span class="ok-sekme-sayac"></span></button>
       <button type="button" id="sekmeRCA" class="sekme-seciliDegil">RCA İstatistik</button>
     </div>
 
@@ -37,17 +45,12 @@
         <input type="text" id="aramaKutusu" class="arama-kutusu" placeholder="Kayıt no, kişi, bölüm veya açıklamaya göre ara...">
         <div style="display:flex; gap:8px; flex-wrap:wrap;">
           <select id="olayTipiFiltre" style="width:auto; margin:0;">
-            <option value="">Tüm Olay Tipleri</option>
-            <option value="is-kazasi">🩹 İş Kazaları (Yaralanmalı)</option>
-          </select>
+            <option value="">Tüm Olay Tipleri</option>          </select>
           <select id="durumFiltre" style="width:auto; margin:0;">
             <option value="">Tüm Durumlar</option>
             <option>Açık</option>
             <option>Kapalı</option>
           </select>
-          <button type="button" class="ikincil" id="isKazasiFiltreBtn">🩹 İş Kazaları</button>
-          <button type="button" class="ikincil" id="ramakKalaFiltreBtn">⚠️ Ramak Kala</button>
-          <button type="button" class="ikincil" id="tehlikeBildirimFiltreBtn">🚧 Tehlike Bildirimi</button>
           <button type="button" class="birincil" id="ramakKalaBildirBtn">📷 Ramak Kala Bildir</button>
           <button type="button" class="ikincil" id="sablonIndirBtn">Şablon İndir</button>
           <button type="button" class="ikincil" id="iceAktarBtn">İçe Aktar</button>
@@ -66,7 +69,7 @@
       <div class="tablo-scroll">
         <table class="veri-tablosu">
           <thead>
-            <tr><th>Kayıt No</th><th>Olay Tipi</th><th>Tarih</th><th>Çalıştığı Bölüm</th><th>Kişi</th><th>Olay Anlatımı</th><th>Yaralanma Türü</th><th>Fine-Kinney RP</th><th>Fotoğraf</th><th>Durum</th><th>İşlemler</th></tr>
+            <tr><th>Kayıt No</th><th>Olay Tipi</th><th>Tarih</th><th>Çalıştığı Bölüm</th><th>Kişi</th><th>Olay Anlatımı</th><th class="ok-yaralanma-kol">Yaralanma Türü</th><th>Fine-Kinney RP</th><th>Fotoğraf</th><th>Durum</th><th>İşlemler</th></tr>
           </thead>
           <tbody id="tabloGovde"></tbody>
         </table>
@@ -415,10 +418,10 @@
   <script src="model.js?v=7"></script>
   <script src="validation.js?v=2"></script>
   <script src="repository.js"></script>
-  <script src="service.js?v=20261209b"></script>
-  <script src="cikti.js?v=6"></script>
+  <script src="service.js?v=20261209c"></script>
+  <script src="cikti.js?v=20261209c"></script>
   <script src="kiyas-paneli.js?v=2"></script>
-  <script src="ui.js?v=13"></script>
+  <script src="ui.js?v=20261209c"></script>
   <script src="excel-aktar.js?v=4"></script>
   <script src="risk-analizi.js?v=20261202b"></script>
   <script>
@@ -437,7 +440,6 @@
       } else {
         bulutFirmaHazirOlduğunda(aktifFirma.slug, () => {
           document.getElementById('firmaEtiketi').textContent = aktifFirma.ad + ' olay/kaza kayıtları ve kök neden analizi';
-          document.getElementById('olayTipiFiltre').innerHTML += olayTipiSecenekleriHtml('');
           olayKazaSayfasiniBaslat();
           // Kayıp günlü iş kazası sonrası işe dönüş eğitimi İş Planım'a (core/plana-ekle.js).
           if (typeof iseDonusEgitimiPlaniniEsitle === 'function') iseDonusEgitimiPlaniniEsitle();
@@ -448,6 +450,6 @@
 <script>if ('serviceWorker' in navigator) { navigator.serviceWorker.register('../../sw.js'); }</script>
 <script src="../../core/dokumanlar.js?v=20261208a"></script>
 <script src="../../core/rehber.js?v=20261208c"></script>
-<script src="rehber-icerik.js?v=20261209b"></script>
+<script src="rehber-icerik.js?v=20261209c"></script>
 </body>
 </html>

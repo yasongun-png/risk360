@@ -29,6 +29,59 @@ function _okKazaSinifiMetni(k) {
   return 'İş Kazası — ' + temel;
 }
 
+// Kullanıcı isteği: "raporlamayı tüm konuları kapsayacak şekilde yapalım;
+// tehlike bildiriminde bir kişi tehlikeyi görmüştür ama olay yoktur" — rapor
+// başlığı, alan adları, bölüm başlıkları ve imza alanları olay türüne göre
+// değişir. İş kazası raporu eskisi gibi kalır; ramak kala "olmadan atlatılan
+// olay", tehlike bildirimi "olay yok, tespit edilen tehlike" diliyle yazılır.
+function _okRaporProfili(k) {
+  const tip = k.olayTipi;
+  if (OLAY_KISI_ZORUNLU_TIPLERI.includes(tip)) {
+    return {
+      tur: 'is-kazasi', baslik: 'İŞ KAZASI ARAŞTIRMA RAPORU', dosya: 'Is_Kazasi_Raporu',
+      sinifEtiket: 'Kaza Sınıfı', sureEtiket: 'Soruşturma Süresi',
+      yer: 'Kaza Yeri', tarih: 'Kaza Tarihi / Saati', yerBolum: 'Kazanın Olduğu Bölüm',
+      kisi: 'Kazazede', kisiGoster: true, yaralanmaGoster: true,
+      ozet: 'Kazanın Oluş Şekli', potansiyel: 'Daha Ağır Olası Sonuç', foto: 'Kaza Yeri Fotoğrafları',
+      kronoloji: 'Kaza Kronolojisi', analiz: 'Kök Neden Analizi (5N1K)', faaliyet: 'Düzeltici ve Önleyici Faaliyetler',
+      ekip: 'Soruşturma Ekibi Üyesi', not: ''
+    };
+  }
+  if (tip === 'Ramak Kala') {
+    return {
+      tur: 'ramak-kala', baslik: 'RAMAK KALA OLAY RAPORU', dosya: 'Ramak_Kala_Raporu',
+      sinifEtiket: 'Olay Türü', sureEtiket: 'İnceleme Süresi',
+      yer: 'Olay Yeri', tarih: 'Olay Tarihi / Saati', yerBolum: 'Olayın Olduğu Bölüm',
+      kisi: 'Bildiren / Olayı Yaşayan', kisiGoster: false, yaralanmaGoster: false,
+      ozet: 'Olayın Tanımı', potansiyel: 'Gerçekleşseydi Olası Sonuç', foto: 'Olay Yeri Fotoğrafları',
+      kronoloji: 'Olay Kronolojisi', analiz: 'Neden Analizi (5N1K)', faaliyet: 'Alınacak Önlemler',
+      ekip: 'İnceleme Ekibi Üyesi',
+      not: 'Bu olayda yaralanma, meslek hastalığı veya maddi hasar meydana gelmemiştir. Olay, benzer koşullarda bir iş kazasına yol açabileceği için kayıt altına alınmış ve incelenmiştir.'
+    };
+  }
+  if (tip === 'Tehlike Bildirimi') {
+    return {
+      tur: 'tehlike', baslik: 'TEHLİKE TESPİT VE BİLDİRİM RAPORU', dosya: 'Tehlike_Bildirimi_Raporu',
+      sinifEtiket: 'Bildirim Türü', sureEtiket: 'Değerlendirme Süresi',
+      yer: 'Tespit Yeri', tarih: 'Tespit Tarihi / Saati', yerBolum: 'Tehlikenin Bulunduğu Bölüm',
+      kisi: 'Bildiren', kisiGoster: false, yaralanmaGoster: false,
+      ozet: 'Tespit Edilen Tehlike', potansiyel: 'Önlem Alınmazsa Olası Sonuç', foto: 'Tespit Fotoğrafları',
+      kronoloji: 'Yapılan İşlemler', analiz: 'Tehlikenin Kaynağı (5N1K)', faaliyet: 'Alınacak Önlemler',
+      ekip: 'Değerlendirme Ekibi Üyesi',
+      not: 'Bu kayıt bir olay değildir; herhangi bir olay meydana gelmeden çalışan tarafından fark edilip bildirilen bir tehlikedir. Amaç, tehlike bir olaya dönüşmeden gerekli önlemlerin alınmasıdır.'
+    };
+  }
+  return {
+    tur: 'diger', baslik: 'OLAY ARAŞTIRMA RAPORU', dosya: 'Olay_Raporu',
+    sinifEtiket: 'Olay Türü', sureEtiket: 'İnceleme Süresi',
+    yer: 'Olay Yeri', tarih: 'Olay Tarihi / Saati', yerBolum: 'Olayın Olduğu Bölüm',
+    kisi: 'İlgili Kişi', kisiGoster: false, yaralanmaGoster: false,
+    ozet: 'Olayın Tanımı', potansiyel: 'Olası Sonuç', foto: 'Olay Yeri Fotoğrafları',
+    kronoloji: 'Olay Kronolojisi', analiz: 'Neden Analizi (5N1K)', faaliyet: 'Düzeltici ve Önleyici Faaliyetler',
+    ekip: 'İnceleme Ekibi Üyesi', not: ''
+  };
+}
+
 function _okRpRozet(rp) {
   if (rp == null) return '-';
   if (rp < 20) return `Düşük (${rp})`;
@@ -228,47 +281,71 @@ async function kazaRaporuWordOlustur(id) {
     })) })]
   })] : [];
 
+  const p = _okRaporProfili(k);
+  // Yaralanmasız türlerde kişi/yaralanma satırları yalnızca doluysa yazılır
+  // (ör. ramak kalada bildiren kişi; tehlike bildiriminde mağdur olmaz).
+  const kisiSatiri = p.kisiGoster
+    ? [_okWordIkiliSatir(p.kisi, magdur, 'Görevi / Kıdemi', gorevKidem)]
+    : (k.adSoyad || k.gorev ? [_okWordIkiliSatir(p.kisi, k.adSoyad, 'Görevi', k.gorev)] : []);
+  const yaralanmaSatiri = (p.yaralanmaGoster || k.yaralanmaTuru || k.yaralananUzuv)
+    ? [_okWordIkiliSatir('Yaralanma Türü', k.yaralanmaTuru, 'Yaralanan Bölge', k.yaralananUzuv)] : [];
+  const kayipGunSatiri = (p.yaralanmaGoster || k.kayipGun) ? [_okWordTekliSatir('Kayıp Gün', k.kayipGun ?? '')] : [];
+  const tehlikeliMaddeSatiri = (k.tehlikeliMadde || k.tanikSayisi != null)
+    ? [_okWordIkiliSatir('Tehlikeli Madde / Ekipman', k.tehlikeliMadde, 'Tanık Sayısı', k.tanikSayisi ?? '')] : [];
+
   const bolumler = [
     { baslik: 'Genel Bilgiler', doluMu: true, docx: [new docx.Table({
       width: { size: 100, type: docx.WidthType.PERCENTAGE },
       rows: [
         _okWordTekliSatir('İşyeri', firma ? firma.ad : ''),
-        _okWordIkiliSatir('Kaza Yeri', k.kazaYeri, 'Kaza Tarihi / Saati', [gunAyYil(k.kazaTarihi), k.kazaSaati].filter(Boolean).join(' – ')),
-        _okWordIkiliSatir('Çalıştığı Bölüm', k.bolum, 'Kazanın Olduğu Bölüm', k.kazaBolumu),
-        _okWordIkiliSatir('Mağdur', magdur, 'Görevi / Kıdemi', gorevKidem),
-        _okWordIkiliSatir('Tehlikeli Madde', k.tehlikeliMadde, 'Tanık Sayısı', k.tanikSayisi ?? ''),
-        ...((OLAY_KISI_ZORUNLU_TIPLERI.includes(k.olayTipi) || k.yaralanmaTuru || k.yaralananUzuv) ? [_okWordIkiliSatir('Yaralanma Türü', k.yaralanmaTuru, 'Yaralanan Bölge', k.yaralananUzuv)] : []),
-        _okWordTekliSatir('Kayıp Gün', k.kayipGun ?? ''),
+        _okWordIkiliSatir(p.yer, k.kazaYeri, p.tarih, [gunAyYil(k.kazaTarihi), k.kazaSaati].filter(Boolean).join(' – ')),
+        _okWordIkiliSatir(p.kisiGoster ? 'Çalıştığı Bölüm' : 'Bölüm', k.bolum, p.yerBolum, k.kazaBolumu),
+        ...(k.isTanimi ? [_okWordTekliSatir('Yapılan İş', k.isTanimi)] : []),
+        ...kisiSatiri,
+        ...tehlikeliMaddeSatiri,
+        ...yaralanmaSatiri,
+        ...kayipGunSatiri,
         ...((k.fkO && k.fkF && k.fkS) ? [_okWordTekliSatir('Fine-Kinney (O/F/Ş/RP)', `O: ${k.fkO}  F: ${k.fkF}  Ş: ${k.fkS}  RP: ${_okRpRozet(fkRP)}`)] : [])
       ]
     })] },
-    { baslik: 'Olay Özeti', doluMu: true, docx: [
+    { baslik: p.ozet, doluMu: true, docx: [
+      ...(p.not ? [new docx.Paragraph({ children: [new docx.TextRun({ text: p.not, italics: true, size: 18 })], spacing: { after: 120 } })] : []),
       _okWordMetinKutusu(k.aciklama),
-      ...(k.potansiyelSonuc ? [_okWordBaslik('Potansiyel Sonuç'), _okWordMetinKutusu(k.potansiyelSonuc)] : [])
+      ...(k.potansiyelSonuc ? [_okWordBaslik(p.potansiyel), _okWordMetinKutusu(k.potansiyelSonuc)] : [])
     ] },
-    { baslik: 'Olay Yeri Fotoğrafları', doluMu: fotolar.length > 0, docx: fotoDocx },
-    { baslik: 'Olay Kronolojisi', doluMu: kronoloji.length > 0, docx: kronolojiDocx },
+    { baslik: p.foto, doluMu: fotolar.length > 0, docx: fotoDocx },
+    { baslik: p.kronoloji, doluMu: kronoloji.length > 0, docx: kronolojiDocx },
     { baslik: 'Tanık İfadeleri', doluMu: tanikIfadeleri.length > 0, docx: tanikDocx },
-    { baslik: '5N1K Analizi', doluMu: analiz5n1kDoluMu, docx: analiz5n1kDocx },
+    { baslik: p.analiz, doluMu: analiz5n1kDoluMu, docx: analiz5n1kDocx },
     { baslik: 'İlgili Mevzuat', doluMu: mevzuatSatirlari.length > 0, docx: mevzuatDocx },
-    { baslik: 'Yapılacak Faaliyetler', doluMu: aksiyonlar.length > 0, docx: aksiyonDocx },
+    { baslik: p.faaliyet, doluMu: aksiyonlar.length > 0, docx: aksiyonDocx },
     { baslik: 'Sonuç ve Değerlendirme', doluMu: !!k.sonucDegerlendirme, docx: [_okWordMetinKutusu(k.sonucDegerlendirme)] }
   ];
 
+  const sure = [gunAyYil(k.sorusturmaBaslangic), gunAyYil(k.sorusturmaBitis)].filter(Boolean).join(' – ');
+  const durumMetni = k.durum === 'Kapalı' ? ('Kapalı' + (k.kapanisTarihi ? ' (' + gunAyYil(k.kapanisTarihi) + ')' : '')) : (k.durum || 'Açık');
   const ustBilgiTablosu = new docx.Table({
     width: { size: 100, type: docx.WidthType.PERCENTAGE },
     rows: [
       _okWordIkiliSatir('Rapor No', k.kayitNo, 'Rapor Tarihi', bugun),
-      _okWordTekliSatir('Hazırlayan', [k.hazirlayanAdi, k.hazirlayanUnvan].filter(Boolean).join(' – ')),
-      _okWordIkiliSatir('Kaza Sınıfı', _okKazaSinifiMetni(k), 'Soruşturma Süresi', [gunAyYil(k.sorusturmaBaslangic), gunAyYil(k.sorusturmaBitis)].filter(Boolean).join(' – '))
+      _okWordIkiliSatir('Hazırlayan', [k.hazirlayanAdi, k.hazirlayanUnvan].filter(Boolean).join(' – '), 'Kayıt Durumu', durumMetni),
+      _okWordIkiliSatir(p.sinifEtiket, p.tur === 'is-kazasi' ? _okKazaSinifiMetni(k) : (k.kazaSinifi || k.olayTipi), p.sureEtiket, sure)
     ]
   });
 
   // Her ekip üyesine ayrı imza alanı; satır başına 3 imza, sığmayan alt satıra iner.
+  // İş kazasında ekip yoksa boş bir ekip imzası bırakılır (soruşturma ekip
+  // işidir); bildirimlerde boş ekip alanı yerine bildiren kişinin imzası gelir.
   const ekipUyeleri = olayEkipUyeleriniGetir(k);
+  const ekipImzalari = ekipUyeleri.length
+    ? ekipUyeleri.map(u => [u.adSoyad, u.unvan || p.ekip])
+    : (p.tur === 'is-kazasi' ? [['', p.ekip]] : []);
+  const bildirenImzasi = (p.tur === 'ramak-kala' || p.tur === 'tehlike') && k.adSoyad && !/^İsimsiz/i.test(k.adSoyad)
+    ? [[k.adSoyad, 'Bildiren']] : [];
   const imzalar = [
-    [k.hazirlayanAdi, k.hazirlayanUnvan || 'Hazırlayan'],
-    ...(ekipUyeleri.length ? ekipUyeleri.map(u => [u.adSoyad, u.unvan || 'Soruşturma Ekibi Üyesi']) : [['', 'Soruşturma Ekibi Üyesi']]),
+    ...bildirenImzasi,
+    [k.hazirlayanAdi, k.hazirlayanUnvan || (p.tur === 'tehlike' ? 'Değerlendiren' : 'Hazırlayan')],
+    ...ekipImzalari,
     [k.onaylayanAdi, k.onaylayanUnvan || 'Bölüm Yöneticisi']
   ];
   const imzaHucreGenisligi = { size: 33, type: docx.WidthType.PERCENTAGE };
@@ -291,7 +368,7 @@ async function kazaRaporuWordOlustur(id) {
   });
 
   const cocuklar = [
-    new docx.Paragraph({ alignment: docx.AlignmentType.CENTER, children: [new docx.TextRun({ text: 'OLAY ARAŞTIRMA RAPORU', bold: true, size: 32 })], spacing: { after: 300 } }),
+    new docx.Paragraph({ alignment: docx.AlignmentType.CENTER, children: [new docx.TextRun({ text: p.baslik, bold: true, size: 32 })], spacing: { after: 300 } }),
     ustBilgiTablosu,
     new docx.Paragraph({ text: '', spacing: { after: 200 } }),
     ..._okWordBolumleriBirlestir(bolumler),
@@ -315,5 +392,5 @@ async function kazaRaporuWordOlustur(id) {
   });
 
   const blob = await docx.Packer.toBlob(doc);
-  saveAs(blob, `Olay_Raporu_${(k.kayitNo || id).replace(/[\\/]/g, '-')}.docx`);
+  saveAs(blob, `${p.dosya}_${(k.kayitNo || id).replace(/[\\/]/g, '-')}.docx`);
 }

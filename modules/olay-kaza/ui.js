@@ -1,6 +1,21 @@
 // Olay/Kaza ekranının DOM işlemleri.
 
 let _okGorunum = 'kayitlar';
+// Kullanıcı isteği: "iş kazaları ayrı dursun, ramak kala ayrı, tehlike
+// bildirimi ayrı" — kayıt listesi olay tipine göre sekmelere bölündü.
+// Kayıt verisi/istatistikler değişmez; yalnızca liste süzülür.
+let _okKategori = 'is-kazasi';
+const _OK_BILDIRIM_TIPLERI = ['Ramak Kala', 'Tehlike Bildirimi'];
+const OK_KATEGORILER = {
+  'is-kazasi': { ad: 'İş Kazaları', sekme: 'sekmeIsKazasi', suzgec: t => OLAY_KISI_ZORUNLU_TIPLERI.includes(t), bos: 'Kayıtlı iş kazası yok.' },
+  'ramak-kala': { ad: 'Ramak Kala', sekme: 'sekmeRamakKala', suzgec: t => t === 'Ramak Kala', varsayilanTip: 'Ramak Kala', bos: 'Kayıtlı ramak kala bildirimi yok.' },
+  'tehlike': { ad: 'Tehlike Bildirimi', sekme: 'sekmeTehlike', suzgec: t => t === 'Tehlike Bildirimi', varsayilanTip: 'Tehlike Bildirimi', bos: 'Kayıtlı tehlike bildirimi yok.' },
+  'diger': { ad: 'Diğer Olaylar', sekme: 'sekmeDiger', suzgec: t => !OLAY_KISI_ZORUNLU_TIPLERI.includes(t) && !_OK_BILDIRIM_TIPLERI.includes(t), bos: 'Kayıtlı başka olay (maddi hasar, çevre, acil durum) yok.' },
+  'tumu': { ad: 'Tümü', sekme: 'sekmeTumu', suzgec: null, bos: 'Eşleşen kayıt bulunamadı.' }
+};
+function okKategoriBul(tip) {
+  return Object.keys(OK_KATEGORILER).find(k => k !== 'tumu' && OK_KATEGORILER[k].suzgec(tip)) || 'diger';
+}
 let _duzenlenenKayitId = null;
 let _aksiyonTaslak = [];
 let _kronolojiTaslak = [];
@@ -128,7 +143,9 @@ function _olayBelgeOnizlemeCiz() {
 }
 
 function olayKazaSayfasiniBaslat() {
-  document.getElementById('sekmeKayitlar').addEventListener('click', () => gorunumDegistir('kayitlar'));
+  Object.keys(OK_KATEGORILER).forEach(kat => {
+    document.getElementById(OK_KATEGORILER[kat].sekme).addEventListener('click', () => okKategoriSec(kat));
+  });
   document.getElementById('sekmeRCA').addEventListener('click', () => gorunumDegistir('rca'));
 
   document.getElementById('okBelgeAlani').innerHTML = belgeYukleyiciHtml('okBelge', 'İmzalı Olay Araştırma Raporu');
@@ -161,18 +178,8 @@ function olayKazaSayfasiniBaslat() {
     }
   });
   document.getElementById('aramaKutusu').addEventListener('input', e => kayitlariCiz(e.target.value));
-  document.getElementById('olayTipiFiltre').addEventListener('change', () => {
-    kayitlariCiz(document.getElementById('aramaKutusu').value);
-    _okHizliTipButonDurumunuGuncelle();
-  });
+  document.getElementById('olayTipiFiltre').addEventListener('change', () => kayitlariCiz(document.getElementById('aramaKutusu').value));
   document.getElementById('durumFiltre').addEventListener('change', () => kayitlariCiz(document.getElementById('aramaKutusu').value));
-  // Ramak Kala / Tehlike Bildirimi / İş Kazaları listelerine tek tıkla
-  // ulaşmak için (kullanıcı isteği) — "Olay Tipi" dropdown'ını o değere
-  // ayarlayıp aynı filtrelemeyi tetikler; zaten seçiliyse tekrar tıklamak
-  // filtreyi kaldırır.
-  document.getElementById('isKazasiFiltreBtn').addEventListener('click', () => _okHizliTipFiltreUygula('is-kazasi'));
-  document.getElementById('ramakKalaFiltreBtn').addEventListener('click', () => _okHizliTipFiltreUygula('Ramak Kala'));
-  document.getElementById('tehlikeBildirimFiltreBtn').addEventListener('click', () => _okHizliTipFiltreUygula('Tehlike Bildirimi'));
   // Sahadaki barkodu okutunca açılan AYNI sayfa (ramak-kala-bildir.html) —
   // kullanıcı isteği: ofisten/masabaşından da aynı basit formla bildirim
   // girilebilsin, tam kaza formunu doldurmaya gerek kalmasın. Yeni sekmede
@@ -214,14 +221,12 @@ function olayKazaSayfasiniBaslat() {
     olaySablonIndir();
   });
   document.getElementById('disaAktarBtn').addEventListener('click', () => {
-    olayExcelDisaAktar(olayKayitlariniGetir('', {}));
+    // Açık sekmenin kayıtları (filtre/arama hariç); "Tümü" sekmesinde hepsi.
+    olayExcelDisaAktar(olayKayitlariniGetir('', { tipSuzgeci: OK_KATEGORILER[_okKategori].suzgec }));
   });
   document.getElementById('listeYazdirBtn').addEventListener('click', () => {
-    const filtreler = {
-      olayTipi: _okOlayTipiFiltreDegeri(),
-      durum: document.getElementById('durumFiltre').value
-    };
-    raporListesiYazdir('Olay / Kaza Kayıtları', '', OLAY_EXPORT_KOLONLARI, olayKayitlariniGetir(document.getElementById('aramaKutusu').value, filtreler));
+    const baslik = _okKategori === 'tumu' ? 'Olay / Kaza Kayıtları' : OK_KATEGORILER[_okKategori].ad + ' Listesi';
+    raporListesiYazdir(baslik, '', OLAY_EXPORT_KOLONLARI, olayKayitlariniGetir(document.getElementById('aramaKutusu').value, _okFiltreler()));
   });
   document.getElementById('iceAktarBtn').addEventListener('click', () => document.getElementById('iceAktarDosya').click());
   document.getElementById('iceAktarDosya').addEventListener('change', e => {
@@ -235,11 +240,7 @@ function olayKazaSayfasiniBaslat() {
   });
 
   document.getElementById('jsonDisaAktarBtn').addEventListener('click', () => {
-    const filtreler = {
-      olayTipi: _okOlayTipiFiltreDegeri(),
-      durum: document.getElementById('durumFiltre').value
-    };
-    const veri = olayKayitlariniJsonaAktar(document.getElementById('aramaKutusu').value, filtreler);
+    const veri = olayKayitlariniJsonaAktar(document.getElementById('aramaKutusu').value, _okFiltreler());
     _jsonDosyaOlarakIndir(veri, 'olay_kaza_kayitlari.json');
   });
   document.getElementById('formAyarlariBtn').addEventListener('click', () => formAyarlariModalAc('olay-kaza', 'Olay / Kaza Takibi'));
@@ -311,38 +312,67 @@ const OLAY_EXPORT_KOLONLARI = [
 
 function gorunumDegistir(gorunum) {
   _okGorunum = gorunum;
-  document.getElementById('sekmeKayitlar').classList.toggle('sekme-seciliDegil', gorunum !== 'kayitlar');
+  Object.keys(OK_KATEGORILER).forEach(kat => {
+    document.getElementById(OK_KATEGORILER[kat].sekme).classList.toggle('sekme-seciliDegil', gorunum !== 'kayitlar' || kat !== _okKategori);
+  });
   document.getElementById('sekmeRCA').classList.toggle('sekme-seciliDegil', gorunum !== 'rca');
   document.getElementById('bolum-kayitlar').style.display = gorunum === 'kayitlar' ? '' : 'none';
   document.getElementById('bolum-rca').style.display = gorunum === 'rca' ? '' : 'none';
 
-  if (gorunum === 'kayitlar') kayitlariCiz('');
-  else rcaOzetiCiz();
+  if (gorunum === 'kayitlar') {
+    _okTipFiltresiniHazirla();
+    kayitlariCiz(document.getElementById('aramaKutusu').value);
+  } else rcaOzetiCiz();
 }
 
 // ==================== KAYITLAR ====================
 
-function _okHizliTipFiltreUygula(tip) {
+function okKategoriSec(kat) {
+  if (!OK_KATEGORILER[kat]) return;
+  _okKategori = kat;
+  gorunumDegistir('kayitlar');
+}
+
+// Olay Tipi açılır listesi sekmeye göre daraltılır: İş Kazaları'nda yaralanma
+// tipleri, Diğer'de hasar/çevre/acil durum tipleri, Tümü'nde gruplu tam liste;
+// Ramak Kala ve Tehlike Bildirimi tek tip olduğundan liste gizlenir.
+function _okTipFiltresiniHazirla() {
   const secim = document.getElementById('olayTipiFiltre');
-  secim.value = secim.value === tip ? '' : tip;
-  kayitlariCiz(document.getElementById('aramaKutusu').value);
-  _okHizliTipButonDurumunuGuncelle();
+  const onceki = secim.value;
+  const kac = s => String(s).replace(/[&<>"]/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[m]));
+  let html = '<option value="">Tüm Olay Tipleri</option>';
+  if (_okKategori === 'tumu') {
+    html += olayTipiSecenekleriHtml('');
+  } else {
+    const suzgec = OK_KATEGORILER[_okKategori].suzgec;
+    const tipler = OLAY_TIPLERI.filter(suzgec);
+    olayKayitlariTumunuGetir().forEach(k => { if (k.olayTipi && suzgec(k.olayTipi) && !tipler.includes(k.olayTipi)) tipler.push(k.olayTipi); });
+    html += tipler.map(t => `<option value="${kac(t)}">${kac(olayTipiEtiketi(t))}</option>`).join('');
+  }
+  secim.innerHTML = html;
+  secim.value = [...secim.options].some(o => o.value === onceki) ? onceki : '';
+  secim.style.display = (_okKategori === 'ramak-kala' || _okKategori === 'tehlike') ? 'none' : '';
 }
 
-function _okHizliTipButonDurumunuGuncelle() {
-  const secilen = document.getElementById('olayTipiFiltre').value;
-  document.getElementById('isKazasiFiltreBtn').classList.toggle('filtre-aktif', secilen === 'is-kazasi');
-  document.getElementById('ramakKalaFiltreBtn').classList.toggle('filtre-aktif', secilen === 'Ramak Kala');
-  document.getElementById('tehlikeBildirimFiltreBtn').classList.toggle('filtre-aktif', secilen === 'Tehlike Bildirimi');
+function _okFiltreler() {
+  return {
+    olayTipi: document.getElementById('olayTipiFiltre').value,
+    durum: document.getElementById('durumFiltre').value,
+    tipSuzgeci: OK_KATEGORILER[_okKategori].suzgec
+  };
 }
 
-// "İş Kazaları" dropdown seçeneği tek bir olayTipi değil, yaralanma içeren
-// tüm tipleri (İlk Yardım, Tıbbi Tedavi, LTI, DART, Ölüm — bkz. model.js
-// OLAY_KISI_ZORUNLU_TIPLERI) birden kapsar; bu yüzden filtreler.olayTipi'ye
-// geçmeden önce dizi olarak açılır (service.js buna göre güncellendi).
-function _okOlayTipiFiltreDegeri() {
-  const secilen = document.getElementById('olayTipiFiltre').value;
-  return secilen === 'is-kazasi' ? OLAY_KISI_ZORUNLU_TIPLERI : secilen;
+function _okSekmeSayilariniCiz() {
+  const tumu = olayKayitlariTumunuGetir();
+  Object.keys(OK_KATEGORILER).forEach(kat => {
+    const s = OK_KATEGORILER[kat].suzgec;
+    const adet = s ? tumu.filter(k => s(k.olayTipi)).length : tumu.length;
+    const acik = (s ? tumu.filter(k => s(k.olayTipi)) : tumu).filter(k => k.durum !== 'Kapalı').length;
+    const btn = document.getElementById(OK_KATEGORILER[kat].sekme);
+    const sayac = btn.querySelector('.ok-sekme-sayac');
+    if (sayac) sayac.textContent = adet ? `(${adet})` : '';
+    btn.title = adet ? `${adet} kayıt, ${acik} açık` : 'Kayıt yok';
+  });
 }
 
 // Ramak Kala / Tehlike Bildirimi kayıtları artık barkod ile giriş
@@ -365,16 +395,18 @@ function _okAciklamaHucresiUret(k) {
 function kayitlariCiz(aramaMetni) {
   const govde = document.getElementById('tabloGovde');
   const bosDurum = document.getElementById('bosDurum');
-  const filtreler = {
-    olayTipi: _okOlayTipiFiltreDegeri(),
-    durum: document.getElementById('durumFiltre').value
-  };
+  const filtreler = _okFiltreler();
   const kayitlar = olayKayitlariniGetir(aramaMetni, filtreler);
+  _okSekmeSayilariniCiz();
+  // Ramak Kala / Tehlike Bildirimi'nde yaralanma olmaz — sütun gizlenir.
+  const yaralanmasiz = _okKategori === 'ramak-kala' || _okKategori === 'tehlike';
+  const tablo = govde.closest('table');
+  if (tablo) tablo.classList.toggle('ok-yaralanmasiz', yaralanmasiz);
 
   govde.innerHTML = '';
   if (kayitlar.length === 0) {
     bosDurum.classList.add('gorunur');
-    bosDurum.textContent = 'Eşleşen kayıt bulunamadı.';
+    bosDurum.textContent = (aramaMetni || filtreler.olayTipi || filtreler.durum) ? 'Eşleşen kayıt bulunamadı.' : OK_KATEGORILER[_okKategori].bos;
     return;
   }
   bosDurum.classList.remove('gorunur');
@@ -392,7 +424,7 @@ function kayitlariCiz(aramaMetni) {
       <td>${_okKacir(k.bolum)}</td>
       <td>${_okKacir(k.adSoyad)}${k.personelFirmaId ? ' <span style="font-size:11px; color:var(--metin-soluk);">(' + _okKacir(_digerFirmaAdiGetir(k.personelFirmaId)) + ')</span>' : ''}</td>
       <td>${_okAciklamaHucresiUret(k)}</td>
-      <td>${_okKacir(k.yaralanmaTuru) || '-'}</td>
+      <td class="ok-yaralanma-kol">${_okKacir(k.yaralanmaTuru) || '-'}</td>
       <td>${k.fkRP !== null ? k.fkRP : '-'}</td>
       <td>${fotoHucresi}</td>
       <td><span class="genel-rozet rozet-${okRozetSinifAdi(k.durum)}">${_okKacir(k.durum)}</span></td>
@@ -820,6 +852,10 @@ function kayitModalAc(kayitHam) {
   // Temel bilgiler
   document.getElementById('temelKayitNo').value = kayit ? (kayit.kayitNo || '') : '';
   document.getElementById('temelOlayTipi').innerHTML = '<option value="">— Seçiniz —</option>' + olayTipiSecenekleriHtml(kayit ? kayit.olayTipi : '');
+  // Ramak Kala / Tehlike Bildirimi sekmesinde "+ Yeni Kayıt" o tiple açılır.
+  if (!kayit && OK_KATEGORILER[_okKategori] && OK_KATEGORILER[_okKategori].varsayilanTip && _okGorunum === 'kayitlar') {
+    document.getElementById('temelOlayTipi').value = OK_KATEGORILER[_okKategori].varsayilanTip;
+  }
   _okKisiBolumleriniGuncelle();
   document.getElementById('temelKazaTarihi').value = kayit ? kayit.kazaTarihi : '';
   document.getElementById('temelKazaSaati').value = kayit ? kayit.kazaSaati : '';
@@ -1002,7 +1038,11 @@ async function formGonderildi(e) {
   }
 
   kayitModalKapat();
-  kayitlariCiz(document.getElementById('aramaKutusu').value);
+  // Kaydedilen kayıt açık sekmede görünmüyorsa kendi sekmesine geçilir
+  // (ör. İş Kazaları sekmesinden Ramak Kala kaydı girildiyse).
+  const hedefKat = okKategoriBul(veriler.olayTipi);
+  if (_okKategori !== 'tumu' && hedefKat !== _okKategori) okKategoriSec(hedefKat);
+  else kayitlariCiz(document.getElementById('aramaKutusu').value);
 
   if (sonuc.uyarilar && sonuc.uyarilar.length) {
     alert('Kayıt kaydedildi, ancak şu aktarımlar tamamlanamadı:\n\n' + sonuc.uyarilar.join('\n'));

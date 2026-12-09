@@ -12,6 +12,10 @@ function olayKayitlariniGetir(aramaMetni, filtreler) {
   // fazla tipi (İlk Yardım, Tıbbi Tedavi, LTI, DART, Ölüm) birden kapsar —
   // bkz. ui.js _okOlayTipiFiltreDegeri).
   if (f.olayTipi) liste = liste.filter(k => Array.isArray(f.olayTipi) ? f.olayTipi.includes(k.olayTipi) : k.olayTipi === f.olayTipi);
+  // Sekme (İş Kazaları / Ramak Kala / Tehlike Bildirimi / Diğer) süzgeci —
+  // bkz. ui.js OK_KATEGORILER; "Diğer" tanımsız tipleri de kapsadığı için
+  // dizi değil fonksiyon olarak gelir.
+  if (typeof f.tipSuzgeci === 'function') liste = liste.filter(k => f.tipSuzgeci(k.olayTipi));
   if (f.durum) liste = liste.filter(k => k.durum === f.durum);
   if (f.bolum) liste = liste.filter(k => k.bolum === f.bolum);
 
