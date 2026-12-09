@@ -187,31 +187,67 @@ async function bolumYenidenAdlandir(eskiAd, yeniAd, birlestir) {
 
 // Kullanıcı isteği: "bölümler arasında risk taşınabilsin" -- listede
 // seçilen birden çok riski tek seferde başka bir bölüme taşır.
-async function riskTopluTasi(idler, yeniBolum) {
+// Kullanıcı isteği (2026-12-09): "burada başka bir yıla da taşıma olsun".
+// hedefYil verilir ve riskin yılından farklıysa risk o değerlendirme yılına
+// geçer: hedef yılda yeni Risk No alır (numara çakışmasın), inceleme onayı
+// sıfırlanır (yeni yılda incelenecek olur). Konu hedef yılda yoksa aynı adla
+// (kaynak konunun müdürlüğüyle) açılır.
+function _riskHedefYilKonusunuHazirla(bolum, hedefYil, kaynakYil) {
+  if (_yilBolumleri(hedefYil).some(b => b.ad === bolum)) return;
+  bolumEkleRepo(bolumOlustur({ ad: bolum, yil: hedefYil, mudurluk: riskKonuMudurlugu(bolum, kaynakYil) || '' }));
+}
+
+async function riskTopluTasi(idler, yeniBolum, hedefYil) {
   const bolum = (yeniBolum || '').trim();
   if (!bolum) return { basarili: false, hata: 'Hedef konu seçilmedi.' };
   if (!idler || !idler.length) return { basarili: false, hata: 'Taşınacak risk seçilmedi.' };
-  const sonuc = await riskBolumTopluGuncelleRepo(idler, bolum);
+  const yil = Number(hedefYil);
+  if (!riskYilGecerliMi(yil)) {
+    const sonuc = await riskBolumTopluGuncelleRepo(idler, bolum);
+    if (!sonuc.basarili) return { basarili: false, hata: 'Bulut yazımı başarısız oldu.' };
+    return { basarili: true, tasinan: sonuc.sayac };
+  }
+  const idSeti = new Set(idler);
+  const liste = riskTumunuGetir();
+  const kaynakYil = (liste.find(r => idSeti.has(r.id)) || {}).yil;
+  _riskHedefYilKonusunuHazirla(bolum, yil, riskYili({ yil: kaynakYil }));
+  let sayac = 0;
+  const yeniListe = [];
+  liste.forEach(r => {
+    if (!idSeti.has(r.id)) { yeniListe.push(r); return; }
+    sayac++;
+    if (riskYili(r) === yil) { yeniListe.push(Object.assign({}, r, { bolum })); return; }
+    const riskNo = sonrakiRiskNoUret(bolum, liste.filter(x => !idSeti.has(x.id)).concat(yeniListe.filter(x => idSeti.has(x.id))), yil);
+    yeniListe.push(Object.assign({}, r, { bolum, yil, riskNo, inceleme: null }));
+  });
+  if (!sayac) return { basarili: true, tasinan: 0 };
+  const sonuc = await yazVeSonucuGetir(tenantAnahtar('risk_kayitlari'), yeniListe);
   if (!sonuc.basarili) return { basarili: false, hata: 'Bulut yazımı başarısız oldu.' };
-  return { basarili: true, tasinan: sonuc.sayac };
+  return { basarili: true, tasinan: sayac };
 }
 
 // Kullanıcı isteği: "kopyalama, diğer konuya da ekleme" -- seçilen riskler
 // hedef konuya yeni kayıt olarak (yeni id ve hedef konunun Risk No'suyla)
 // eklenir; asıllar yerinde kalır. Harita konumu kopyalanmaz (aynı noktada iki
 // işaret olmasın).
-async function riskTopluKopyala(idler, yeniBolum) {
+async function riskTopluKopyala(idler, yeniBolum, hedefYil) {
   const bolum = (yeniBolum || '').trim();
   if (!bolum) return { basarili: false, hata: 'Hedef konu seçilmedi.' };
   if (!idler || !idler.length) return { basarili: false, hata: 'Kopyalanacak risk seçilmedi.' };
   const mevcut = riskTumunuGetir();
   const idSeti = new Set(idler);
+  const yil = Number(hedefYil);
+  const yilVar = riskYilGecerliMi(yil);
+  const kaynaklar = mevcut.filter(r => idSeti.has(r.id));
+  if (yilVar && kaynaklar.length) _riskHedefYilKonusunuHazirla(bolum, yil, riskYili(kaynaklar[0]));
   const kopyalar = [];
-  mevcut.filter(r => idSeti.has(r.id)).forEach(r => {
-    const riskNo = sonrakiRiskNoUret(bolum, mevcut.concat(kopyalar), riskYili(r));
+  kaynaklar.forEach(r => {
+    const baskaYil = yilVar && yil !== riskYili(r);
+    const hedef = baskaYil ? yil : riskYili(r);
+    const riskNo = sonrakiRiskNoUret(bolum, mevcut.concat(kopyalar), hedef);
     kopyalar.push(riskKaydiOlustur(Object.assign({}, r, {
       id: '', riskNo, bolum, olusturmaTarihi: '', haritaTesisId: '', haritaX: '', haritaY: ''
-    })));
+    }, baskaYil ? { yil: hedef, inceleme: null } : {})));
   });
   const sonuc = await riskKayitlariTopluEkleRepo(kopyalar);
   if (!sonuc.basarili) return { basarili: false, hata: 'Bulut yazımı başarısız oldu.' };

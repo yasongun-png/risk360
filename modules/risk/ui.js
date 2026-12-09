@@ -276,12 +276,9 @@ function riskSayfasiniBaslat() {
       if (!secililer.length) { alert(`"${acikKonu}" konusunda risk kaydı yok.`); return; }
       aciklama = `"${acikKonu}" konusundaki tüm maddeler (${secililer.length} risk kaydı).`;
     }
-    _riskTasinacakIdler = secililer;
-    document.getElementById('topluTasiSayisi').textContent = aciklama;
-    document.getElementById('topluTasiBolum').innerHTML = bolumleriGetir().filter(b => b.ad !== acikKonu).map(b => `<option value="${_riskKacir(b.ad)}">${_riskKacir(b.ad)}</option>`).join('');
-    document.getElementById('topluTasiIslem').value = 'tasi';
-    document.getElementById('topluTasiKatman').classList.add('acik');
+    riskTasiPenceresiniAc(secililer, aciklama, riskAktifYil(), acikKonu);
   });
+  document.getElementById('topluTasiYil').addEventListener('change', _riskTasiKonulariDoldur);
   // Kullanıcı isteği (2026-11-20): işaretli (yoksa listede görünen tüm)
   // risklerin Bölüm alanını tek seferde değiştir.
   document.getElementById('topluBolumBtn').addEventListener('click', async () => {
@@ -320,9 +317,11 @@ function riskSayfasiniBaslat() {
     const kopyala = document.getElementById('topluTasiIslem').value === 'kopyala';
     const dugme = document.getElementById('topluTasiOnaylaBtn');
     dugme.disabled = true;
+    const hedefYil = Number(document.getElementById('topluTasiYil').value);
+    const yilMetni = hedefYil !== _riskTasiKaynak.yil ? ` (${hedefYil} değerlendirmesi)` : '';
     let sonuc;
     try {
-      sonuc = kopyala ? await riskTopluKopyala(_riskTasinacakIdler, yeniBolum) : await riskTopluTasi(_riskTasinacakIdler, yeniBolum);
+      sonuc = kopyala ? await riskTopluKopyala(_riskTasinacakIdler, yeniBolum, hedefYil) : await riskTopluTasi(_riskTasinacakIdler, yeniBolum, hedefYil);
     } finally {
       dugme.disabled = false;
     }
@@ -330,8 +329,9 @@ function riskSayfasiniBaslat() {
     document.getElementById('topluTasiKatman').classList.remove('acik');
     document.getElementById('tumunuSecCheckbox').checked = false;
     alert(kopyala
-      ? `${sonuc.kopyalanan} risk kaydı "${yeniBolum}" konusuna kopyalandı (asılları yerinde duruyor).`
-      : `${sonuc.tasinan} risk kaydı "${yeniBolum}" konusuna taşındı.`);
+      ? `${sonuc.kopyalanan} risk kaydı "${yeniBolum}"${yilMetni} konusuna kopyalandı (asılları yerinde duruyor).`
+      : `${sonuc.tasinan} risk kaydı "${yeniBolum}"${yilMetni} konusuna taşındı.`);
+    if (typeof _riskYilCubuguCiz === 'function') _riskYilCubuguCiz();
     _bolumFiltreDoldur();
     kayitlariCiz(document.getElementById('aramaKutusu').value);
     // Günlük İnceleme kartından açıldıysa günlük liste de güncellensin (bkz. inceleme.js).
@@ -619,6 +619,38 @@ function _riskTerminOku() {
   const deger = riskTerminBirlestir(document.getElementById('terminTur').value, document.getElementById('terminTarih').value, document.getElementById('terminMetin').value);
   document.getElementById('termin').value = deger;
   return deger;
+}
+
+// ---- Taşı / Kopyala penceresi (liste ve Günlük İnceleme kartı ortak) ----
+// Kullanıcı isteği (2026-12-09): "burada başka bir yıla da taşıma olsun".
+// Hedef yıl seçilir; konu listesi o yılın konularıdır. Başka yıl seçilince
+// kaynak konu da listede kalır (o yılda yoksa aynı adla açılır).
+let _riskTasiKaynak = { yil: null, konu: '' };
+
+function riskTasiPenceresiniAc(idler, aciklama, kaynakYil, kaynakKonu) {
+  _riskTasinacakIdler = idler;
+  _riskTasiKaynak = { yil: kaynakYil, konu: kaynakKonu || '' };
+  document.getElementById('topluTasiSayisi').textContent = aciklama;
+  document.getElementById('topluTasiYil').innerHTML = riskYillariListesi().slice().reverse()
+    .map(y => `<option value="${y}" ${y === kaynakYil ? 'selected' : ''}>${y}${y === kaynakYil ? ' (aynı yıl)' : ''}</option>`).join('');
+  _riskTasiKonulariDoldur();
+  document.getElementById('topluTasiIslem').value = 'tasi';
+  document.getElementById('topluTasiKatman').classList.add('acik');
+}
+
+function _riskTasiKonulariDoldur() {
+  const yil = Number(document.getElementById('topluTasiYil').value);
+  const ayniYil = yil === _riskTasiKaynak.yil;
+  const adlar = new Set(_yilBolumleri(yil).map(b => b.ad));
+  _yilRiskleri(yil).forEach(r => { if (r.bolum) adlar.add(r.bolum); });
+  let liste = Array.from(adlar).sort((a, b) => a.localeCompare(b, 'tr'));
+  if (ayniYil) liste = liste.filter(ad => ad !== _riskTasiKaynak.konu);
+  const k = _riskTasiKaynak.konu;
+  const ekKaynak = !ayniYil && k && !adlar.has(k);
+  document.getElementById('topluTasiBolum').innerHTML =
+    (ekKaynak ? `<option value="${_riskKacir(k)}">${_riskKacir(k)} (bu yılda yeni açılır)</option>` : '') +
+    liste.map(ad => `<option value="${_riskKacir(ad)}" ${!ayniYil && ad === k ? 'selected' : ''}>${_riskKacir(ad)}</option>`).join('');
+  document.getElementById('topluTasiYilNot').style.display = ayniYil ? 'none' : '';
 }
 
 // ---- Değerlendirme yılı seçimi (bkz. service.js riskAktifYil) ----

@@ -293,7 +293,7 @@
             hazirla: kayitlar,
             baslik: 'İşaretle ve toplu işlem yap',
             metin: `<p>Satır başındaki kutularla riskleri işaretleyin (başlıktaki kutu hepsini seçer).</p>
-              <p><b>Taşı / Kopyala</b>: işaretli riskleri başka bir tesis/konuya taşır ya da kopyalar. Hiçbiri işaretli değilse açık konunun tüm maddeleri işleme girer.</p>
+              <p><b>Taşı / Kopyala</b>: işaretli riskleri başka bir tesis/konuya ya da başka bir değerlendirme yılına taşır veya kopyalar (başka yıla geçen risk o yılda yeni Risk No alır). Hiçbiri işaretli değilse açık konunun tüm maddeleri işleme girer.</p>
               <p><b>Lokasyonu Değiştir</b>: işaretli (yoksa listede görünen tüm) risklerin Lokasyon alanını tek seferde değiştirir.</p>
               <p><b>Seçilenleri Sil</b>: işaretli riskleri siler; aynı yıldaki numaralar boşluk kalmayacak şekilde yeniden sıralanır.</p>`
           },
@@ -408,7 +408,7 @@
             baslik: 'İnceleme kartı',
             metin: `<p>Her kartta riskin tüm alanları doğrudan düzenlenebilir: konu, lokasyon, tehlike, önlemler, puanlar, sorumlu, termin, durum ve fotoğraflar.</p>
               <p><b>✓ Kaydet ve Onayla</b> değişiklikleri kaydedip riski onaylar. <b>💾 Sadece Kaydet</b> onaylamadan kaydeder. <b>Atla</b> riski bugünkü listeden çıkarıp yerine sıradakini getirir.</p>
-              <p><b>Tam formda aç</b> riski normal formda açar; <b>📦 Taşı / Kopyala</b> riski başka bir tesis/konuya taşır ya da oraya kopyalar (risk bugünkü listede kalır); <b>🗑 Riski Sil</b> kaydı tamamen siler; silinen risk bugünkü listede "İncelendi · Silindi" olarak kalır ve günün sayısına dahil edilir (yerine yeni risk gelmez).</p>`
+              <p><b>Tam formda aç</b> riski normal formda açar; <b>📦 Taşı / Kopyala</b> riski başka bir tesis/konuya ya da yıla taşır veya oraya kopyalar (risk bugünkü listede kalır); <b>🗑 Riski Sil</b> kaydı tamamen siler; silinen risk bugünkü listede "İncelendi · Silindi" olarak kalır ve günün sayısına dahil edilir (yerine yeni risk gelmez).</p>`
           }
         ]
       },

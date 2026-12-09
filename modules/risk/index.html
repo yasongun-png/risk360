@@ -436,8 +436,12 @@
        bölüm seçim modalı. -->
   <div class="modal-katman" id="topluTasiKatman">
     <div class="modal-kutu" style="max-width:420px;">
-      <h3>Başka Tesis/Konuya Taşı / Kopyala</h3>
+      <h3>Başka Tesis/Konuya ya da Yıla Taşı / Kopyala</h3>
       <p style="font-size:13px; color:var(--metin-soluk); margin-top:-8px;" id="topluTasiSayisi"></p>
+
+      <label for="topluTasiYil">Hedef Değerlendirme Yılı</label>
+      <select id="topluTasiYil"></select>
+      <p id="topluTasiYilNot" style="font-size:12px; color:var(--metin-soluk); margin:-8px 0 10px; display:none;">Başka yıla geçen risk o yılda yeni Risk No alır ve günlük incelemede yeniden "İncelenecek" olur.</p>
 
       <label for="topluTasiBolum">Hedef Tesis/Konu</label>
       <select id="topluTasiBolum"></select>
@@ -478,11 +482,11 @@
   <script src="validation.js?v=20261120k"></script>
   <script src="repository.js?v=20261120d"></script>
   <script src="sablon-repository.js"></script>
-  <script src="service.js?v=20261203a"></script>
+  <script src="service.js?v=20261209c"></script>
   <script src="cikti.js?v=20261203a"></script>
-  <script src="ui.js?v=20261209a"></script>
+  <script src="ui.js?v=20261209c"></script>
   <script src="ekipler.js?v=20261203a"></script>
-  <script src="inceleme.js?v=20261209b"></script>
+  <script src="inceleme.js?v=20261209c"></script>
   <script src="terminler.js?v=20261120m"></script>
   <script>
     const kullanici = girisGerekliModul('risk');
@@ -528,7 +532,7 @@
   </script>
 <script>if ('serviceWorker' in navigator) { navigator.serviceWorker.register('../../sw.js'); }</script>
 <script src="../../core/dokumanlar.js?v=20261208a"></script>
-<script src="../../core/rehber.js?v=20261208c"></script>
-<script src="rehber-icerik.js?v=20261209b"></script>
+<script src="../../core/rehber.js?v=20261209c"></script>
+<script src="rehber-icerik.js?v=20261209c"></script>
 </body>
 </html>

@@ -520,13 +520,7 @@ function riskIncelemeBaslat() {
     if (b.hasAttribute('data-in-tasi')) {
       const r = riskIdIleGetirRepo(id);
       if (!r) return;
-      const hedefler = bolumleriGetir().filter(x => x.ad !== r.bolum);
-      if (!hedefler.length) { alert('Taşınacak başka tesis/konu yok. Önce Risk Listesi\'nden yeni tesis/konu ekleyin.'); return; }
-      _riskTasinacakIdler = [id];
-      document.getElementById('topluTasiSayisi').textContent = `${r.riskNo || 'Risk'} — "${r.bolum || '-'}" konusundaki bu risk. Kartta kaydedilmemiş değişiklik varsa önce kaydedin.`;
-      document.getElementById('topluTasiBolum').innerHTML = hedefler.map(x => `<option value="${_inK(x.ad)}">${_inK(x.ad)}</option>`).join('');
-      document.getElementById('topluTasiIslem').value = 'tasi';
-      document.getElementById('topluTasiKatman').classList.add('acik');
+      riskTasiPenceresiniAc([id], `${r.riskNo || 'Risk'} — ${riskYili(r)} · "${r.bolum || '-'}" konusundaki bu risk. Kartta kaydedilmemiş değişiklik varsa önce kaydedin.`, riskYili(r), r.bolum);
       return;
     }
     if (b.hasAttribute('data-in-sil')) {

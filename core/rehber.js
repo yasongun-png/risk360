@@ -16,7 +16,10 @@
 //     hedef: '#id' | () => Element           (yoksa kart ortada, vurgu yok)
 //     baslik, metin (HTML — yalnızca bizim yazdığımız sabit içerik)
 //     hazirla: () => void                    (sekme değiştir, form aç vb.)
-//     temizle: () => void }
+//     temizle: () => void,
+//     sayfaUrl: () => 'sayfa.html?id=..' | null   (adımda ya da konuda; sorgu
+//                                                parametreli sayfalar için)
+//     sayfaYokMesaj: '...' }                    (sayfaUrl null dönerse)
 // Bir adımın sayfası farklıysa İleri/Geri o sayfaya gider ve rehber orada
 // aynı adımdan devam eder (sessionStorage 'rehberDevam').
 
@@ -226,9 +229,20 @@ async function _rhbAdimGoster() {
   const adim = konu.adimlar[_rhbDurum.adim];
   const hedefSayfa = _rhbAdimSayfasi(adim);
   if (hedefSayfa !== _rhbSayfa()) {
+    // sayfaUrl (adımda ya da konuda): sayfanın sorgu parametresi gerekiyorsa
+    // (ör. toplanti.html?id=...) tam adresi döndürür; null dönerse sayfa
+    // açılamaz (ör. hiç kayıt yok) ve sayfaYokMesaj gösterilip rehber kapanır.
+    const urlFn = adim.sayfaUrl || konu.sayfaUrl;
+    const url = typeof urlFn === 'function' ? urlFn() : null;
+    if (urlFn && !url) {
+      const mesaj = adim.sayfaYokMesaj || konu.sayfaYokMesaj || 'Bu konunun anlatılacağı sayfa açılamadı.';
+      rehberKapat();
+      alert(mesaj);
+      return;
+    }
     sessionStorage.setItem(_RHB_DEVAM_ANAHTARI, JSON.stringify({ modul: _rhbTanim.modul, konu: konu.id, adim: _rhbDurum.adim }));
     _rhbRehberModallariniKapat();
-    location.href = hedefSayfa + '.html';
+    location.href = url || (hedefSayfa + '.html');
     return;
   }
 
