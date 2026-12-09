@@ -208,7 +208,15 @@ function toplantiKararGruplariniGetir(toplantiId) {
   if (!toplanti) return { devreden: [], yeni: [] };
 
   const tumu = kararTumunuGetir().map(_kararZenginlestir);
-  const yeni = tumu.filter(k => k.toplantiId === toplantiId);
+  // Toplantı tarihinden sonra kapanan karar, o toplantının görünümünde açık
+  // (o günkü durumuyla) gösterilir — yalnızca görüntü kopyası, kayıt değişmez.
+  const tarihselKopya = k => {
+    const o = Object.assign({}, k, { durum: 'Devam Ediyor', kapanisTarihi: '', tarihselAcik: true });
+    o.durumGoruntu = kararGecikmisMi(o, toplanti.tarih) ? 'Gecikmiş' : kararDurumGoster(o.durum);
+    return o;
+  };
+  const yeni = tumu.filter(k => k.toplantiId === toplantiId)
+    .map(k => (kararKapaliMi(k.durum) && k.kapanisTarihi && toplanti.tarih && k.kapanisTarihi > toplanti.tarih) ? tarihselKopya(k) : k);
 
   // Kullanıcı isteği (2026-12-09): geçmiş toplantılar geriye dönük girildiğinde
   // devreden listesi o toplantının TARİHİNE göre hesaplansın. Kapanış tarihi
@@ -230,11 +238,7 @@ function toplantiKararGruplariniGetir(toplantiId) {
     if (k.kapanisTarihi && toplanti.tarih) {
       if (k.kapanisTarihi > toplanti.tarih) {
         // Yalnızca bu toplantının görünümü için: o tarihte karar açıktı.
-        if (!kararToplantidaPasifMi(k, toplanti.tarih)) {
-          const o = Object.assign({}, k, { durum: 'Devam Ediyor', kapanisTarihi: '', tarihselAcik: true });
-          o.durumGoruntu = kararGecikmisMi(o, toplanti.tarih) ? 'Gecikmiş' : kararDurumGoster(o.durum);
-          devreden.push(o);
-        }
+        if (!kararToplantidaPasifMi(k, toplanti.tarih)) devreden.push(tarihselKopya(k));
         return;
       }
       if (!oncekiTarih || k.kapanisTarihi > oncekiTarih) devreden.push(k);
