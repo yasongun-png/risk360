@@ -125,6 +125,8 @@
       { anahtar: 'hizmet-sozlesmesi', ikon: '🖋️', baslik: 'Hizmet Sözleşmeleri', aciklama: 'İG Uzmanı, İşyeri Hekimi ve Diğer Sağlık Personeli hizmet sözleşmesi takibi', baglanti: 'modules/hizmet-sozlesmesi/index.html', aktif: true },
       { anahtar: 'harita', ikon: '🗺️', baslik: 'Saha Dijital Haritası', aciklama: 'Tesis krokisi üzerinde uygunsuzluk, arıza, risk, yangın/acil durum ekipmanı ve KKD noktası takibi', baglanti: 'modules/harita/index.html', aktif: true },
       { anahtar: 'dokumantasyon', ikon: '🗂️', baslik: 'Dokümantasyon', aciklama: 'Prosedür, talimat, form, plan ve şema hazırlama; doküman numaralandırma, onay akışı, revizyon ve Doküman Ana Listesi', baglanti: 'modules/dokumantasyon/index.html', aktif: true },
+      // Sağlık verisi KVKK özel nitelikli: İK/Bakım rolleri giremez (ozelVeri).
+      { anahtar: 'saglik', ikon: '🩺', baslik: 'Sağlık Birimi (Revir)', aciklama: 'İşe giriş/periyodik muayene takibi (tehlike sınıfına göre sonraki muayene), revir başvuru defteri ve grip/aşı takibi', baglanti: 'modules/saglik/index.html', aktif: true, ozelVeri: true },
       { anahtar: 'pkd', ikon: '💥', baslik: 'Patlamadan Korunma (PKD)', aciklama: 'Patlamadan korunma dokümanı: yanıcı maddeler, boşalma kaynakları ve bölgelendirme, aksiyon takibi; revizyon, onay ve karşılaştırma', baglanti: 'modules/pkd/index.html', aktif: true },
       { anahtar: 'bekra', ikon: '🏭', baslik: 'SEVESO / BEKRA', aciklama: 'Büyük endüstriyel kaza önleme: kuruluş seviyesi ve toplama kuralı, tehlikeli madde envanteri, güvenlik raporu takibi, BEKRA denetim hazırlık listesi', baglanti: 'modules/bekra/index.html', aktif: true }
       // Kullanıcı isteği: JSA ana ekrandan kaldırıldı — Saha Denetim
@@ -161,6 +163,7 @@
       harita_tesisler: 'harita', harita_kayitlar: 'harita', harita_etiketler: 'harita', harita_oklar: 'harita',
       dokumantasyon_dokumanlari: 'dokumantasyon', dokumantasyon_ayarlari: 'dokumantasyon',
       pkd_dokumanlari: 'pkd',
+      saglik_muayeneleri: 'saglik', saglik_revir_kayitlari: 'saglik', saglik_asilari: 'saglik',
       bekra_ayar: 'bekra', bekra_dokumanlar: 'bekra', bekra_maddeler: 'bekra', bekra_denetim: 'bekra'
     };
 
@@ -385,7 +388,7 @@
           // sadece görüntüler (kullaniciEklemeYapabilirMi); hiçbir kısıtlı
           // rol hiçbir yerde silemez (kullaniciSilebilirMi). Kullanıcı
           // isteği: "diğer modülleri sadece görsün ekleme yapamasın".
-          const erisilebilir = modul.aktif && kullaniciModuleErisebilirMi(kullanici);
+          const erisilebilir = modul.aktif && kullaniciModuleErisebilirMi(kullanici) && !(modul.ozelVeri && ['ik', 'bakim'].includes(kullanici.rol));
           const sadeceGoruntuleme = erisilebilir && !kullaniciEklemeYapabilirMi(kullanici, modul.anahtar);
           const kart = document.createElement(erisilebilir ? 'a' : 'div');
           kart.className = 'modul-kart ' + (erisilebilir ? 'aktif' : 'pasif');

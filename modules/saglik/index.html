@@ -1,0 +1,386 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="manifest" href="../../manifest.json">
+<meta name="theme-color" content="#1d4ed8">
+<link rel="apple-touch-icon" href="../../assets/icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="İSG Platform">
+<link rel="icon" href="../../assets/icons/favicon-32.png">
+<title>İSG Platform - Sağlık Birimi</title>
+<link rel="stylesheet" href="../../assets/style.css">
+<style>
+  .sg-rozet { display:inline-block; padding:2px 8px; border-radius:10px; font-size:11.5px; font-weight:600; white-space:nowrap; }
+  .sg-gecerli, .sg-yapildi, .sg-elverisli { background:#dcfce7; color:#166534; }
+  .sg-yaklasiyor, .sg-kisitli, .sg-ek-tetkik { background:#fef3c7; color:#92400e; }
+  .sg-gecikmis, .sg-elverissiz, .sg-reddetti { background:#fee2e2; color:#991b1b; }
+  .sg-kayit-yok, .sg-engel { background:#f1f5f9; color:#475569; }
+  .sg-tetkik-listesi { display:grid; grid-template-columns:repeat(auto-fill, minmax(190px,1fr)); gap:4px 12px; margin:4px 0 14px; }
+  .sg-tetkik-listesi label { display:flex; align-items:center; gap:6px; font-weight:400; font-size:13px; margin:0; }
+  .sg-tetkik-listesi input { width:auto; margin:0; }
+  .sg-cubuk { display:flex; align-items:flex-end; gap:6px; height:120px; padding:8px 4px 0; border-bottom:1px solid var(--kenarlik); }
+  .sg-cubuk div { flex:1; background:var(--celik-mavi,#1d4ed8); border-radius:4px 4px 0 0; position:relative; min-height:2px; }
+  .sg-cubuk div span { position:absolute; top:-16px; left:0; right:0; text-align:center; font-size:10.5px; color:var(--metin-soluk); }
+  .sg-cubuk-etiket { display:flex; gap:6px; padding:3px 4px; font-size:10.5px; color:var(--metin-soluk); }
+  .sg-cubuk-etiket span { flex:1; text-align:center; }
+  .alan-hatasi { color:var(--hata); font-size:12px; margin-top:-8px; margin-bottom:8px; }
+  .alan-hatasi:empty { display:none; }
+  .sg-kvkk { font-size:12px; color:#92400e; background:#fffbeb; border:1px solid #fde68a; border-radius:8px; padding:6px 10px; margin:0 0 12px; }
+</style>
+</head>
+<body>
+  <div class="ust-cubuk">
+    <div class="marka" role="link" title="Ana sayfaya dön" style="cursor:pointer;" onclick="location.href='../../dashboard.html'">🛡️ İSG Yönetim Platformu</div>
+    <div class="kullanici-bilgi">
+      <span id="kullaniciEtiketi"></span>
+      <a class="cikis-linki" id="cikisLinki">Çıkış Yap</a>
+    </div>
+  </div>
+
+  <div class="icerik">
+    <a href="../../dashboard.html" class="geri-link">← Kontrol Paneline Dön</a>
+    <h2 style="margin-top:14px;">Sağlık Birimi (Revir)</h2>
+    <p style="color:#6b7280; font-size:13px; margin-top:-8px;" id="firmaEtiketi"></p>
+    <div class="sg-kvkk">🔒 Bu modüldeki bilgiler <b>özel nitelikli kişisel veridir</b> (KVKK md. 6). Yalnızca yetkili kullanıcılar görür; Excel/çıktı paylaşırken dikkat edin.</div>
+
+    <div class="sekme-cubugu" id="sgSekmeler">
+      <button type="button" data-sekme="takip">Muayene Takibi</button>
+      <button type="button" data-sekme="muayene" class="sekme-seciliDegil">Muayene Kayıtları</button>
+      <button type="button" data-sekme="revir" class="sekme-seciliDegil">Revir Başvuruları</button>
+      <button type="button" data-sekme="asi" class="sekme-seciliDegil">Aşı Takibi</button>
+      <button type="button" data-sekme="ozet" class="sekme-seciliDegil">Özet</button>
+    </div>
+
+    <!-- MUAYENE TAKİBİ (personel bazlı durum) -->
+    <div id="bolum-takip">
+      <div class="istatistik-grid" id="sgTakipKartlari"></div>
+      <div class="arac-cubugu">
+        <input type="text" id="sgTakipArama" class="arama-kutusu" placeholder="Ad, sicil no veya bölüme göre ara...">
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <select id="sgTakipDurum" style="width:auto; margin:0;">
+            <option value="">Tüm Durumlar</option>
+            <option>Gecikmiş</option><option>Kayıt Yok</option><option>Yaklaşıyor</option><option>Geçerli</option>
+          </select>
+          <button type="button" class="ikincil" id="sgTakipExcelBtn">Dışa Aktar</button>
+          <button type="button" class="ikincil" id="sgTakipYazdirBtn">Listeyi Yazdır</button>
+        </div>
+      </div>
+      <p style="font-size:12px; color:var(--metin-soluk); margin:-4px 0 8px;" id="sgPeriyotNotu"></p>
+      <div class="tablo-scroll">
+        <table class="veri-tablosu">
+          <thead><tr><th>Sicil No</th><th>Ad Soyad</th><th>Bölüm</th><th>Son Muayene</th><th>Tür / Sonuç</th><th>Sonraki Muayene</th><th>Durum</th><th>İşlem</th></tr></thead>
+          <tbody id="sgTakipGovde"></tbody>
+        </table>
+      </div>
+      <div class="bos-durum" id="sgTakipBos"></div>
+    </div>
+
+    <!-- MUAYENE KAYITLARI -->
+    <div id="bolum-muayene" style="display:none;">
+      <div class="arac-cubugu">
+        <input type="text" id="sgMuayeneArama" class="arama-kutusu" placeholder="Ad, sicil, bölüm, hekim veya kısıtlamaya göre ara...">
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <select id="sgMuayeneTurFiltre" style="width:auto; margin:0;"><option value="">Tüm Türler</option></select>
+          <select id="sgMuayeneSonucFiltre" style="width:auto; margin:0;"><option value="">Tüm Sonuçlar</option></select>
+          <button type="button" class="ikincil" id="sgMuayeneSablonBtn">Şablon İndir</button>
+          <button type="button" class="ikincil" id="sgMuayeneIceBtn">İçe Aktar</button>
+          <input type="file" id="sgMuayeneIceDosya" accept=".xlsx,.xls" style="display:none;">
+          <button type="button" class="ikincil" id="sgMuayeneExcelBtn">Dışa Aktar</button>
+          <button type="button" class="birincil" id="sgMuayeneYeniBtn" style="width:auto;">+ Yeni Muayene</button>
+        </div>
+      </div>
+      <div class="tablo-scroll">
+        <table class="veri-tablosu">
+          <thead><tr><th>Tarih</th><th>Ad Soyad</th><th>Bölüm</th><th>Tür</th><th>Sonuç</th><th>Tetkikler</th><th>Sonraki</th><th>Hekim</th><th>Belge</th><th>İşlemler</th></tr></thead>
+          <tbody id="sgMuayeneGovde"></tbody>
+        </table>
+      </div>
+      <div class="bos-durum" id="sgMuayeneBos"></div>
+    </div>
+
+    <!-- REVİR BAŞVURULARI -->
+    <div id="bolum-revir" style="display:none;">
+      <div class="arac-cubugu">
+        <input type="text" id="sgRevirArama" class="arama-kutusu" placeholder="Ad, bölüm, şikayet, işlem veya ilaca göre ara...">
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <input type="month" id="sgRevirAy" style="width:auto; margin:0;" title="Ay">
+          <select id="sgRevirSonucFiltre" style="width:auto; margin:0;"><option value="">Tüm Sonuçlar</option></select>
+          <button type="button" class="ikincil" id="sgRevirExcelBtn">Dışa Aktar</button>
+          <button type="button" class="ikincil" id="sgRevirYazdirBtn">Listeyi Yazdır</button>
+          <button type="button" class="birincil" id="sgRevirYeniBtn" style="width:auto;">+ Yeni Başvuru</button>
+        </div>
+      </div>
+      <div class="tablo-scroll">
+        <table class="veri-tablosu">
+          <thead><tr><th>Tarih / Saat</th><th>Ad Soyad</th><th>Bölüm</th><th>Şikayet</th><th>Yapılan İşlem / İlaç</th><th>Sonuç</th><th>İstirahat</th><th>İşlemler</th></tr></thead>
+          <tbody id="sgRevirGovde"></tbody>
+        </table>
+      </div>
+      <div class="bos-durum" id="sgRevirBos"></div>
+    </div>
+
+    <!-- AŞI TAKİBİ -->
+    <div id="bolum-asi" style="display:none;">
+      <div class="arac-cubugu">
+        <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+          <label for="sgSezon" style="margin:0;">Grip sezonu</label>
+          <select id="sgSezon" style="width:auto; margin:0;"></select>
+        </div>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button type="button" class="ikincil" id="sgAsiSablonBtn">Şablon İndir</button>
+          <button type="button" class="ikincil" id="sgAsiIceBtn">İçe Aktar</button>
+          <input type="file" id="sgAsiIceDosya" accept=".xlsx,.xls" style="display:none;">
+          <button type="button" class="ikincil" id="sgAsiExcelBtn">Dışa Aktar</button>
+          <button type="button" class="ikincil" id="sgAsiTopluBtn">💉 Seçilenlere Aşı Kaydı</button>
+          <button type="button" class="birincil" id="sgAsiYeniBtn" style="width:auto;">+ Yeni Aşı Kaydı</button>
+        </div>
+      </div>
+      <div class="istatistik-grid" id="sgGripKartlari"></div>
+      <h3 style="font-size:14px; margin:16px 0 6px;">Grip aşısı kapsaması (aktif personel)</h3>
+      <div class="tablo-scroll">
+        <table class="veri-tablosu">
+          <thead><tr><th style="width:30px;"><input type="checkbox" id="sgGripHepsi" style="width:auto; margin:0;" title="Kaydı olmayanların hepsini seç"></th><th>Sicil No</th><th>Ad Soyad</th><th>Bölüm</th><th>Durum</th><th>Tarih</th><th>Lot No</th></tr></thead>
+          <tbody id="sgGripGovde"></tbody>
+        </table>
+      </div>
+      <div class="bos-durum" id="sgGripBos"></div>
+
+      <div class="arac-cubugu" style="margin-top:22px;">
+        <h3 style="font-size:14px; margin:0;">Tüm aşı kayıtları</h3>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <input type="text" id="sgAsiArama" class="arama-kutusu" placeholder="Ad, bölüm, lot no..." style="min-width:200px;">
+          <select id="sgAsiTurFiltre" style="width:auto; margin:0;"><option value="">Tüm Aşılar</option></select>
+        </div>
+      </div>
+      <div class="tablo-scroll">
+        <table class="veri-tablosu">
+          <thead><tr><th>Tarih</th><th>Ad Soyad</th><th>Bölüm</th><th>Aşı</th><th>Doz</th><th>Durum</th><th>Lot No</th><th>Sonraki Doz</th><th>Uygulayan</th><th>İşlemler</th></tr></thead>
+          <tbody id="sgAsiGovde"></tbody>
+        </table>
+      </div>
+      <div class="bos-durum" id="sgAsiBos"></div>
+    </div>
+
+    <!-- ÖZET -->
+    <div id="bolum-ozet" style="display:none;">
+      <div class="arac-cubugu">
+        <div style="display:flex; gap:8px; align-items:center;"><label for="sgOzetYil" style="margin:0;">Yıl</label><select id="sgOzetYil" style="width:auto; margin:0;"></select></div>
+        <button type="button" class="ikincil" id="sgOzetYazdirBtn">Yazdır</button>
+      </div>
+      <div id="sgOzetKutusu"></div>
+    </div>
+  </div>
+
+  <!-- MUAYENE MODALI -->
+  <div class="modal-katman" id="sgMuayeneKatman">
+    <div class="modal-kutu" style="max-width:680px;">
+      <h3 id="sgMuayeneBaslik">Yeni Muayene</h3>
+      <div class="form-satir-ikili">
+        <div>
+          <label for="sgmPersonel">Personel</label>
+          <select id="sgmPersonel"></select>
+        </div>
+        <div>
+          <label for="sgmAdSoyad">Ad Soyad <span style="color:var(--metin-soluk); font-weight:400;">(listede yoksa)</span></label>
+          <input type="text" id="sgmAdSoyad">
+        </div>
+      </div>
+      <div class="alan-hatasi" id="sgmAdSoyadHata"></div>
+      <div class="form-satir-ikili">
+        <div>
+          <label for="sgmTarih">Muayene Tarihi</label>
+          <input type="date" id="sgmTarih">
+          <div class="alan-hatasi" id="sgmTarihHata"></div>
+        </div>
+        <div>
+          <label for="sgmTur">Muayene Türü</label>
+          <select id="sgmTur"></select>
+        </div>
+      </div>
+      <div class="form-satir-ikili">
+        <div>
+          <label for="sgmSonuc">Sonuç</label>
+          <select id="sgmSonuc"></select>
+        </div>
+        <div>
+          <label for="sgmSonraki">Sonraki Muayene</label>
+          <input type="date" id="sgmSonraki">
+          <div style="font-size:11.5px; color:var(--metin-soluk); margin-top:-8px; margin-bottom:8px;" id="sgmSonrakiNot"></div>
+          <div class="alan-hatasi" id="sgmSonrakiTarihHata"></div>
+        </div>
+      </div>
+      <label for="sgmKisitlama">Kısıtlama / Öneri <span style="color:var(--metin-soluk); font-weight:400;">(ör. yüksekte çalışamaz, gürültülü ortamda kulak koruyucu zorunlu)</span></label>
+      <textarea id="sgmKisitlama" rows="2"></textarea>
+      <label>Yapılan Tetkikler</label>
+      <div class="sg-tetkik-listesi" id="sgmTetkikler"></div>
+      <label for="sgmTetkikNotu">Tetkik Sonuç Notu</label>
+      <textarea id="sgmTetkikNotu" rows="2" placeholder="ör. SFT normal, odyometride sol kulakta hafif kayıp"></textarea>
+      <label for="sgmHekim">İşyeri Hekimi</label>
+      <input type="text" id="sgmHekim">
+      <label for="sgmNotlar">Notlar</label>
+      <textarea id="sgmNotlar" rows="2"></textarea>
+      <div id="sgmBelgeAlani"></div>
+      <div class="alan-hatasi" id="sgmGenelHata"></div>
+      <div class="modal-eylemler">
+        <button type="button" class="ikincil" id="sgmIptalBtn">İptal</button>
+        <button type="button" class="birincil" id="sgmKaydetBtn">Kaydet</button>
+      </div>
+      <button type="button" class="tablo-buton" id="sgmKapatBtn" style="position:absolute; top:20px; right:24px;">✕</button>
+    </div>
+  </div>
+
+  <!-- REVİR MODALI -->
+  <div class="modal-katman" id="sgRevirKatman">
+    <div class="modal-kutu" style="max-width:640px;">
+      <h3 id="sgRevirBaslik">Yeni Revir Başvurusu</h3>
+      <div class="form-satir-ikili">
+        <div><label for="sgrPersonel">Personel</label><select id="sgrPersonel"></select></div>
+        <div><label for="sgrAdSoyad">Ad Soyad <span style="color:var(--metin-soluk); font-weight:400;">(yüklenici / ziyaretçi)</span></label><input type="text" id="sgrAdSoyad"></div>
+      </div>
+      <div class="alan-hatasi" id="sgrAdSoyadHata"></div>
+      <div class="form-satir-ikili">
+        <div><label for="sgrTarih">Tarih</label><input type="date" id="sgrTarih"><div class="alan-hatasi" id="sgrTarihHata"></div></div>
+        <div><label for="sgrSaat">Saat</label><input type="time" id="sgrSaat"></div>
+      </div>
+      <div class="form-satir-ikili">
+        <div><label for="sgrSikayetGrubu">Şikayet Grubu</label><select id="sgrSikayetGrubu"></select></div>
+        <div><label for="sgrBolum">Bölüm <span style="color:var(--metin-soluk); font-weight:400;">(boşsa personelden)</span></label><input type="text" id="sgrBolum"></div>
+      </div>
+      <label for="sgrSikayet">Şikayet / Başvuru Nedeni</label>
+      <textarea id="sgrSikayet" rows="2"></textarea>
+      <div class="alan-hatasi" id="sgrSikayetHata"></div>
+      <label for="sgrBulgu">Bulgu / Ön Tanı</label>
+      <textarea id="sgrBulgu" rows="2" placeholder="ör. TA 140/90, ateş 38,2"></textarea>
+      <label for="sgrIslem">Yapılan İşlem / Tedavi</label>
+      <textarea id="sgrIslem" rows="2"></textarea>
+      <label for="sgrIlac">Verilen İlaç</label>
+      <input type="text" id="sgrIlac">
+      <div class="form-satir-ikili">
+        <div><label for="sgrSonuc">Sonuç</label><select id="sgrSonuc"></select></div>
+        <div><label for="sgrIstirahat">İstirahat (gün)</label><input type="number" id="sgrIstirahat" min="0" step="1"><div class="alan-hatasi" id="sgrIstirahatGunHata"></div></div>
+      </div>
+      <label style="display:flex; align-items:center; gap:8px; font-weight:400;"><input type="checkbox" id="sgrIsKazasi" style="width:auto; margin:0;"> İş kazası sonucu başvuru</label>
+      <div class="hesap-kutusu" id="sgrIsKazasiNot" style="display:none;">İş kazası ise <b>Olay / Kaza Takibi</b>'nde de kayıt açın; SGK bildirimi kazadan sonraki 3 iş günü içinde yapılmalıdır.</div>
+      <label for="sgrUygulayan">Uygulayan (hekim / hemşire)</label>
+      <input type="text" id="sgrUygulayan">
+      <div class="alan-hatasi" id="sgrGenelHata"></div>
+      <div class="modal-eylemler">
+        <button type="button" class="ikincil" id="sgrIptalBtn">İptal</button>
+        <button type="button" class="birincil" id="sgrKaydetBtn">Kaydet</button>
+      </div>
+      <button type="button" class="tablo-buton" id="sgrKapatBtn" style="position:absolute; top:20px; right:24px;">✕</button>
+    </div>
+  </div>
+
+  <!-- AŞI MODALI -->
+  <div class="modal-katman" id="sgAsiKatman">
+    <div class="modal-kutu" style="max-width:600px;">
+      <h3 id="sgAsiBaslik">Yeni Aşı Kaydı</h3>
+      <div class="form-satir-ikili">
+        <div><label for="sgaPersonel">Personel</label><select id="sgaPersonel"></select></div>
+        <div><label for="sgaAdSoyad">Ad Soyad <span style="color:var(--metin-soluk); font-weight:400;">(listede yoksa)</span></label><input type="text" id="sgaAdSoyad"></div>
+      </div>
+      <div class="alan-hatasi" id="sgaAdSoyadHata"></div>
+      <div class="form-satir-ikili">
+        <div><label for="sgaTur">Aşı</label><select id="sgaTur"></select></div>
+        <div><label for="sgaDurum">Durum</label><select id="sgaDurum"></select></div>
+      </div>
+      <div class="form-satir-ikili">
+        <div><label for="sgaTarih">Tarih</label><input type="date" id="sgaTarih"><div class="alan-hatasi" id="sgaTarihHata"></div></div>
+        <div><label for="sgaDoz">Doz</label><input type="text" id="sgaDoz" placeholder="ör. 1, 2, rapel"></div>
+      </div>
+      <div class="form-satir-ikili">
+        <div><label for="sgaLot">Lot / Seri No</label><input type="text" id="sgaLot"></div>
+        <div><label for="sgaSonraki">Sonraki Doz Tarihi</label><input type="date" id="sgaSonraki"><div class="alan-hatasi" id="sgaSonrakiDozTarihiHata"></div></div>
+      </div>
+      <label for="sgaUygulayan">Uygulayan</label>
+      <input type="text" id="sgaUygulayan">
+      <label for="sgaNotlar">Notlar <span style="color:var(--metin-soluk); font-weight:400;">(ret gerekçesi, yan etki vb.)</span></label>
+      <textarea id="sgaNotlar" rows="2"></textarea>
+      <div class="alan-hatasi" id="sgaGenelHata"></div>
+      <div class="modal-eylemler">
+        <button type="button" class="ikincil" id="sgaIptalBtn">İptal</button>
+        <button type="button" class="birincil" id="sgaKaydetBtn">Kaydet</button>
+      </div>
+      <button type="button" class="tablo-buton" id="sgaKapatBtn" style="position:absolute; top:20px; right:24px;">✕</button>
+    </div>
+  </div>
+
+  <!-- TOPLU AŞI MODALI -->
+  <div class="modal-katman" id="sgTopluKatman">
+    <div class="modal-kutu" style="max-width:520px;">
+      <h3>Seçilenlere Grip Aşısı Kaydı</h3>
+      <p style="font-size:13px;" id="sgtBilgi"></p>
+      <div class="form-satir-ikili">
+        <div><label for="sgtTarih">Tarih</label><input type="date" id="sgtTarih"></div>
+        <div><label for="sgtDurum">Durum</label><select id="sgtDurum"></select></div>
+      </div>
+      <div class="form-satir-ikili">
+        <div><label for="sgtLot">Lot / Seri No</label><input type="text" id="sgtLot"></div>
+        <div><label for="sgtUygulayan">Uygulayan</label><input type="text" id="sgtUygulayan"></div>
+      </div>
+      <div class="alan-hatasi" id="sgtHata"></div>
+      <div class="modal-eylemler">
+        <button type="button" class="ikincil" id="sgtIptalBtn">İptal</button>
+        <button type="button" class="birincil" id="sgtKaydetBtn">Kaydet</button>
+      </div>
+      <button type="button" class="tablo-buton" id="sgtKapatBtn" style="position:absolute; top:20px; right:24px;">✕</button>
+    </div>
+  </div>
+
+  <div id="yazdirmaAlani"></div>
+
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+  <script src="../../core/data.js?v=7"></script>
+  <script src="../../core/auth.js"></script>
+  <script src="../../core/tenant.js"></script>
+  <script src="../../core/excel.js?v=3"></script>
+  <script src="../../core/rapor.js"></script>
+  <script src="../../core/metin-istem.js"></script>
+  <script src="../../core/belge-yukle.js"></script>
+  <script src="../personel/model.js"></script>
+  <script src="../personel/validation.js"></script>
+  <script src="../personel/repository.js"></script>
+  <script src="../personel/org-repository.js"></script>
+  <script src="../personel/service.js"></script>
+  <script src="model.js?v=20261210a"></script>
+  <script src="repository.js?v=20261210a"></script>
+  <script src="service.js?v=20261210a"></script>
+  <script src="ui.js?v=20261210a"></script>
+  <script>
+    const kullanici = girisGerekliModul('saglik');
+
+    if (kullanici) {
+      // Sağlık verisi özel nitelikli kişisel veridir: İK ve Bakım rolleri giremez.
+      if (['ik', 'bakim'].includes(kullanici.rol)) {
+        alert('Sağlık Birimi kayıtları özel nitelikli kişisel veri içerdiğinden bu modüle erişim yetkiniz yok.');
+        window.location.href = '../../dashboard.html';
+      } else {
+        document.getElementById('kullaniciEtiketi').textContent = '👤 ' + kullanici.adSoyad;
+        document.getElementById('cikisLinki').addEventListener('click', () => {
+          cikisYap();
+          window.location.href = '../../index.html';
+        });
+
+        const aktifFirma = aktifFirmaGetir();
+        if (!aktifFirma) {
+          window.location.href = '../../firma-sec.html';
+        } else {
+          bulutFirmaHazirOlduğunda(aktifFirma.slug, () => {
+            document.getElementById('firmaEtiketi').textContent = aktifFirma.ad + ' — işyeri sağlık birimi kayıtları';
+            saglikSayfasiniBaslat(aktifFirma, kullanici);
+          });
+        }
+      }
+    }
+  </script>
+<script>if ('serviceWorker' in navigator) { navigator.serviceWorker.register('../../sw.js'); }</script>
+<script src="../../core/dokumanlar.js?v=20261208a"></script>
+<script src="../../core/rehber.js?v=20261209c"></script>
+<script src="rehber-icerik.js?v=20261210a"></script>
+</body>
+</html>
