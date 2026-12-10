@@ -458,13 +458,19 @@ function olayBolumBaglantilariniKaydet(bag) {
   olayAyarlariKaydetRepo(Object.assign({}, olayAyarlariGetirRepo(), { bolumBaglantilari: bag || {} }));
 }
 
+// Bölüm → müdürlük (bkz. core/kaza-istatistik.js kazaMudurlukBulucu).
+function olayMudurlukEslesmeleriniKaydet(es) {
+  olayAyarlariKaydetRepo(Object.assign({}, olayAyarlariGetirRepo(), { mudurlukEslesmeleri: es || {} }));
+}
+
 function olayAyarlariniKaydet(veriler) {
   const mevcut = olayAyarlariGetirRepo();
   return olayAyarlariKaydetRepo({
     yillikCalismaSaati: Number(veriler.yillikCalismaSaati || 0),
     aylikCalismaSaatleri: veriler.aylikCalismaSaatleri || mevcut.aylikCalismaSaatleri || {},
     bolumler: mevcut.bolumler || [],
-    bolumBaglantilari: mevcut.bolumBaglantilari || {}
+    bolumBaglantilari: mevcut.bolumBaglantilari || {},
+    mudurlukEslesmeleri: mevcut.mudurlukEslesmeleri || {}
   });
 }
 
@@ -478,6 +484,7 @@ function olayCalismaSaatiYiliniKaydet(yil, ayVerileri) {
     yillikCalismaSaati: mevcut.yillikCalismaSaati || 0,
     aylikCalismaSaatleri: tumYillar,
     bolumler: mevcut.bolumler || [],
-    bolumBaglantilari: mevcut.bolumBaglantilari || {}
+    bolumBaglantilari: mevcut.bolumBaglantilari || {},
+    mudurlukEslesmeleri: mevcut.mudurlukEslesmeleri || {}
   });
 }

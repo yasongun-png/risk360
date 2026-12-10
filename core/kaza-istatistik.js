@@ -369,6 +369,42 @@ function kazaIstatistikleriHesapla(yil, sonAy, sinirTarih) {
 // bağlı" eşlemesi üzerinden tekrar. Müdürlüğü bulunamayan bölüm kendi adıyla
 // ayrı satır olur (mudurlukMu:false). Çalışan = yıl içinde (Ocak–sonAy) en az
 // bir gün çalışmış personel.
+// Firma Yönetimi müdürlük listesi + Risk modülünde tesislere seçilmiş müdürlükler.
+function kazaMudurlukListesi() {
+  const firma = typeof aktifFirmaGetir === 'function' ? aktifFirmaGetir() : null;
+  const liste = ((firma && firma.bolumler) || []).slice();
+  (oku(tenantAnahtar('risk_bolumleri'), []) || []).forEach(b => { if (b && b.mudurluk && !liste.includes(b.mudurluk)) liste.push(b.mudurluk); });
+  return liste;
+}
+
+// Bölüm adı → müdürlük. Sıra: (0) Olay/Kaza > Bölümleri Standartlaştır >
+// "Bölüm → Müdürlük" elle eşleme (kullanıcı: "servis, liman insan kaynaklarına
+// dahil olsun", "nitrik asit canan tarafında"), (1) adı zaten müdürlük listesinde,
+// (2) Risk modülünde tesisin müdürlüğü, (3) yer→bölüm bağlantısı üzerinden tekrar.
+function kazaMudurlukBulucu() {
+  const ayarlar = oku(tenantAnahtar('olay_kaza_ayarlari'), {});
+  const elle = ayarlar.mudurlukEslesmeleri && typeof ayarlar.mudurlukEslesmeleri === 'object' ? ayarlar.mudurlukEslesmeleri : {};
+  // Kullanıcı: "müdürlük olarak yazsan daha iyi" — elle yazılan ad "Müdürlüğü" ile bitmiyorsa eklenir.
+  const mudurlukAdi = v => /müdürlü/i.test(String(v).toLocaleLowerCase('tr-TR')) ? v : v + ' Müdürlüğü';
+  const elleMap = new Map(Object.keys(elle).filter(b => elle[b]).map(b => [kazaBolumAnahtari(b), mudurlukAdi(String(elle[b]).trim())]));
+  const firma = typeof aktifFirmaGetir === 'function' ? aktifFirmaGetir() : null;
+  const mudurlukler = new Map(((firma && firma.bolumler) || []).map(m => [kazaBolumAnahtari(m), m]));
+  const tesisMudurluk = new Map((oku(tenantAnahtar('risk_bolumleri'), []) || [])
+    .filter(b => b && b.ad && b.mudurluk).map(b => [kazaBolumAnahtari(b.ad), b.mudurluk]));
+  const bag = kazaBolumBaglantilari();
+  const bagMap = new Map(Object.keys(bag).map(y => [kazaBolumAnahtari(y), bag[y]]));
+  const bul = (ham, derinlik) => {
+    const a = kazaBolumAnahtari(ham);
+    if (!a) return '';
+    if (elleMap.has(a)) return elleMap.get(a);
+    if (mudurlukler.has(a)) return mudurlukler.get(a);
+    if (tesisMudurluk.has(a)) return tesisMudurluk.get(a);
+    if (bagMap.has(a) && !derinlik) return bul(bagMap.get(a), 1);
+    return '';
+  };
+  return bul;
+}
+
 function kazaMudurlukDegerlendirmesi(yil, sonAy, sinirTarih) {
   if (!yil) return null;
   const KAZA = ['Kayıp Gün (LTI)', 'Kısıtlı İş / Transfer (DART)', 'Tıbbi Tedavi', 'İlk Yardım', 'Ölüm'];
@@ -379,21 +415,8 @@ function kazaMudurlukDegerlendirmesi(yil, sonAy, sinirTarih) {
   const bas = `${yil}-01-01`, son = `${yil}-${String(sonAy).padStart(2, '0')}-31`;
   const calisanlar = personelTumu.filter(p => (!p.iseGirisTarihi || p.iseGirisTarihi <= son) && (!p.istenCikisTarihi || p.istenCikisTarihi >= bas));
 
-  const firma = typeof aktifFirmaGetir === 'function' ? aktifFirmaGetir() : null;
-  const mudurlukler = new Map(((firma && firma.bolumler) || []).map(m => [kazaBolumAnahtari(m), m]));
-  const tesisMudurluk = new Map((oku(tenantAnahtar('risk_bolumleri'), []) || [])
-    .filter(b => b && b.ad && b.mudurluk).map(b => [kazaBolumAnahtari(b.ad), b.mudurluk]));
-  const bag = kazaBolumBaglantilari();
-  const bagMap = new Map(Object.keys(bag).map(y => [kazaBolumAnahtari(y), bag[y]]));
   const std = kazaStandartBolumleri();
-  const mudurlukBul = (ham, derinlik) => {
-    const a = kazaBolumAnahtari(ham);
-    if (!a) return '';
-    if (mudurlukler.has(a)) return mudurlukler.get(a);
-    if (tesisMudurluk.has(a)) return tesisMudurluk.get(a);
-    if (bagMap.has(a) && !derinlik) return mudurlukBul(bagMap.get(a), 1);
-    return '';
-  };
+  const mudurlukBul = kazaMudurlukBulucu();
   const grupAdi = ham => {
     const m = mudurlukBul(ham);
     if (m) return { ad: m, mudurlukMu: true };

@@ -252,6 +252,7 @@ function olayKazaSayfasiniBaslat() {
   document.getElementById('bolumStdUygulaBtn').addEventListener('click', bolumStandartlastirmaUygula);
   document.getElementById('bolumStdListeKaydetBtn').addEventListener('click', bolumStdListesiniKaydet);
   document.getElementById('bolumBagKaydetBtn').addEventListener('click', bolumBaglantilariniKaydet);
+  document.getElementById('mudurlukEsKaydetBtn').addEventListener('click', mudurlukEslesmeleriniKaydet);
   document.getElementById('jsonIceAktarBtn').addEventListener('click', () => document.getElementById('jsonIceAktarDosya').click());
   document.getElementById('jsonIceAktarDosya').addEventListener('change', async e => {
     const dosya = e.target.files[0];
@@ -562,6 +563,7 @@ function bolumStandartlastirmaAc() {
   document.getElementById('bolumStdOneriNotu').textContent = liste.length ? '' : 'Liste henüz kaydedilmedi; aşağıdaki öneri kayıtlardaki yazımlardan hazırlandı — düzeltip "Listeyi Kaydet"e basın.';
   _bolumStdEslesmeleriCiz();
   _bolumBaglantilariniCiz();
+  _mudurlukEslesmeleriniCiz();
   document.getElementById('bolumStdModalKatman').classList.add('acik');
 }
 
@@ -595,7 +597,45 @@ function bolumBaglantilariniKaydet() {
   const bag = {};
   document.querySelectorAll('#bolumBagGovde [data-bag-yer]').forEach(sec => { if (sec.value) bag[sec.getAttribute('data-bag-yer')] = sec.value; });
   olayBolumBaglantilariniKaydet(bag);
+  _mudurlukEslesmeleriniCiz();
   alert(Object.keys(bag).length ? `${Object.keys(bag).length} bağlantı kaydedildi.` : 'Bağlantılar temizlendi.');
+}
+
+// Bölüm → müdürlük elle eşleme (olay_kaza_ayarlari.mudurlukEslesmeleri).
+// Bölümler: standart liste + Personel'deki bölümler + kayıtlardaki bölümler.
+function _mudurlukEslesmeleriniCiz() {
+  const govde = document.getElementById('mudurlukEsGovde');
+  const std = kazaStandartBolumleri();
+  const mudurlukler = kazaMudurlukListesi();
+  const mudurlukAnahtar = new Set(mudurlukler.map(kazaBolumAnahtari));
+  const personel = oku(tenantAnahtar('personel'), []) || [];
+  const adlar = new Map();
+  std.concat(personel.map(p => p.bolum), olayKayitlariTumunuGetir().flatMap(k => [k.bolum, k.kazaBolumu])).forEach(ham => {
+    const ad = kazaBolumStandartla(ham, std);
+    const a = kazaBolumAnahtari(ad);
+    if (a && !adlar.has(a) && !mudurlukAnahtar.has(a)) adlar.set(a, ad);
+  });
+  const elle = (olayAyarlariGetirRepo().mudurlukEslesmeleri) || {};
+  const elleA = new Map(Object.keys(elle).map(b => [kazaBolumAnahtari(b), elle[b]]));
+  const otomatik = kazaMudurlukBulucu();
+  const bolumler = Array.from(adlar.values()).sort((a, b) => a.localeCompare(b, 'tr'));
+  // Yazılabilir alan + öneri listesi: müdürlük Firma Yönetimi listesinde yoksa da
+  // yazılabilir (ör. "Yardımcı İşletmeler"). Daha önce yazılanlar da öneriye girer.
+  const oneriler = Array.from(new Set(mudurlukler.concat(Object.values(elle).filter(Boolean)))).sort((a, b) => a.localeCompare(b, 'tr'));
+  govde.innerHTML = bolumler.length ? `<datalist id="mudurlukOneriListesi">${oneriler.map(m => `<option value="${_okKacir(m)}">`).join('')}</datalist>` + bolumler.map(b => {
+    const secili = elleA.get(kazaBolumAnahtari(b)) || '';
+    const oto = otomatik(b);
+    return `<tr><td>${_okKacir(b)}</td><td><input type="text" list="mudurlukOneriListesi" data-mud-bolum="${_okKacir(b)}" value="${_okKacir(secili)}"
+      placeholder="${oto && !secili ? 'Otomatik: ' + _okKacir(oto) : 'Müdürlük yazın veya seçin'}" style="margin:0; width:100%;"></td></tr>`;
+  }).join('') : '<tr><td colspan="2">Henüz bölüm yok.</td></tr>';
+}
+
+function mudurlukEslesmeleriniKaydet() {
+  const es = {};
+  document.querySelectorAll('#mudurlukEsGovde [data-mud-bolum]').forEach(sec => { const v = sec.value.trim().replace(/\s+/g, ' '); if (v) es[sec.getAttribute('data-mud-bolum')] = v; });
+  olayMudurlukEslesmeleriniKaydet(es);
+  _mudurlukEslesmeleriniCiz();
+  alert(Object.keys(es).length ? `${Object.keys(es).length} bölümün müdürlüğü kaydedildi.` : 'Elle eşlemeler temizlendi (otomatik kullanılacak).');
 }
 
 function _bolumStdEslesmeleriCiz() {

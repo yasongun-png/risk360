@@ -2300,7 +2300,7 @@ async function pptxOlustur() {
         });
       }
       const notlar = [`Oran = iş kazası × 100 / çalışan. Çalışan: Personel modülünde ${kdPptx.yil} içinde (Ocak–${kdPptx.sonAyAdi}) en az bir gün çalışmış kişi. Kazalı, personel kaydındaki bölümüne göre sayılır. Firma ortalamasının üstündeki oranlar turuncu.`];
-      if (md.mudurlukVarMi && satirlar.some(s => !s.mudurlukMu)) notlar.push('* Müdürlüğü belirlenemeyen bölüm (Risk modülünde tesise müdürlük seçilerek bağlanabilir).');
+      if (md.mudurlukVarMi && satirlar.some(s => !s.mudurlukMu)) notlar.push('* Müdürlüğü belirlenmemiş bölüm (Olay/Kaza > Bölümleri Standartlaştır > 4. Bölüm hangi müdürlüğe bağlı? bölümünden atanır).');
       if (md.belirsizKaza) notlar.push(`${md.belirsizKaza} kazada kazalının bölümü bulunamadı (tabloya dahil değil).`);
       sl.addText(notlar.join(' '), { x: M, y: 6.45, w: SW - 2 * M, h: 0.65, fontSize: 9, italic: true, color: R.soluk, valign: 'top', fit: 'shrink' });
     }
