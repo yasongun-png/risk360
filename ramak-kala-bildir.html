@@ -109,7 +109,7 @@
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
   <script src="core/data.js?v=7"></script>
   <script src="core/auth.js"></script>
-  <script src="modules/olay-kaza/model.js"></script>
+  <script src="modules/olay-kaza/model.js?v=9"></script>
   <script>
     // (GitHub Pages yeniden derlemesini tetiklemek için eklenen zararsız yorum satırı.)
     function _rkKacir(v) {
@@ -263,7 +263,7 @@
             adSoyad: adSoyad,
             aciklama: aciklama,
             olayYeriFotograflari: _rkFotoUrl ? [{ url: _rkFotoUrl }] : [],
-            kayitNo: sonrakiKayitNoUret(mevcutListe)
+            kayitNo: sonrakiKayitNoUret(mevcutListe, _rkSecilenTip, simdi.toISOString().slice(0, 10))
           });
           // Kullanıcı isteği: "yapılan cihazın IP'si ve benzersiz tanımı
           // mutlaka yazılsın forma" — olayKaydiOlustur bu alanları bilmediği

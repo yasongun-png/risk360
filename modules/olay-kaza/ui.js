@@ -245,6 +245,8 @@ function olayKazaSayfasiniBaslat() {
   });
   document.getElementById('formAyarlariBtn').addEventListener('click', () => formAyarlariModalAc('olay-kaza', 'Olay / Kaza Takibi'));
   document.getElementById('bolumStdBtn').addEventListener('click', bolumStandartlastirmaAc);
+  const _noBtn = document.getElementById('yenidenNumaralaBtn');
+  if (_noBtn) _noBtn.addEventListener('click', yenidenNumaralandirmaAc);
   document.getElementById('bolumStdKapatBtn').addEventListener('click', bolumStandartlastirmaKapat);
   document.getElementById('bolumStdIptalBtn').addEventListener('click', bolumStandartlastirmaKapat);
   document.getElementById('bolumStdUygulaBtn').addEventListener('click', bolumStandartlastirmaUygula);
@@ -1263,3 +1265,49 @@ function rcaOzetiCiz() {
   `;
 }
 
+
+// ---- Geriye dönük yeniden numaralandırma (2026-12-10) ----
+// Önce değişecek numaraları tür tür gösterir; "Uygula" denmeden hiçbir şey
+// yazılmaz (bkz. service.js olayYenidenNumaralandirVeYukselt).
+function yenidenNumaralandirmaAc() {
+  const o = olayYenidenNumaralandirmaOnizle();
+  let katman = document.getElementById('okNoKatman');
+  if (!katman) {
+    katman = document.createElement('div');
+    katman.id = 'okNoKatman';
+    katman.className = 'modal-katman';
+    document.body.appendChild(katman);
+  }
+  const TUR = { KZ: 'İş Kazaları (KZ)', RK: 'Ramak Kala (RK)', TB: 'Tehlike Bildirimi (TB)', OL: 'Diğer Olaylar (OL)' };
+  const gruplar = {};
+  o.numara.forEach(p => { const t = p.yeni.slice(0, 2); (gruplar[t] = gruplar[t] || []).push(p); });
+  const tablo = Object.keys(TUR).filter(t => gruplar[t]).map(t => `
+    <div style="font-weight:600; margin:12px 0 4px;">${TUR[t]} — ${gruplar[t].length} kayıt</div>
+    <table class="veri-tablosu" style="font-size:12px;"><thead><tr><th>Eski No</th><th>Yeni No</th><th>Tür</th><th>Tarih</th></tr></thead><tbody>
+    ${gruplar[t].sort((a, b) => a.yeni.localeCompare(b.yeni, 'tr', { numeric: true })).map(p => `<tr><td>${_okKacir(p.eski || '—')}</td><td><b>${_okKacir(p.yeni)}</b></td><td>${_okKacir(p.olayTipi)}</td><td>${_okKacir(typeof gunAyYil === 'function' ? gunAyYil(p.tarih) : p.tarih)}</td></tr>`).join('')}
+    </tbody></table>`).join('');
+  const bosMu = !o.numara.length && !o.rapor.length;
+  katman.innerHTML = `
+    <div class="modal-kutu" style="max-width:760px;">
+      <h3>Numaraları Yeniden Ver</h3>
+      <p style="font-size:13px; color:var(--metin-soluk);">Her tür kendi sırasıyla ve olay yılına göre numaralanır: <b>KZ01/2026</b> iş kazası, <b>RK01/2026</b> ramak kala, <b>TB01/2026</b> tehlike bildirimi, <b>OL01/2026</b> diğer olaylar. Sıra, olay tarihine ve saatine göredir. Eski numara kayıtta "eskiKayitNo" olarak saklanır; bağlı Uygunsuzluk ve Risk kayıtlarındaki numara da güncellenir.</p>
+      <p style="font-size:13px;">Toplam ${o.toplam} kayıt · numarası değişecek: <b>${o.numara.length}</b> · rapor formatına yükseltilecek (boş dağıtım listesi vb.): <b>${o.rapor.length}</b></p>
+      <div style="max-height:52vh; overflow:auto;">${tablo || '<p>Tüm numaralar zaten yeni düzende.</p>'}</div>
+      <div class="modal-eylemler">
+        <button type="button" class="ikincil" id="okNoIptal">Kapat</button>
+        ${bosMu ? '' : '<button type="button" class="birincil" id="okNoUygula">Uygula</button>'}
+      </div>
+    </div>`;
+  katman.classList.add('acik');
+  document.getElementById('okNoIptal').onclick = () => katman.classList.remove('acik');
+  const uygula = document.getElementById('okNoUygula');
+  if (uygula) uygula.onclick = async () => {
+    uygula.disabled = true; uygula.textContent = 'Uygulanıyor…';
+    const s = await olayYenidenNumaralandirVeYukselt();
+    katman.classList.remove('acik');
+    if (!s.basarili) { alert(s.hata); return; }
+    alert(`${s.numaraSayisi} kaydın numarası yenilendi, ${s.raporSayisi} kayıt yeni rapor formatına yükseltildi.` +
+      (s.uygunsuzlukSayisi || s.riskSayisi ? `\nBağlı kayıtlar güncellendi: ${s.uygunsuzlukSayisi} uygunsuzluk, ${s.riskSayisi} risk.` : ''));
+    if (typeof kayitlariCiz === 'function') kayitlariCiz(document.getElementById('aramaKutusu').value);
+  };
+}

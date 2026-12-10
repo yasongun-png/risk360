@@ -117,7 +117,7 @@
             hedef: () => Y.alan('temelKayitNo'),
             hazirla: formAc(), temizle: formKapat,
             baslik: 'Kayıt No',
-            metin: `<p>Boş bırakılırsa kaydederken <b>KZ01/2026</b> biçiminde verilir: sıra numarası ve içinde bulunulan yıl. Yeni yılda sıra 1'den başlar.</p>
+            metin: `<p>Boş bırakılırsa kaydederken türe göre ayrı sırayla verilir: <b>KZ01/2026</b> iş kazası, <b>RK01/2026</b> ramak kala, <b>TB01/2026</b> tehlike bildirimi, <b>OL01/2026</b> diğer olaylar. Yıl olay tarihinden alınır; her yıl sıra 1'den başlar.</p>
               <p>Kendi numaranızı da yazabilirsiniz; düzenlemede boş bırakılırsa mevcut numara korunur.</p>`
           },
           {

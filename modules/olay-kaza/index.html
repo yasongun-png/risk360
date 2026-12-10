@@ -61,6 +61,7 @@
           <input type="file" id="jsonIceAktarDosya" accept=".json" style="display:none;">
           <button type="button" class="ikincil" id="formAyarlariBtn">Form Ayarları</button>
           <button type="button" class="ikincil" id="bolumStdBtn" title="Standart bölüm listesini tanımlar, kayıtlardaki farklı bölüm yazımlarını bu listeye eşler">🏷️ Bölümleri Standartlaştır</button>
+          <button type="button" class="ikincil" id="yenidenNumaralaBtn" title="Kayıt numaralarını türe göre (KZ/RK/TB/OL) ve olay tarihine göre geriye dönük yeniden verir">🔢 Numaraları Yeniden Ver</button>
           <button type="button" class="ikincil" id="listeYazdirBtn">Listeyi Yazdır</button>
           <button type="button" class="ikincil" id="olayRiskAnaliziBtn" title="Seçili yılın iş kazası, ramak kala ve tehlike bildirimlerinden Fine-Kinney risk analizi hazırlar; seçilenleri Risk Değerlendirmesi'ne aktarır" onclick="olaylardanRiskAnaliziAc()">⚠️ Olaylardan Risk Analizi</button>
           <button type="button" class="birincil" id="yeniKayitBtn" style="width:auto;">+ Yeni Kayıt</button>
@@ -477,13 +478,13 @@
   <script src="../uygunsuzluk/repository.js"></script>
   <script src="../uygunsuzluk/service.js?v=20261112c"></script>
   <script src="../../core/kaza-istatistik.js?v=5"></script>
-  <script src="model.js?v=8"></script>
+  <script src="model.js?v=9"></script>
   <script src="validation.js?v=2"></script>
   <script src="repository.js"></script>
-  <script src="service.js?v=20261209c"></script>
+  <script src="service.js?v=20261210a"></script>
   <script src="cikti.js?v=20261209e"></script>
   <script src="kiyas-paneli.js?v=2"></script>
-  <script src="ui.js?v=20261209d"></script>
+  <script src="ui.js?v=20261210a"></script>
   <script src="excel-aktar.js?v=5"></script>
   <script src="risk-analizi.js?v=20261202b"></script>
   <script>
@@ -512,6 +513,6 @@
 <script>if ('serviceWorker' in navigator) { navigator.serviceWorker.register('../../sw.js'); }</script>
 <script src="../../core/dokumanlar.js?v=20261208a"></script>
 <script src="../../core/rehber.js?v=20261209c"></script>
-<script src="rehber-icerik.js?v=20261209d"></script>
+<script src="rehber-icerik.js?v=20261210a"></script>
 </body>
 </html>

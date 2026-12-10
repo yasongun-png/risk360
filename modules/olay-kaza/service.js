@@ -82,7 +82,7 @@ async function _kaydiDigerFirmayaKopyala(personelFirmaId, yeniKayit) {
   if (!digerAnahtar || !hedefFirma) return;
   try {
     const digerListe = await buyukVeriFirmadanOku(digerAnahtar, []);
-    const digerKayitNo = sonrakiKayitNoUret(digerListe);
+    const digerKayitNo = sonrakiKayitNoUret(digerListe, yeniKayit.olayTipi, yeniKayit.kazaTarihi);
     digerListe.push(Object.assign({}, yeniKayit, { id: rastgeleId(), kayitNo: digerKayitNo }));
     // yaz() DEĞİL: yaz(), büyük veriyi HER ZAMAN o an aktif olan firmanın
     // slug'ıyla (_bulutFirmaSlugu) etiketleyerek Firestore'a yazar — burada
@@ -188,7 +188,7 @@ function olayKaydiEkle(veriler) {
   const dogrulama = olayKaydiDogrula(veriler);
   if (!dogrulama.gecerli) return { basarili: false, hatalar: dogrulama.hatalar };
 
-  const kayitNo = (veriler.kayitNo || '').trim() || sonrakiKayitNoUret(olayKayitlariTumunuGetir());
+  const kayitNo = (veriler.kayitNo || '').trim() || sonrakiKayitNoUret(olayKayitlariTumunuGetir(), veriler.olayTipi, veriler.kazaTarihi);
   const yeniKayit = olayKaydiOlustur(Object.assign({}, veriler, { kayitNo }));
   olayKaydiEkleRepo(yeniKayit);
 
@@ -220,15 +220,98 @@ function olayKaydiGuncelle(id, veriler) {
   // Kayıt No artık formda elle değiştirilebilir bir alan (kullanıcı isteği).
   // Kullanıcı boş bırakırsa depodaki mevcut kaydın kayitNo'su korunur — boş
   // bırakma HİÇBİR ZAMAN kayıt numarasını sessizce sıfırlamamalı.
-  const guncellenen = olayKaydiGuncelleRepo(id, olayKaydiOlustur(Object.assign({}, veriler, {
-    id,
-    kayitNo: (veriler.kayitNo || '').trim() || (oncekiKayit && oncekiKayit.kayitNo) || ''
-  })));
+  // 2026-12-10: numara türe göre (KZ/RK/TB/OL) ve olay yılına göre verilir.
+  // Kullanıcı numarayı değiştirmediyse ve tür ya da yıl değişip otomatik
+  // numara artık uymuyorsa, yeni türün sırasından yeni numara alınır.
+  const oncekiNo = (oncekiKayit && oncekiKayit.kayitNo) || '';
+  let kayitNo = (veriler.kayitNo || '').trim() || oncekiNo;
+  if (kayitNo === oncekiNo && !olayNoTuruneUyuyorMu(kayitNo, veriler.olayTipi, veriler.kazaTarihi)) {
+    kayitNo = sonrakiKayitNoUret(olayKayitlariTumunuGetir().filter(k => k.id !== id), veriler.olayTipi, veriler.kazaTarihi);
+  }
+  const guncellenen = olayKaydiGuncelleRepo(id, olayKaydiOlustur(Object.assign({}, veriler, { id, kayitNo })));
 
   const yeniEklenenler = (guncellenen.aksiyonlar || []).filter(a => !oncekiAksiyonIdleri.has(a.id));
   _aksiyonlariUygunsuzluguYaz(yeniEklenenler, guncellenen);
 
   return { basarili: true, kayit: guncellenen };
+}
+
+// ---- Geriye dönük yeniden numaralandırma + rapor alanlarını yükseltme ----
+// Kullanıcı isteği (2026-12-10): "kaza ramak kala tehlike bildirimi
+// numaralarını geçmişe dönük yeniden ver ... raporları da şu anki rapor
+// formatına çevir". Raporlar kayıttan her seferinde yeniden üretildiği için
+// "format çevirme" = eski kayıtlarda yeni rapor biçiminin beklediği alanları
+// doldurmak: boş Dağıtım listesine varsayılan dağıtım, eski tek ekip üyesi
+// alanlarından ekipUyeleri listesi. Kayıttaki diğer (modelde olmayan, ör.
+// barkod bildiriminin cihazId/ipAdresi) alanlar KORUNUR — olayKaydiOlustur
+// bu yüzden burada kullanılmaz.
+function olayRaporAlanlariYukseltmePlani(liste) {
+  const plan = [];
+  (liste || []).forEach(k => {
+    if (!k || !k.id) return;
+    const degisiklik = {};
+    if (!String(k.dagitim || '').trim()) degisiklik.dagitim = OLAY_VARSAYILAN_DAGITIM;
+    if (!Array.isArray(k.ekipUyeleri)) degisiklik.ekipUyeleri = olayEkipUyeleriniGetir(k);
+    if (Object.keys(degisiklik).length) plan.push({ id: k.id, degisiklik });
+  });
+  return plan;
+}
+
+function olayYenidenNumaralandirmaOnizle() {
+  const liste = olayKayitlariTumunuGetir();
+  return { numara: olayNumaralandirmaPlani(liste), rapor: olayRaporAlanlariYukseltmePlani(liste), toplam: liste.length };
+}
+
+// Uygular: olay/kaza listesi TEK yazımla; numarası değişen kayıtlara bağlı
+// Uygunsuzluk açıklamalarındaki "Kaynak: Olay/Kaza <no>" metni ve Risk
+// Değerlendirmesi kayıtlarındaki kaynak etiketi de yeni numaraya çevrilir.
+async function olayYenidenNumaralandirVeYukselt() {
+  const liste = olayKayitlariTumunuGetir();
+  const numaraPlani = olayNumaralandirmaPlani(liste);
+  const raporPlani = olayRaporAlanlariYukseltmePlani(liste);
+  const noHarita = new Map(numaraPlani.map(p => [p.id, p]));
+  const raporHarita = new Map(raporPlani.map(p => [p.id, p.degisiklik]));
+  const yeniListe = liste.map(k => {
+    if (!k || (!noHarita.has(k.id) && !raporHarita.has(k.id))) return k;
+    const ek = Object.assign({}, raporHarita.get(k.id) || {});
+    if (noHarita.has(k.id)) { ek.kayitNo = noHarita.get(k.id).yeni; ek.eskiKayitNo = k.eskiKayitNo || k.kayitNo || ''; }
+    return Object.assign({}, k, ek);
+  });
+  const sonuc = await yazVeSonucuGetir(_olayAnahtari(), yeniListe);
+  if (!sonuc || !sonuc.basarili) return { basarili: false, hata: 'Kayıtlar buluta yazılamadı; hiçbir numara değiştirilmedi.' };
+
+  // Bağlı kayıtlardaki metin referansları (yalnızca eski numara doluysa).
+  const eskiYeni = numaraPlani.filter(p => p.eski);
+  let uygunsuzlukSayisi = 0, riskSayisi = 0;
+  if (eskiYeni.length && typeof uygunsuzlukTumunuGetir === 'function') {
+    // Tek geçişte eşleme: sıralı replace zincirleme hata yapardı (KZ02→KZ01
+    // yapıldıktan sonra KZ01→RK02 kuralı onu da değiştirirdi).
+    const harita = new Map();
+    eskiYeni.forEach(p => { if (!harita.has(p.eski)) harita.set(p.eski, p.yeni); });
+    let degisti = false;
+    const ulist = uygunsuzlukTumunuGetir().map(u => {
+      if (!u || typeof u.aciklama !== 'string' || u.aciklama.indexOf('Kaynak: Olay/Kaza ') === -1) return u;
+      const a = u.aciklama.replace(/Kaynak: Olay\/Kaza ([^\s,;]+)/g, (tam, no) => harita.has(no) ? 'Kaynak: Olay/Kaza ' + harita.get(no) : tam);
+      if (a === u.aciklama) return u;
+      degisti = true; uygunsuzlukSayisi++;
+      return Object.assign({}, u, { aciklama: a });
+    });
+    if (degisti) _uygunsuzlukKaydet(ulist);
+  }
+  if (noHarita.size && typeof riskTumunuGetir === 'function') {
+    let degisti = false;
+    const rlist = riskTumunuGetir().map(r => {
+      const kn = r && r.kaynak;
+      if (!kn || kn.modul !== 'olay-kaza' || !noHarita.has(kn.id)) return r;
+      const p = noHarita.get(kn.id);
+      const ek = { kaynak: Object.assign({}, kn, { etiket: p.yeni }) };
+      if (p.eski && typeof r.tespit === 'string' && r.tespit.indexOf(p.eski) !== -1) ek.tespit = r.tespit.split(p.eski).join(p.yeni);
+      degisti = true; riskSayisi++;
+      return Object.assign({}, r, ek);
+    });
+    if (degisti) _riskKaydet(rlist);
+  }
+  return { basarili: true, numaraSayisi: numaraPlani.length, raporSayisi: raporPlani.length, uygunsuzlukSayisi, riskSayisi };
 }
 
 function olayKaydiSil(id) {

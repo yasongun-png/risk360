@@ -106,20 +106,82 @@ function sonrakiNoUret(onEk, mevcutListe, alanAdi) {
 }
 
 // Kayıt numarası formatı: "KZ01/2026" — sıra numarası + yıl. Yıl değiştiğinde
+// (bkz. aşağıda olay türüne göre ön ek)
 // sıra otomatik olarak 1'den başlar (sadece o yıla ait "/YYYY" son ekiyle
 // biten mevcut kayıtlar sayılır) — kullanıcı isteği: "kaza numaralansın
 // KZ01/2026 yani yıl ve kaçıncı kaza olduğunu da gösterelim".
-function sonrakiKayitNoUret(mevcutListe) {
-  const yil = new Date().getFullYear();
-  const sonEk = '/' + yil;
+//
+// 2026-12-10 kullanıcı isteği: liste İş Kazası / Ramak Kala / Tehlike
+// Bildirimi / Diğer sekmelerine ayrıldığı için her tür KENDİ sırasıyla
+// numaralanır: KZ01/2026 (iş kazası), RK01/2026 (ramak kala), TB01/2026
+// (tehlike bildirimi), OL01/2026 (maddi hasar, çevre, acil durum). Yıl, olayın
+// tarihinden (kazaTarihi) alınır; tarih yoksa içinde bulunulan yıl.
+function olayNoOnEki(olayTipi) {
+  if (OLAY_KISI_ZORUNLU_TIPLERI.includes(olayTipi)) return 'KZ';
+  if (olayTipi === 'Ramak Kala') return 'RK';
+  if (olayTipi === 'Tehlike Bildirimi') return 'TB';
+  return 'OL';
+}
+
+function _olayNoYili(tarih) {
+  const m = /^(\d{4})-/.exec(String(tarih || ''));
+  return m ? m[1] : String(new Date().getFullYear());
+}
+
+// Otomatik biçimdeki numarayı çözer: { onEk, sira, yil } ya da null (elle
+// yazılmış serbest numara).
+function olayNoCoz(kayitNo) {
+  const m = /^([A-Z]{2})(\d+)\/(\d{4})$/.exec(String(kayitNo || '').trim());
+  return m ? { onEk: m[1], sira: parseInt(m[2], 10), yil: m[3] } : null;
+}
+
+function olayNoBicimle(onEk, sira, yil) {
+  return onEk + String(sira).padStart(2, '0') + '/' + yil;
+}
+
+function sonrakiKayitNoUret(mevcutListe, olayTipi, tarih) {
+  const onEk = olayNoOnEki(olayTipi || 'İlk Yardım');
+  const yil = _olayNoYili(tarih);
   let maks = 0;
-  mevcutListe.forEach(item => {
-    const kayitNo = String(item.kayitNo || '');
-    if (!kayitNo.endsWith(sonEk)) return;
-    const sayi = parseInt(kayitNo.slice(2, kayitNo.length - sonEk.length), 10);
-    if (Number.isFinite(sayi) && sayi > maks) maks = sayi;
+  (mevcutListe || []).forEach(item => {
+    const c = olayNoCoz(item && item.kayitNo);
+    if (c && c.onEk === onEk && c.yil === yil && c.sira > maks) maks = c.sira;
   });
-  return 'KZ' + String(maks + 1).padStart(2, '0') + sonEk;
+  return olayNoBicimle(onEk, maks + 1, yil);
+}
+
+// Bir kaydın numarası, türü/tarihi değiştiğinde hâlâ uyuyor mu? Elle yazılmış
+// (otomatik biçimde olmayan) numaralar her zaman "uyuyor" sayılır.
+function olayNoTuruneUyuyorMu(kayitNo, olayTipi, tarih) {
+  const c = olayNoCoz(kayitNo);
+  if (!c) return true;
+  return c.onEk === olayNoOnEki(olayTipi) && c.yil === _olayNoYili(tarih);
+}
+
+// Geriye dönük yeniden numaralandırma planı: her tür ve yıl için olay
+// tarihine (sonra saatine, sonra oluşturulma zamanına) göre 1'den başlayarak.
+// Elle yazılmış serbest numaralar da (ör. eski "KZ-2026-001") bu düzene alınır.
+// Döner: [{ id, eski, yeni }] — yalnızca değişecek olanlar.
+function olayNumaralandirmaPlani(liste) {
+  const gruplar = {};
+  (liste || []).forEach(k => {
+    if (!k || !k.id) return;
+    const anahtar = olayNoOnEki(k.olayTipi) + '|' + _olayNoYili(k.kazaTarihi);
+    (gruplar[anahtar] = gruplar[anahtar] || []).push(k);
+  });
+  const sirala = k => [String(k.kazaTarihi || '9999-99-99'), String(k.kazaSaati || '99:99'), String(k.olusturmaTarihi || '')].join('|');
+  const plan = [];
+  Object.keys(gruplar).forEach(anahtar => {
+    const [onEk, yil] = anahtar.split('|');
+    gruplar[anahtar]
+      .slice()
+      .sort((a, b) => sirala(a).localeCompare(sirala(b)))
+      .forEach((k, i) => {
+        const yeni = olayNoBicimle(onEk, i + 1, yil);
+        if ((k.kayitNo || '') !== yeni) plan.push({ id: k.id, eski: k.kayitNo || '', yeni, olayTipi: k.olayTipi, tarih: k.kazaTarihi || '' });
+      });
+  });
+  return plan;
 }
 
 // Uygunsuzluk (Düzeltici/Önleyici Faaliyet) satırı — alan adları gerçek
