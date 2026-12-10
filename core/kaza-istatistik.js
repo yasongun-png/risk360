@@ -412,8 +412,12 @@ function kazaMudurlukDegerlendirmesi(yil, sonAy, sinirTarih) {
   const kazalar = oku(tenantAnahtar('olay_kaza_kayitlari'), []).filter(k => KAZA.includes(k.olayTipi) &&
     String(k.kazaTarihi || '').slice(0, 4) === String(yil) && ayNo(k) <= sonAy && (!sinirTarih || k.kazaTarihi <= sinirTarih));
   const personelTumu = oku(tenantAnahtar('personel'), []) || [];
-  const bas = `${yil}-01-01`, son = `${yil}-${String(sonAy).padStart(2, '0')}-31`;
-  const calisanlar = personelTumu.filter(p => (!p.iseGirisTarihi || p.iseGirisTarihi <= son) && (!p.istenCikisTarihi || p.istenCikisTarihi >= bas));
+  // Kullanıcı (2026-12-10): "niye fazla çalışan çıkıyor" — yıl içinde ayrılanlar da
+  // sayılıyordu. Artık Personel modülündeki aktif sayıyla aynı: rapor tarihinde
+  // (toplantı tarihi, yoksa dönem sonu) işte olanlar; çıkış günü aktif sayılmaz.
+  const donemSonu = `${yil}-${String(sonAy).padStart(2, '0')}-${String(new Date(yil, sonAy, 0).getDate()).padStart(2, '0')}`;
+  const tarih = sinirTarih && sinirTarih < donemSonu ? sinirTarih : donemSonu;
+  const calisanlar = personelTumu.filter(p => (!p.iseGirisTarihi || p.iseGirisTarihi <= tarih) && (!p.istenCikisTarihi || p.istenCikisTarihi > tarih));
 
   const std = kazaStandartBolumleri();
   const mudurlukBul = kazaMudurlukBulucu();
@@ -452,7 +456,7 @@ function kazaMudurlukDegerlendirmesi(yil, sonAy, sinirTarih) {
     .sort((a, b) => (b.oran == null ? -1 : b.oran) - (a.oran == null ? -1 : a.oran) || b.kaza - a.kaza || b.calisan - a.calisan);
   const toplamCalisan = calisanlar.length;
   return {
-    yil, sonAy, satirlar,
+    yil, sonAy, satirlar, calisanTarihi: tarih,
     mudurlukVarMi: satirlar.some(s => s.mudurlukMu),
     toplamCalisan, toplamKaza: kazalar.length,
     genelOran: toplamCalisan ? kazalar.length * 100 / toplamCalisan : null,
