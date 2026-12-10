@@ -251,6 +251,7 @@ function olayKazaSayfasiniBaslat() {
   document.getElementById('bolumStdIptalBtn').addEventListener('click', bolumStandartlastirmaKapat);
   document.getElementById('bolumStdUygulaBtn').addEventListener('click', bolumStandartlastirmaUygula);
   document.getElementById('bolumStdListeKaydetBtn').addEventListener('click', bolumStdListesiniKaydet);
+  document.getElementById('bolumBagKaydetBtn').addEventListener('click', bolumBaglantilariniKaydet);
   document.getElementById('jsonIceAktarBtn').addEventListener('click', () => document.getElementById('jsonIceAktarDosya').click());
   document.getElementById('jsonIceAktarDosya').addEventListener('change', async e => {
     const dosya = e.target.files[0];
@@ -560,6 +561,7 @@ function bolumStandartlastirmaAc() {
   alan.value = (liste.length ? liste : kazaBolumOneriListesi(yazimlar)).join('\n');
   document.getElementById('bolumStdOneriNotu').textContent = liste.length ? '' : 'Liste henüz kaydedilmedi; aşağıdaki öneri kayıtlardaki yazımlardan hazırlandı — düzeltip "Listeyi Kaydet"e basın.';
   _bolumStdEslesmeleriCiz();
+  _bolumBaglantilariniCiz();
   document.getElementById('bolumStdModalKatman').classList.add('acik');
 }
 
@@ -568,6 +570,32 @@ function bolumStdListesiniKaydet() {
   document.getElementById('bolumStdListe').value = kayitli.join('\n');
   document.getElementById('bolumStdOneriNotu').textContent = '';
   _bolumStdEslesmeleriCiz();
+  _bolumBaglantilariniCiz();
+}
+
+// Kullanıcı (2026-12-10): "mekanik atölye de bakım onarım çalışanı aslında" —
+// yer → bağlı olduğu bölüm eşlemesi (olay_kaza_ayarlari.bolumBaglantilari).
+// Seçenekler: standart liste + kayıtlardaki çalıştığı bölüm yazımları.
+function _bolumBaglantilariniCiz() {
+  const govde = document.getElementById('bolumBagGovde');
+  const liste = kazaStandartBolumleri();
+  const kayitlar = olayKayitlariTumunuGetir();
+  const yerler = Array.from(new Set(liste.concat(kayitlar.map(k => kazaBolumStandartla(k.kazaBolumu, liste)).filter(Boolean))))
+    .sort((a, b) => a.localeCompare(b, 'tr'));
+  const bolumler = Array.from(new Set(liste.concat(kayitlar.map(k => kazaBolumStandartla(k.bolum, liste)).filter(Boolean))))
+    .sort((a, b) => a.localeCompare(b, 'tr'));
+  const bag = kazaBolumBaglantilari();
+  govde.innerHTML = yerler.length ? yerler.map(y => `<tr><td>${_okKacir(y)}</td><td><select data-bag-yer="${_okKacir(y)}" style="margin:0;">
+      <option value="">— Kendisi —</option>
+      ${bolumler.filter(b => b !== y).map(b => `<option value="${_okKacir(b)}" ${bag[y] === b ? 'selected' : ''}>${_okKacir(b)}</option>`).join('')}
+    </select></td></tr>`).join('') : '<tr><td colspan="2">Önce standart bölüm listesini kaydedin.</td></tr>';
+}
+
+function bolumBaglantilariniKaydet() {
+  const bag = {};
+  document.querySelectorAll('#bolumBagGovde [data-bag-yer]').forEach(sec => { if (sec.value) bag[sec.getAttribute('data-bag-yer')] = sec.value; });
+  olayBolumBaglantilariniKaydet(bag);
+  alert(Object.keys(bag).length ? `${Object.keys(bag).length} bağlantı kaydedildi.` : 'Bağlantılar temizlendi.');
 }
 
 function _bolumStdEslesmeleriCiz() {

@@ -2261,6 +2261,50 @@ async function pptxOlustur() {
       }
     }
 
+    // 2b) Kullanıcı isteği (2026-12-10): müdürlük bazında çalışan sayısına oranlı
+    // değerlendirme — "100 çalışan başına iş kazası". Solda tablo, sağda oran çubukları.
+    const md = typeof kazaMudurlukDegerlendirmesi === 'function' ? kazaMudurlukDegerlendirmesi(kdPptx.yil, kdPptx.sonAy, toplanti.tarih) : null;
+    if (md && md.satirlar.length && md.toplamCalisan) {
+      const sl = yeniSlayt();
+      const grupAd = md.mudurlukVarMi ? 'Müdürlük' : 'Bölüm';
+      kartBasligi(sl, 'İSG İSTATİSTİKLERİ', `${kdPptx.yil} Yılı ${grupAd} Bazında Kaza Oranı (Ocak–${kdPptx.sonAyAdi})`);
+      const satirlar = md.satirlar.slice(0, 12);
+      const tabloW = 7.4;
+      const oranMetni = o => (o == null ? '—' : o.toLocaleString('tr-TR', { minimumFractionDigits: 1, maximumFractionDigits: 1 }));
+      const hucre = (t, i, ek) => ({ text: t, options: Object.assign({ color: R.baslik, fill: { color: i % 2 ? R.bg : 'FFFFFF' }, valign: 'middle' }, ek || {}) });
+      const rowH = satirlar.length > 9 ? 0.34 : 0.4;
+      sl.addTable([
+        [baslikHucre(grupAd, 'left'), baslikHucre('Çalışan'), baslikHucre('İş Kazası'), baslikHucre('İş Günü Kaybı'), baslikHucre('100 Çalışan Başına Kaza')],
+        ...satirlar.map((s, i) => [
+          hucre(s.etiket + (md.mudurlukVarMi && !s.mudurlukMu ? ' *' : ''), i),
+          hucre(s.calisan ? String(s.calisan) : '—', i, { align: 'center' }),
+          hucre(String(s.kaza), i, { align: 'center', bold: true }),
+          hucre(String(s.kayipGun), i, { align: 'center' }),
+          hucre(oranMetni(s.oran), i, { align: 'center', bold: true, color: s.oran != null && md.genelOran != null && s.oran > md.genelOran ? 'C2410C' : R.birincil })
+        ]),
+        [hucre('Firma geneli', 0, { bold: true, fill: { color: 'E8EEFB' } }), hucre(String(md.toplamCalisan), 0, { align: 'center', bold: true, fill: { color: 'E8EEFB' } }),
+          hucre(String(md.toplamKaza), 0, { align: 'center', bold: true, fill: { color: 'E8EEFB' } }), hucre(String(satirlar.reduce((t, s) => t + s.kayipGun, 0)), 0, { align: 'center', bold: true, fill: { color: 'E8EEFB' } }),
+          hucre(oranMetni(md.genelOran), 0, { align: 'center', bold: true, fill: { color: 'E8EEFB' } })]
+      ], { x: M, y: 1.35, w: tabloW, colW: [2.9, 0.95, 0.95, 1.1, 1.5], fontSize: satirlar.length > 9 ? 10 : 11, rowH, border: { type: 'solid', color: R.cizgi, pt: 0.75 }, autoPage: false });
+      const oranli = satirlar.filter(s => s.oran != null);
+      if (oranli.length) {
+        const gx = M + tabloW + 0.35;
+        sl.addText('100 çalışan başına iş kazası', { x: gx, y: 1.3, w: SW - gx - M, h: 0.3, fontSize: 12, bold: true, color: R.baslik, margin: 0 });
+        sl.addChart(pptx.charts.BAR, [{ name: 'Oran', labels: oranli.map(s => s.etiket), values: oranli.map(s => Math.round(s.oran * 10) / 10) }], {
+          x: gx, y: 1.65, w: SW - gx - M, h: Math.min(4.9, 0.5 + oranli.length * 0.4),
+          barDir: 'bar', chartColors: [R.birincil], barGapWidthPct: 45,
+          catAxisOrientation: 'maxMin', catAxisLabelFontSize: 9, catAxisLabelColor: R.baslik,
+          valAxisHidden: true, valAxisMinVal: 0, valGridLine: { style: 'none' }, catGridLine: { style: 'none' },
+          showValue: true, dataLabelPosition: 'outEnd', dataLabelFontSize: 10, dataLabelFontBold: true, dataLabelColor: R.birincil, dataLabelFormatCode: '0.0',
+          showLegend: false
+        });
+      }
+      const notlar = [`Oran = iş kazası × 100 / çalışan. Çalışan: Personel modülünde ${kdPptx.yil} içinde (Ocak–${kdPptx.sonAyAdi}) en az bir gün çalışmış kişi. Kazalı, personel kaydındaki bölümüne göre sayılır. Firma ortalamasının üstündeki oranlar turuncu.`];
+      if (md.mudurlukVarMi && satirlar.some(s => !s.mudurlukMu)) notlar.push('* Müdürlüğü belirlenemeyen bölüm (Risk modülünde tesise müdürlük seçilerek bağlanabilir).');
+      if (md.belirsizKaza) notlar.push(`${md.belirsizKaza} kazada kazalının bölümü bulunamadı (tabloya dahil değil).`);
+      sl.addText(notlar.join(' '), { x: M, y: 6.45, w: SW - 2 * M, h: 0.65, fontSize: 9, italic: true, color: R.soluk, valign: 'top', fit: 'shrink' });
+    }
+
     // 3) Yıl içindeki TÜM iş kazaları tek tabloda (tarih sırasıyla) — kazalı, tür,
     // yaralanma, kayıp gün ve kısa açıklama. Bu toplantının "Olaylar" bölümünde
     // zaten anlatılan kazanın açıklaması tekrar edilmez. Tam anlatım, kök neden ve

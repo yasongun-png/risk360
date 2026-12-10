@@ -441,6 +441,17 @@
         </table>
       </div>
       <div class="bos-durum" id="bolumStdBos"></div>
+      <div class="form-bolum-baslik" style="margin-top:16px;">3. Hangi yer hangi bölüme bağlı?</div>
+      <p style="font-size:13px; color:var(--metin-soluk); margin:0 0 8px;">Bir yer başka bir bölümün çalışma alanıysa (ör. Mekanik Bakım Atölyesi → Bakım ve Onarım) buradan seçin. Kurul raporundaki "Kazalı Kimin Çalışanı" sütununda o bölümün çalışanı "Kendi çalışanı" sayılır. Kayıtlar değişmez.</p>
+      <div class="tablo-scroll">
+        <table class="veri-tablosu">
+          <thead><tr><th>Yer / Bölüm</th><th>Bağlı Olduğu Bölüm</th></tr></thead>
+          <tbody id="bolumBagGovde"></tbody>
+        </table>
+      </div>
+      <div style="display:flex; justify-content:flex-end; margin:6px 0 0;">
+        <button type="button" class="ikincil" id="bolumBagKaydetBtn">Bağlantıları Kaydet</button>
+      </div>
       <div class="modal-eylemler">
         <button type="button" class="ikincil" id="bolumStdIptalBtn">Kapat</button>
         <button type="button" class="birincil" id="bolumStdUygulaBtn">Uygula</button>
@@ -477,14 +488,14 @@
   <script src="../uygunsuzluk/validation.js"></script>
   <script src="../uygunsuzluk/repository.js"></script>
   <script src="../uygunsuzluk/service.js?v=20261112c"></script>
-  <script src="../../core/kaza-istatistik.js?v=10"></script>
+  <script src="../../core/kaza-istatistik.js?v=11"></script>
   <script src="model.js?v=9"></script>
   <script src="validation.js?v=2"></script>
   <script src="repository.js"></script>
-  <script src="service.js?v=20261210a"></script>
+  <script src="service.js?v=20261210b"></script>
   <script src="cikti.js?v=20261210a"></script>
   <script src="kiyas-paneli.js?v=2"></script>
-  <script src="ui.js?v=20261210c"></script>
+  <script src="ui.js?v=20261210d"></script>
   <script src="excel-aktar.js?v=5"></script>
   <script src="risk-analizi.js?v=20261202b"></script>
   <script>

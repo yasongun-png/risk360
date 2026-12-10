@@ -21,6 +21,14 @@ function kazaBolumAnahtari(ad) {
   return (anlamli.length ? anlamli : kelimeler).join('');
 }
 
+// Yer → bağlı olduğu bölüm (Olay/Kaza > Bölümleri Standartlaştır > 3). Örn.
+// "Mekanik Bakım Atölyesi" → "Bakım ve Onarım": orada kaza geçiren Bakım ve
+// Onarım çalışanı "Kendi çalışanı" sayılır.
+function kazaBolumBaglantilari() {
+  const ayarlar = oku(tenantAnahtar('olay_kaza_ayarlari'), {});
+  return ayarlar.bolumBaglantilari && typeof ayarlar.bolumBaglantilari === 'object' ? ayarlar.bolumBaglantilari : {};
+}
+
 function kazaStandartBolumleri() {
   const ayarlar = oku(tenantAnahtar('olay_kaza_ayarlari'), {});
   return Array.isArray(ayarlar.bolumler) ? ayarlar.bolumler : [];
@@ -241,12 +249,16 @@ function kazaIstatistikleriHesapla(yil, sonAy, sinirTarih) {
     // o bölümdeki kazalıların kendi bölümleri (yerKazalilari).
     const yerKazalilari = new Map();
     let calisanBelirtilmemis = 0;
+    // Yerin bağlı olduğu bölüm (anahtar) — o bölümün çalışanı "kendi çalışanı" sayılır.
+    const baglantilar = kazaBolumBaglantilari();
+    const ustAnahtar = new Map(Object.keys(baglantilar).map(y => [kazaBolumAnahtari(y), kazaBolumAnahtari(baglantilar[y])]));
     kayitlar.forEach(k => {
       const yer = bolumAdi(k);
       const calisan = kazaBolumStandartla(k.bolum, standartBolumler);
       const a1 = ekle(yer, 'kazaYeri');
-      const a2 = ekle(calisan, 'calisan');
+      let a2 = ekle(calisan, 'calisan');
       if (!a2) calisanBelirtilmemis++;
+      if (a1 && a2 && ustAnahtar.get(a1) === a2) a2 = a1;
       if (a1 && a2 && a1 !== a2) ciftler.set(a2 + '|' + a1, (ciftler.get(a2 + '|' + a1) || 0) + 1);
       if (a1) {
         const m = yerKazalilari.get(a1) || new Map();
@@ -345,6 +357,83 @@ function kazaIstatistikleriHesapla(yil, sonAy, sinirTarih) {
     bolumler: bolumDagilimi(bu.kayitlar.filter(kazaMi), 12),
     bolumKarsilastirma: bolumKarsilastirmasi(bu.kayitlar.filter(kazaMi)),
     sonKazaTarihi, kazasizGun
+  };
+}
+
+// Kullanıcı isteği (2026-12-10): "bölümleri çalışan sayılarına oranlayarak
+// müdürlük bazında değerlendir, çalışan başına kaza gibi bir oran". Kazalı,
+// Personel kaydıyla eşleştirilir (personelId → sicil no → ad soyad); bölümü
+// personel kaydından, yoksa kazadaki Çalıştığı Bölüm'den alınır. Bölüm →
+// müdürlük: (1) Firma Yönetimi müdürlük listesinde birebir, (2) Risk modülünde
+// tesisin bağlı olduğu müdürlük, (3) Olay/Kaza'daki "hangi yer hangi bölüme
+// bağlı" eşlemesi üzerinden tekrar. Müdürlüğü bulunamayan bölüm kendi adıyla
+// ayrı satır olur (mudurlukMu:false). Çalışan = yıl içinde (Ocak–sonAy) en az
+// bir gün çalışmış personel.
+function kazaMudurlukDegerlendirmesi(yil, sonAy, sinirTarih) {
+  if (!yil) return null;
+  const KAZA = ['Kayıp Gün (LTI)', 'Kısıtlı İş / Transfer (DART)', 'Tıbbi Tedavi', 'İlk Yardım', 'Ölüm'];
+  const ayNo = k => Number(String(k.kazaTarihi || '').slice(5, 7));
+  const kazalar = oku(tenantAnahtar('olay_kaza_kayitlari'), []).filter(k => KAZA.includes(k.olayTipi) &&
+    String(k.kazaTarihi || '').slice(0, 4) === String(yil) && ayNo(k) <= sonAy && (!sinirTarih || k.kazaTarihi <= sinirTarih));
+  const personelTumu = oku(tenantAnahtar('personel'), []) || [];
+  const bas = `${yil}-01-01`, son = `${yil}-${String(sonAy).padStart(2, '0')}-31`;
+  const calisanlar = personelTumu.filter(p => (!p.iseGirisTarihi || p.iseGirisTarihi <= son) && (!p.istenCikisTarihi || p.istenCikisTarihi >= bas));
+
+  const firma = typeof aktifFirmaGetir === 'function' ? aktifFirmaGetir() : null;
+  const mudurlukler = new Map(((firma && firma.bolumler) || []).map(m => [kazaBolumAnahtari(m), m]));
+  const tesisMudurluk = new Map((oku(tenantAnahtar('risk_bolumleri'), []) || [])
+    .filter(b => b && b.ad && b.mudurluk).map(b => [kazaBolumAnahtari(b.ad), b.mudurluk]));
+  const bag = kazaBolumBaglantilari();
+  const bagMap = new Map(Object.keys(bag).map(y => [kazaBolumAnahtari(y), bag[y]]));
+  const std = kazaStandartBolumleri();
+  const mudurlukBul = (ham, derinlik) => {
+    const a = kazaBolumAnahtari(ham);
+    if (!a) return '';
+    if (mudurlukler.has(a)) return mudurlukler.get(a);
+    if (tesisMudurluk.has(a)) return tesisMudurluk.get(a);
+    if (bagMap.has(a) && !derinlik) return mudurlukBul(bagMap.get(a), 1);
+    return '';
+  };
+  const grupAdi = ham => {
+    const m = mudurlukBul(ham);
+    if (m) return { ad: m, mudurlukMu: true };
+    const b = kazaBolumStandartla(ham, std);
+    return b ? { ad: b.charAt(0).toLocaleUpperCase('tr-TR') + b.slice(1), mudurlukMu: false } : null;
+  };
+
+  const kucuk = s => String(s || '').trim().toLocaleLowerCase('tr-TR').replace(/\s+/g, ' ');
+  const personelBul = k => personelTumu.find(p => k.personelId && p.id === k.personelId)
+    || personelTumu.find(p => k.sicilNo && p.sicilNo && String(p.sicilNo).trim() === String(k.sicilNo).trim())
+    || personelTumu.find(p => k.adSoyad && kucuk(p.adSoyad) === kucuk(k.adSoyad));
+
+  const gruplar = new Map();
+  const grup = g => {
+    const anahtar = kazaBolumAnahtari(g.ad);
+    if (!gruplar.has(anahtar)) gruplar.set(anahtar, { etiket: g.ad, mudurlukMu: g.mudurlukMu, calisan: 0, kaza: 0, kayipGun: 0 });
+    return gruplar.get(anahtar);
+  };
+  let personelsiz = 0;
+  calisanlar.forEach(p => { const g = grupAdi(p.bolum); if (g) grup(g).calisan++; else personelsiz++; });
+  let belirsizKaza = 0;
+  kazalar.forEach(k => {
+    const p = personelBul(k);
+    const g = grupAdi((p && p.bolum) || k.bolum);
+    if (!g) { belirsizKaza++; return; }
+    const s = grup(g);
+    s.kaza++;
+    s.kayipGun += Number(k.kayipGun) || 0;
+  });
+  const satirlar = Array.from(gruplar.values())
+    .filter(s => s.kaza || s.calisan)
+    .map(s => Object.assign(s, { oran: s.calisan ? s.kaza * 100 / s.calisan : null }))
+    .sort((a, b) => (b.oran == null ? -1 : b.oran) - (a.oran == null ? -1 : a.oran) || b.kaza - a.kaza || b.calisan - a.calisan);
+  const toplamCalisan = calisanlar.length;
+  return {
+    yil, sonAy, satirlar,
+    mudurlukVarMi: satirlar.some(s => s.mudurlukMu),
+    toplamCalisan, toplamKaza: kazalar.length,
+    genelOran: toplamCalisan ? kazalar.length * 100 / toplamCalisan : null,
+    belirsizKaza, personelsiz
   };
 }
 
