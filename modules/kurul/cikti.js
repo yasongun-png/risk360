@@ -621,7 +621,7 @@ function _wordOlayKararTakibiSatirlari(o) {
   ]}));
   satirlar.push(new docx.TableRow({ cantSplit: true, children: [
     _wordHucre(_wordEtiketDeger('Öncelik', o.oncelik)),
-    _wordHucre(_wordEtiketDeger('Durum', o.durum))
+    _wordHucre(_wordEtiketDeger('Durum', kurulOlayTakibiGetir(o).durumMetni || o.durum))
   ]}));
   const oyDokumu = kararOyDokumMetni(o);
   if (o.oySonucu || oyDokumu) {
@@ -634,6 +634,24 @@ function _wordOlayKararTakibiSatirlari(o) {
 // (Tür | Tarih) + 2 sütunlu etiket/değer ızgarası (bkz. cikti.js _pdfInfoCardGrid).
 // Olay/Kaza modülünden otomatik çekilen kayıtlarda varsa "Olay Yeri
 // Fotoğrafları" tablonun altına eklenir (kararlar/uygunsuzluklarla aynı desen).
+// 2026-12-10: Olay/Kaza kaydından gelen alınan önlemler ve güncel durum.
+function _wordOlayTakipSatirlari(o) {
+  const tk = kurulOlayTakibiGetir(o);
+  if (!tk.kaynakli) return [];
+  const satirlar = [];
+  const yapilan = kurulOlayYapilanSatirlari(tk);
+  satirlar.push(new docx.TableRow({ cantSplit: true, children: [_wordHucre([
+    new docx.Paragraph({ keepNext: true, children: [new docx.TextRun({ text: 'Sonrasında Yapılanlar / Alınan Önlemler', bold: true, size: KURUL_WORD_METIN_BOYUT, color: '111827' })] }),
+    ...(yapilan.length ? yapilan : ['Olay/Kaza kaydında önlem girilmemiştir.']).map(s => new docx.Paragraph({ keepNext: true, children: [new docx.TextRun({ text: (yapilan.length ? '• ' : '') + s, size: KURUL_WORD_METIN_BOYUT })] })),
+    ...(tk.sonuc ? [new docx.Paragraph({ keepNext: true, children: [new docx.TextRun({ text: 'Sonuç: ', bold: true, size: KURUL_WORD_METIN_BOYUT }), new docx.TextRun({ text: tk.sonuc, size: KURUL_WORD_METIN_BOYUT })] })] : [])
+  ], { columnSpan: 2 })] }));
+  // Karar takibi satırlarında zaten Durum varsa tekrar edilmez.
+  if (!(o.kararMetni || o.sorumlu || o.termin)) {
+    satirlar.push(new docx.TableRow({ cantSplit: true, children: [_wordHucre(_wordEtiketDeger('Güncel Durum', tk.durumMetni), { columnSpan: 2 })] }));
+  }
+  return satirlar;
+}
+
 async function _wordOlayKarti(o) {
   const tablo = new docx.Table({
     width: { size: 100, type: docx.WidthType.PERCENTAGE },
@@ -651,7 +669,8 @@ async function _wordOlayKarti(o) {
         _wordHucre(_wordEtiketDeger('Kök Neden', o.kokNeden)),
         _wordHucre(_wordEtiketDeger('İş Günü Kaybı', o.isGunuKaybi))
       ]}),
-      ..._wordOlayKararTakibiSatirlari(o)
+      ..._wordOlayKararTakibiSatirlari(o),
+      ..._wordOlayTakipSatirlari(o)
     ]
   });
 
@@ -676,6 +695,10 @@ async function _wordKararKarti(k) {
   ], { columnSpan: 4 })] }));
   const oyDokumu = kararOyDokumMetni(k);
   if (k.oySonucu || oyDokumu) notSatirlari.push(new docx.TableRow({ cantSplit: true, children: [_wordHucre(_wordEtiketDeger('Oy Sonucu', [[k.oy, k.oySonucu].filter(Boolean).join(' — '), oyDokumu && `(${oyDokumu})`].filter(Boolean).join('  ')), { columnSpan: 4 })] }));
+  if (k.kaynakTakip) notSatirlari.push(new docx.TableRow({ cantSplit: true, children: [_wordHucre([
+    new docx.Paragraph({ keepNext: true, children: [new docx.TextRun({ text: k.kaynakTakip.kaynak + ' Kaydındaki Durum ve Yapılanlar', bold: true, size: KURUL_WORD_METIN_BOYUT, color: '111827' })] }),
+    ...[k.kaynakTakip.durumMetni, ...k.kaynakTakip.yapilanlar.map(s => '• ' + s)].map(s => new docx.Paragraph({ keepNext: true, children: [new docx.TextRun({ text: s, size: KURUL_WORD_METIN_BOYUT })] }))
+  ], { columnSpan: 4 })] }));
   if (k.kanit || k.kapanisTarihi) notSatirlari.push(new docx.TableRow({ cantSplit: true, children: [_wordHucre(_wordEtiketDeger('Kapanış / Kanıt', [gunAyYil(k.kapanisTarihi), k.kanit].filter(Boolean).join(' / ')), { columnSpan: 4 })] }));
 
   const tablo = new docx.Table({
@@ -1352,7 +1375,7 @@ function _pdfOlayKararTakibiBlogu(o) {
       <div><b>Sorumlu</b><span>${_ciktiKacir(o.sorumlu)}</span></div>
       <div><b>Termin</b><span>${_ciktiKacir(gunAyYil(o.termin))}</span></div>
       <div><b>Öncelik</b><span>${_ciktiKacir(o.oncelik)}</span></div>
-      <div><b>Durum</b><span>${_ciktiKacir(o.durum)}</span></div>
+      <div><b>Durum</b><span>${_ciktiKacir(kurulOlayTakibiGetir(o).durumMetni || o.durum)}</span></div>
     </div>`);
   const oyDokumu = kararOyDokumMetni(o);
   if (o.oySonucu || oyDokumu) {
@@ -1361,6 +1384,14 @@ function _pdfOlayKararTakibiBlogu(o) {
   return parcalar.join('');
 }
 
+// 2026-12-10: Olay/Kaza kaydından alınan önlemler + güncel durum (Word: _wordOlayTakipSatirlari).
+function _pdfOlayTakipBlogu(o) {
+  const tk = kurulOlayTakibiGetir(o);
+  if (!tk.kaynakli) return '';
+  const yapilan = kurulOlayYapilanSatirlari(tk);
+  return `<div class="decision-action"><b>Sonrasında Yapılanlar / Alınan Önlemler</b><span>${yapilan.length ? yapilan.map(s => '• ' + _ciktiKacir(s)).join('<br>') : 'Olay/Kaza kaydında önlem girilmemiştir.'}${tk.sonuc ? '<br><b>Sonuç:</b> ' + _ciktiKacir(tk.sonuc) : ''}</span></div>`
+    + (o.kararMetni || o.sorumlu || o.termin ? '' : `<div class="decision-action"><b>Güncel Durum</b><span>${_ciktiKacir(tk.durumMetni)}</span></div>`);
+}
 function _pdfOlayFotoBlogu(o) {
   const gecerli = (o.fotograflar || []).filter(f => f && f.url);
   if (!gecerli.length) return '';
@@ -1400,6 +1431,7 @@ function _pdfKararKarti(k) {
       </div>
       ${_kurulKonusulanlar(k).length ? `<div class="decision-action"><b>Konuşulanlar</b><span>${_kurulKonusulanlar(k).map(_ciktiKacir).join('<br>')}</span></div>` : ''}
       ${(k.oySonucu || kararOyDokumMetni(k)) ? `<div class="decision-action"><b>Oy Sonucu</b><span>${_ciktiKacir([[k.oy, k.oySonucu].filter(Boolean).join(' — '), kararOyDokumMetni(k) && `(${kararOyDokumMetni(k)})`].filter(Boolean).join('  '))}</span></div>` : ''}
+      ${k.kaynakTakip ? `<div class="decision-action"><b>${_ciktiKacir(k.kaynakTakip.kaynak)} Kaydındaki Durum ve Yapılanlar</b><span>${[k.kaynakTakip.durumMetni, ...k.kaynakTakip.yapilanlar.map(s => '• ' + s)].map(_ciktiKacir).join('<br>')}</span></div>` : ''}
       ${(k.kanit || k.kapanisTarihi) ? `<div class="decision-action"><b>Kapanış / Kanıt</b><span>${_ciktiKacir([gunAyYil(k.kapanisTarihi), k.kanit].filter(Boolean).join(' / '))}</span></div>` : ''}
       ${fotograflar.length ? `<div class="decision-photo">${fotograflar.map(f => `<span style="display:inline-block; margin:0 4mm 2mm 0; text-align:center;"><img src="${f.url}"><br><small>${_ciktiKacir(f.etiket)}</small></span>`).join('')}</div>` : ''}
     </div>`;
@@ -1542,7 +1574,7 @@ async function kurulRaporuPdfOlustur() {
       <div class="section">
         <div class="page-break"></div>
         <h2>2) Olaylar</h2>
-        ${olaylar.length ? olaylar.map(o => _pdfInfoCardGrid(o.tur, gunAyYil(o.tarih), [['Yer', o.yer], ['Birim', o.birim], ['Oluş Şekli', o.olusSekli], ['Kök Neden', o.kokNeden], ['İş Günü Kaybı', o.isGunuKaybi]]) + _pdfOlayKararTakibiBlogu(o) + _pdfOlayFotoBlogu(o)).join('') : `<p class="empty">${_ciktiKacir(_varsayilanliMetin('', 'olaylar'))}</p>`}
+        ${olaylar.length ? olaylar.map(o => _pdfInfoCardGrid(o.tur, gunAyYil(o.tarih), [['Yer', o.yer], ['Birim', o.birim], ['Oluş Şekli', o.olusSekli], ['Kök Neden', o.kokNeden], ['İş Günü Kaybı', o.isGunuKaybi]]) + _pdfOlayKararTakibiBlogu(o) + _pdfOlayTakipBlogu(o) + _pdfOlayFotoBlogu(o)).join('') : `<p class="empty">${_ciktiKacir(_varsayilanliMetin('', 'olaylar'))}</p>`}
       </div>
 
       <div class="section keep">
@@ -1864,9 +1896,9 @@ async function pptxOlustur() {
     ]), { x, y, w, colW: [1.9, w - 1.9], fontSize: 11.5, border: { type: 'solid', color: R.cizgi, pt: 0.75 }, autoPage: false });
   };
 
-  const tabloSlaydi = (baslik, basliklar, satirlar, colW) => {
+  const tabloSlaydi = (baslik, basliklar, satirlar, colW, ustEtiket = 'GÜNDEM MADDESİ') => {
     const sl = yeniSlayt();
-    kartBasligi(sl, 'GÜNDEM MADDESİ', baslik);
+    kartBasligi(sl, ustEtiket, baslik);
     if (satirlar.length) {
       const govde = satirlar.map((satir, i) => satir.map(deger => ({
         text: String(deger ?? ''),
@@ -2013,8 +2045,16 @@ async function pptxOlustur() {
         ['Oy Sonucu', [o.oySonucu, kararOyDokumMetni(o) && `(${kararOyDokumMetni(o)})`].filter(Boolean).join('  ') || '-']
       );
     }
+    // 2026-12-10: Olay/Kaza kaydından sonrasında yapılanlar + güncel durum (tamamı konuşmacı notunda).
+    const olayTakip = kurulOlayTakibiGetir(o);
+    if (olayTakip.kaynakli) {
+      const yapilan = kurulOlayYapilanSatirlari(olayTakip);
+      const kisa = yapilan.slice(0, 3).map(s => s.length > 110 ? s.slice(0, 107).trimEnd() + '...' : s).join('\n') + (yapilan.length > 3 ? `\n+${yapilan.length - 3} önlem daha` : '');
+      metaSatirlari.push(['Yapılanlar', kisa || 'Önlem girilmemiş'], ['Güncel Durum', olayTakip.durumMetni]);
+      if (yapilan.length) sl.addNotes('Sonrasında yapılanlar:\n' + yapilan.map(s => '- ' + s).join('\n') + (olayTakip.sonuc ? '\nSonuç: ' + olayTakip.sonuc : '') + '\nGüncel durum: ' + olayTakip.durumMetni);
+    }
     metaTablosuEkle(sl, metaSatirlari, M, metinKutusuEkle(sl, _sunumMetni(o.ozet, o.olusSekli, 'Oluş şekli', sl), metinGenislik, metaSatirlari.length), metinGenislik);
-    rozetleriKoseyeEkle(sl, [{ metin: o.oncelik, renk: _renkGetir(ONCELIK_RENK, o.oncelik) }, { metin: o.durum, renk: _renkGetir(DURUM_RENK, o.durum) }]);
+    rozetleriKoseyeEkle(sl, [{ metin: o.oncelik, renk: _renkGetir(ONCELIK_RENK, o.oncelik) }, { metin: kararDurumGoster(olayTakip.durum || o.durum), renk: _renkGetir(DURUM_RENK, kararDurumGoster(olayTakip.durum || o.durum)) }]);
     if (foto) kucukFotoEkle(sl, foto, 8.55, 1.35, 3.5);
   };
 
@@ -2229,8 +2269,10 @@ async function pptxOlustur() {
       ['Termin', gunAyYil(k.termin) || '-'],
       ['Kaynak Gündem', k.kaynakGundem || '-'],
       ['Oy Sonucu', [k.oySonucu, kararOyDokumMetni(k) && `(${kararOyDokumMetni(k)})`].filter(Boolean).join('  ') || '-'],
-      ['Kapanış / Kanıt', [k.kapanisTarihi, k.kanit].filter(Boolean).join(' / ') || '-']
+      ['Kapanış / Kanıt', [gunAyYil(k.kapanisTarihi), k.kanit].filter(Boolean).join(' / ') || '-']
     ];
+    // 2026-12-10: kaynağı uygunsuzluk/olay olan kararda kaynaktaki güncel durum + yapılanlar.
+    if (k.kaynakTakip) metaSatirlari.push([k.kaynakTakip.kaynak, [k.kaynakTakip.durumMetni.replace(/^[^:]+:\s*/, ''), ...k.kaynakTakip.yapilanlar.slice(0, 2).map(s => s.length > 120 ? s.slice(0, 117).trimEnd() + '...' : s)].join('\n')]);
     const metaY = metinKutusuEkle(sl, _sunumMetni(k.ozet, k.kararMetni, 'Karar metni', sl), metinGenislik, metaSatirlari.length);
     metaTablosuEkle(sl, metaSatirlari, M, metaY, metinGenislik);
     if (foto) kucukFotoEkle(sl, foto, 8.55, 1.35, 3.5);
@@ -2238,7 +2280,8 @@ async function pptxOlustur() {
     // Kullanıcı isteği (2026-12-10): tekrarlayan slaytlar azalsın — konuşulanlar
     // karar slaydına sığıyorsa aynı slayta (meta tablosunun altına) yazılır; ayrı
     // "Konuşulanlar" slaydı yalnızca sığmadığında açılır.
-    const konusulanlarListe = _kurulKonusulanlar(k);
+    // "13.11: " gibi yalnız tarihi olup metni boş satırlar (eski sunumda boş Konuşulanlar slaytı çıkarıyordu) atlanır.
+    const konusulanlarListe = _kurulKonusulanlar(k).filter(s => String(s || '').replace(/^[^:]{1,25}:\s*/, '').trim());
     const konusulanParcalari = konusulanlar => konusulanlar.map(s => { const i = s.indexOf(': '); return [{ text: i > 0 ? s.slice(0, i + 2) : '', options: { bold: true } }, { text: i > 0 ? s.slice(i + 2) : s, options: { breakLine: true } }]; }).flat();
     {
       const altY = metaY + metaSatirlari.reduce((t, [, d]) => t + 0.36 * Math.max(1, Math.ceil(String(d).length / Math.floor((metinGenislik - 1.9) * 9))), 0) + 0.2;
@@ -2277,7 +2320,8 @@ async function pptxOlustur() {
 
   const kararSlaytlariniEkle = (baslikOnEki, liste) => {
     if (!liste.length) {
-      tabloSlaydi(baslikOnEki, ['Bilgi'], [], []);
+      // Boş listede üst etiket ile başlık aynı yazılıyordu ("GÜNDEM MADDESİ / GÜNDEM MADDESİ").
+      tabloSlaydi(baslikOnEki === 'DEVREDEN KARAR' ? 'Önceki Toplantılardan Devreden Kararlar' : 'Bu Toplantıda Konuşulan Konular ve Alınan Kararlar', ['Bilgi'], [], [], baslikOnEki);
       return;
     }
     liste.forEach((k, i) => {
@@ -2331,7 +2375,8 @@ async function pptxOlustur() {
   const kisaUygBaslik = m => { const s = String(m || '-').trim(); return s.length > 90 ? s.slice(0, 89).trimEnd() + '…' : s; };
   const uygunsuzlukSlaytlariniEkle = (baslikOnEki, liste) => {
     if (!liste.length) {
-      tabloSlaydi(baslikOnEki, ['Bilgi'], [], []);
+      // Boş listede üst etiket ile başlık aynı yazılıyordu ("GÜNDEM MADDESİ / GÜNDEM MADDESİ").
+      tabloSlaydi(baslikOnEki === 'DEVREDEN KARAR' ? 'Önceki Toplantılardan Devreden Kararlar' : 'Bu Toplantıda Konuşulan Konular ve Alınan Kararlar', ['Bilgi'], [], [], baslikOnEki);
       return;
     }
     liste.forEach((k, i) => {

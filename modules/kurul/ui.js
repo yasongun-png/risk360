@@ -213,6 +213,7 @@ function kararlariCiz(aramaMetni) {
   const bosDurum = document.getElementById('kararBosDurum');
   const durumFiltre = document.getElementById('kararDurumFiltre').value;
   const kararlar = tumKararlariGetir(aramaMetni, durumFiltre ? { durum: durumFiltre } : {});
+  _kararNoUyarisiCiz();
 
   govde.innerHTML = '';
 
@@ -393,4 +394,28 @@ function formGonderildi(e) {
   if (typeof toplantilariPlanlaEsitle === 'function') toplantilariPlanlaEsitle();
   modalKapat();
   toplantilariCiz(document.getElementById('aramaKutusu').value);
+}
+
+// 2026-12-10: Aynı Karar No'nun iki karara verilmesi / "11.2025.01" gibi farklı
+// biçim — Tüm Kararlar sekmesinin üstünde uyarı + onaylı toplu düzeltme.
+function _kararNoUyarisiCiz() {
+  const bolum = document.getElementById('kararlarBolumu');
+  if (!bolum) return;
+  let kutu = document.getElementById('kararNoUyari');
+  const sorunlar = typeof kararNoSorunlariniBul === 'function' ? kararNoSorunlariniBul() : [];
+  if (!sorunlar.length) { if (kutu) kutu.remove(); return; }
+  if (!kutu) { kutu = document.createElement('div'); kutu.id = 'kararNoUyari'; bolum.insertBefore(kutu, bolum.firstChild); }
+  const cift = sorunlar.filter(s => s.cift).length;
+  kutu.style.cssText = 'background:#fef3c7; border:1px solid #f59e0b; border-radius:8px; padding:10px 14px; margin-bottom:12px; font-size:13px;';
+  kutu.innerHTML = `<b>⚠️ Karar numaralarında ${sorunlar.length} sorun var</b>${cift ? ` (${cift} numara iki kararda birden kullanılmış)` : ''}.
+    <ul style="margin:6px 0 8px 18px; padding:0;">${sorunlar.map(s => `<li><b>${_kurulKacir(s.eskiNo)}</b> → <b>${_kurulKacir(s.yeniNo)}</b> <span style="color:var(--metin-soluk);">${_kurulKacir(s.metin)}${s.metin.length >= 80 ? '…' : ''}</span></li>`).join('')}</ul>
+    ${typeof kullaniciEklemeYapabilirMi === 'function' && !kullaniciEklemeYapabilirMi(oturumdakiKullanici(), 'kurul') ? '' : '<button type="button" class="birincil" id="kararNoDuzeltBtn" style="width:auto;">Numaraları Düzelt</button>'}
+    <span style="font-size:12px; color:var(--metin-soluk); margin-left:8px;">İlk oluşturulan karar numarasını korur; diğerine sıradaki boş numara verilir.</span>`;
+  const btn = document.getElementById('kararNoDuzeltBtn');
+  if (btn) btn.addEventListener('click', async () => {
+    if (!(await onayModali(`${sorunlar.length} kararın numarası yukarıdaki gibi değiştirilsin mi? Daha önce dağıtılmış raporlardaki numaralar değişmez; yeni raporlar yeni numarayla çıkar.`, 'Düzelt'))) return;
+    const adet = kararNoSorunlariniDuzelt();
+    alert(adet + ' karar numarası düzeltildi.');
+    kararlariCiz(document.getElementById('kararAramaKutusu') ? document.getElementById('kararAramaKutusu').value : '');
+  });
 }

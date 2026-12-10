@@ -40,10 +40,49 @@ function denetimTemizle() {
   return { basarili: true };
 }
 
+// 2026-12-10 kullanıcı isteği: "kararlara aktardığımız uygunsuzluklar kapandıysa
+// durumları, yapılanlar buraya da gelmeli" (olaydan aktarılan kararlar için de
+// aynı). Kaynağı Uygunsuzluk ('uyg-<id>') ya da Olay/Kaza ('oto-<kazaId>' veya
+// kurul olay id'si) olan kararın kaynağındaki güncel durum ve yapılanlar.
+let _kkOnbellek = { zaman: 0, uyg: null };
+function _kkUygunsuzluklar() {
+  if (!_kkOnbellek.uyg || Date.now() - _kkOnbellek.zaman > 1500) _kkOnbellek = { zaman: Date.now(), uyg: oku(tenantAnahtar('uygunsuzluk_kayitlari'), []) };
+  return _kkOnbellek.uyg;
+}
+function kararKaynakTakibiGetir(karar) {
+  const anahtar = String((karar && karar.kaynakOlayId) || '');
+  if (!anahtar) return null;
+  if (/^uyg-/.test(anahtar)) {
+    const u = _kkUygunsuzluklar().find(x => x.id === anahtar.slice(4));
+    if (!u) return null;
+    const kapali = /^(Kapalı|Tamamlandı)$/.test(u.durum || '');
+    const yapilanlar = [u.duzelticiFaaliyet, u.kanitAciklamasi && 'Kanıt: ' + u.kanitAciklamasi].map(s => String(s || '').trim()).filter(Boolean);
+    return {
+      kaynak: 'Uygunsuzluk', kaynakNo: u.aksiyonNo || '', kapali, kapanisTarihi: kapali ? (u.kapanisTarihi || '') : '',
+      durumMetni: `Uygunsuzluk${u.aksiyonNo ? ' ' + u.aksiyonNo : ''}: ${kapali ? 'Kapatıldı' + (u.kapanisTarihi ? ' (' + gunAyYil(u.kapanisTarihi) + ')' : '') : (u.durum || 'Açık')}`,
+      yapilanlar, fotoSonrasi: u.fotoSonrasi || ''
+    };
+  }
+  const olay = /^oto-/.test(anahtar) ? { otomatik: true, id: anahtar } : olayTumunuGetir().find(o => o.id === anahtar);
+  if (!olay) return null;
+  const tk = kurulOlayTakibiGetir(olay);
+  if (!tk.kaynakli) return null;
+  const kapali = /^Kapatıldı/.test(tk.durumMetni); // Olay/Kaza kaydı Kapalı
+  return { kaynak: 'Olay/Kaza', kaynakNo: '', kapali, kapanisTarihi: tk.kapanisTarihi, durumMetni: 'Olay/Kaza: ' + tk.durumMetni, yapilanlar: kurulOlayYapilanSatirlari(tk), fotoSonrasi: '' };
+}
+
 function _kararZenginlestir(karar) {
-  const gecikmisMi = kararGecikmisMi(karar, _bugun());
-  return Object.assign({}, karar, {
-    durumGoruntu: gecikmisMi ? 'Gecikmiş' : kararDurumGoster(karar.durum)
+  // Kaynağında (uygunsuzluk / olay) kapatılmış karar burada da Tamamlandı görünür
+  // (yalnızca görüntü; kayıt değişmez). Elle İptal edilmiş karara dokunulmaz.
+  const kt = kararKaynakTakibiGetir(karar);
+  let k = karar;
+  if (kt && kt.kapali && !kararKapaliMi(karar.durum) && karar.durum !== 'İptal') {
+    k = Object.assign({}, karar, { durum: 'Tamamlandı', kapanisTarihi: karar.kapanisTarihi || kt.kapanisTarihi, kaynaktanKapandi: true });
+  }
+  const gecikmisMi = kararGecikmisMi(k, _bugun());
+  return Object.assign({}, k, {
+    kaynakTakip: kt,
+    durumGoruntu: gecikmisMi ? 'Gecikmiş' : kararDurumGoster(k.durum)
   });
 }
 
@@ -168,9 +207,54 @@ function toplantiKararlariniGetir(toplantiId) {
 // Kararlar" listesine de karar-benzeri (salt okunur) bir satır olarak dahil
 // edilir — kullanıcı isteği. Otomatik (Olay/Kaza modülünden çekilen) olaylar
 // bu alanlara sahip olamayacağından burada zaten yer almaz (termin hep boş).
+// 2026-12-10 kullanıcı isteği: "olaylar var ama sonrasında yapılanlar yok — ne
+// yapıldı, kapandı mı açık mı hâlâ" + "olay tarafından kapatıldıysa burada da
+// durumu öyle görünmeli". Kurul olayının bağlı olduğu Olay/Kaza kaydından
+// (otomatik satır "oto-<id>" ya da Düzenle ile yükseltilmiş kayıtta
+// kaynakKazaId) GÜNCEL durum, kapanış tarihi ve alınan önlemler okunur.
+// Önlem satırları Uygunsuzluk modülüne de yazıldığından (olay-kaza/service.js
+// _aksiyonlariUygunsuzluguYaz: aciklama'da "Kaynak: Olay/Kaza <kayitNo>"),
+// orada kapatılan önlem burada da tamamlanmış görünür.
+function kurulOlayTakibiGetir(o) {
+  const bos = { kaynakli: false, durum: (o && o.durum) || '', durumMetni: (o && o.durum) ? kararDurumGoster(o.durum) : '', kapanisTarihi: '', yapilanlar: [], sonuc: '' };
+  if (!o) return bos;
+  const kazaId = o.kaynakKazaId || (o.otomatik ? String(o.id || '').replace(/^oto-/, '') : '');
+  const kaza = kazaId ? oku(tenantAnahtar('olay_kaza_kayitlari'), []).find(k => k.id === kazaId) : null;
+  if (!kaza) return bos;
+  const uyglar = kaza.kayitNo ? oku(tenantAnahtar('uygunsuzluk_kayitlari'), []).filter(u => String(u.aciklama || '').includes('Kaynak: Olay/Kaza ' + kaza.kayitNo)) : [];
+  const yapilanlar = (kaza.aksiyonlar || []).filter(a => a && (a.baslik || a.duzelticiFaaliyet)).map(a => {
+    const u = uyglar.find(x => String(x.baslik || '').trim() === String(a.baslik || a.duzelticiFaaliyet || '').trim());
+    const uKapali = u && /^(Kapalı|Tamamlandı)$/.test(u.durum || '');
+    let durum = a.durum || 'Açık';
+    if (uKapali) durum = 'Tamamlandı'; else if (durum === 'Devam') durum = 'Devam Ediyor';
+    return { metin: a.duzelticiFaaliyet || a.baslik, sorumlu: a.sorumlu || '', termin: a.termin || '', durum, kapanisTarihi: (uKapali && u.kapanisTarihi) || '' };
+  });
+  const kapali = kaza.durum === 'Kapalı';
+  // Elle "Tamamlandı/İptal" denmiş kurul olayı olduğu gibi kalır; aksi hâlde Olay/Kaza'daki durum esas alınır.
+  let durum;
+  if (kapali) durum = 'Tamamlandı';
+  else if (o.durum && (kararKapaliMi(o.durum) || o.durum === 'İptal')) durum = o.durum;
+  else durum = yapilanlar.some(y => y.durum === 'Tamamlandı' || y.durum === 'Devam Ediyor') ? 'Devam Ediyor' : 'Açık';
+  const kapanisTarihi = kapali ? (kaza.kapanisTarihi || '') : '';
+  const durumMetni = kapali ? ('Kapatıldı' + (kapanisTarihi ? ' (' + gunAyYil(kapanisTarihi) + ')' : ''))
+    : (yapilanlar.length && yapilanlar.every(y => y.durum === 'Tamamlandı' || y.durum === 'İptal') && !kararKapaliMi(durum) && durum !== 'İptal'
+      ? 'Tüm önlemler tamamlandı — olay kaydı henüz kapatılmadı'
+      : kararDurumGoster(durum) + (yapilanlar.length ? ` — ${yapilanlar.filter(y => y.durum === 'Tamamlandı').length}/${yapilanlar.length} önlem tamamlandı` : ''));
+  return { kaynakli: true, durum, durumMetni, kapanisTarihi, yapilanlar, sonuc: String(kaza.sonucDegerlendirme || '').trim() };
+}
+
+// Önlemlerin tek satırlık metin hâli (rapor/PPTX/tablo için).
+function kurulOlayYapilanSatirlari(takip) {
+  return (takip.yapilanlar || []).map(y => {
+    const ek = [y.sorumlu, y.termin ? 'Termin: ' + gunAyYil(y.termin) : ''].filter(Boolean).join(', ');
+    return `${y.metin}${ek ? ' (' + ek + ')' : ''} — ${y.durum}${y.kapanisTarihi ? ' ' + gunAyYil(y.kapanisTarihi) : ''}`;
+  });
+}
 function _olayKaynakliDevredenKararlariGetir(toplanti) {
   return olayTumunuGetir()
     .filter(o => o.termin && o.toplantiId !== toplanti.id && !kararKapaliMi(o.durum) && o.durum !== 'İptal')
+    // Olay/Kaza modülünde kapatılan olay artık devretmez.
+    .filter(o => !kararKapaliMi(kurulOlayTakibiGetir(o).durum))
     .filter(o => {
       const eviToplanti = toplantiIdIleGetirRepo(o.toplantiId);
       return eviToplanti && eviToplanti.tarih && toplanti.tarih && eviToplanti.tarih < toplanti.tarih;
@@ -380,6 +464,53 @@ function _kaynakOlayliBosKararlariTemizle(toplantiId) {
   bosTaslaklar.forEach(k => kararSilRepo(k.id));
 }
 
+// "11.2025.01" / "11.2025-1" gibi elle yazılmış numaraları standart AA.YYYY/SS biçimine çevirir.
+function kararNoNormallestir(no) {
+  const s = String(no || '').trim();
+  const m = s.match(/^(\d{1,2})[.\/-](\d{4})[.\/-](\d{1,3})$/);
+  return m ? m[1].padStart(2, '0') + '.' + m[2] + '/' + m[3].padStart(2, '0') : s;
+}
+
+function _kararNoCakisani(kararNo, haricId) {
+  const n = kararNoNormallestir(kararNo);
+  return n ? kararTumunuGetir().find(k => k.id !== haricId && kararNoNormallestir(k.kararNo) === n) || null : null;
+}
+
+// 2026-12-10: Karar No sorunları — "11.2025.01" gibi farklı biçim ve aynı
+// numaranın iki karara verilmesi (eski "karar sayısı + 1" hatası). İlk
+// oluşturulan karar numarasını korur; sonrakiler aynı AA.YYYY önekinde sıradaki
+// boş numarayı alır. Tüm Kararlar sekmesindeki "Numaraları Düzelt" kullanır.
+function kararNoSorunlariniBul() {
+  const liste = kararTumunuGetir();
+  const kullanilan = new Set();
+  const enBuyuk = {};
+  liste.forEach(k => { const p = kararNoNormallestir(k.kararNo).split('/'); if (p.length === 2) enBuyuk[p[0]] = Math.max(enBuyuk[p[0]] || 0, parseInt(p[1], 10) || 0); });
+  const sirali = liste.map((k, i) => ({ k, i })).sort((a, b) => String(a.k.olusturmaTarihi || '').localeCompare(String(b.k.olusturmaTarihi || '')) || a.i - b.i);
+  const degisiklikler = [];
+  sirali.forEach(({ k }) => {
+    const eski = String(k.kararNo || '').trim();
+    if (!eski) return;
+    let yeni = kararNoNormallestir(eski);
+    if (kullanilan.has(yeni)) {
+      const p = yeni.split('/');
+      if (p.length === 2) { enBuyuk[p[0]] = (enBuyuk[p[0]] || 0) + 1; yeni = p[0] + '/' + String(enBuyuk[p[0]]).padStart(2, '0'); }
+      else return; // standart dışı (ör. serbest metin) ve çift — elle düzeltilmeli
+    }
+    kullanilan.add(yeni);
+    if (yeni !== eski) degisiklikler.push({ id: k.id, eskiNo: eski, yeniNo: yeni, metin: String(k.kararMetni || '').slice(0, 80), cift: kararNoNormallestir(eski) !== yeni });
+  });
+  return degisiklikler;
+}
+
+function kararNoSorunlariniDuzelt() {
+  const degisiklikler = kararNoSorunlariniBul();
+  if (!degisiklikler.length) return 0;
+  const harita = new Map(degisiklikler.map(d => [d.id, d.yeniNo]));
+  const liste = kararTumunuGetir().map(k => harita.has(k.id) ? Object.assign({}, k, { kararNo: harita.get(k.id) }) : k);
+  _kararKaydet(liste);
+  degisiklikler.forEach(d => _denetimEkle('karar', d.id, 'guncelle', { kararNo: d.eskiNo }, { kararNo: d.yeniNo }));
+  return degisiklikler.length;
+}
 function kararEkle(toplantiId, veriler) {
   const dogrulama = kararDogrula(veriler);
   if (!dogrulama.gecerli) return { basarili: false, hatalar: dogrulama.hatalar };
@@ -395,8 +526,15 @@ function kararEkle(toplantiId, veriler) {
   // ve diğerleri — hepsi toplanti.donem || toplanti.tarih kullanır).
   const toplanti = toplantiIdIleGetirRepo(toplantiId);
   const numaralandirmaTarihi = toplanti ? (toplanti.donem ? toplanti.donem + '-01' : toplanti.tarih) : '';
-  const buToplantininKararSayisi = kararTumunuGetir().filter(k => k.toplantiId === toplantiId).length;
-  const kararNo = (veriler.kararNo || '').trim() || ayYilSiraNoUret(numaralandirmaTarihi, buToplantininKararSayisi + 1);
+  // 2026-12-10: eskiden "bu toplantıdaki karar sayısı + 1" kullanılıyordu; bir karar
+  // silinince ya da elle numara verilince aynı numara iki karara düşüyordu
+  // (09.2026/04 ve /07 ikişer kez). Artık aynı AA.YYYY önekindeki en büyük sıra + 1.
+  const tumKararlar = kararTumunuGetir();
+  const onek = ayYilSiraNoUret(numaralandirmaTarihi, 1).split('/')[0];
+  const enBuyukSira = tumKararlar.reduce((m, k) => { const p = kararNoNormallestir(k.kararNo).split('/'); return p[0] === onek ? Math.max(m, parseInt(p[1], 10) || 0) : m; }, 0);
+  const kararNo = kararNoNormallestir(veriler.kararNo) || ayYilSiraNoUret(numaralandirmaTarihi, enBuyukSira + 1);
+  const cakisan = _kararNoCakisani(kararNo, null);
+  if (cakisan) return { basarili: false, hatalar: { kararNo: 'Bu Karar No (' + kararNo + ') başka bir kararda kullanılıyor. Boş bırakırsanız sıradaki numara verilir.' } };
   const yeniKarar = kararOlustur(Object.assign({}, veriler, { toplantiId, kararNo }));
   kararEkleRepo(yeniKarar);
   _denetimEkle('karar', yeniKarar.id, 'ekle', null, yeniKarar);
@@ -431,7 +569,8 @@ function kararGuncelle(id, veriler) {
   if (!dogrulama.gecerli) return { basarili: false, hatalar: dogrulama.hatalar };
 
   const mevcut = kararIdIleGetirRepo(id);
-  const kararNo = (veriler.kararNo || '').trim() || (mevcut ? mevcut.kararNo : '');
+  const kararNo = kararNoNormallestir(veriler.kararNo) || (mevcut ? mevcut.kararNo : '');
+  if (kararNo && _kararNoCakisani(kararNo, id)) return { basarili: false, hatalar: { kararNo: 'Bu Karar No (' + kararNo + ') başka bir kararda kullanılıyor.' } };
   const guncellenen = kararGuncelleRepo(id, {
     kararNo,
     kararMetni: veriler.kararMetni.trim(),
@@ -623,7 +762,7 @@ function _kurulOtomatikOlaylariGetir(toplanti) {
       birim: k.bolum || '',
       adSoyad: k.adSoyad || '',
       olusSekli: (typeof olayAciklamaOnEkiTemizle === 'function' ? olayAciklamaOnEkiTemizle(k.aciklama) : k.aciklama) || k.olayOzeti || '',
-      kokNeden: k.temelNeden || k.dogrudanNeden || '',
+      kokNeden: k.kokNeden || k.analizNeden || k.temelNeden || k.dogrudanNeden || '',
       isGunuKaybi: k.kayipGun != null && k.kayipGun !== '' ? String(k.kayipGun) : '',
       // Olay/Kaza kaydının "Olay Yeri Fotoğrafları" (en fazla 3) buraya
       // taşınır ki kurul raporunda da gösterilebilsin (bkz. cikti.js
@@ -1263,7 +1402,7 @@ function toplantiKararIstatistikleriHesapla(toplanti) {
     .filter(t => String(t.donem || t.tarih || '').slice(0, 4) === yil && (!sinir || !t.tarih || t.tarih <= sinir))
     .sort((a, b) => String(a.tarih || '').localeCompare(String(b.tarih || '')));
   const idler = new Set(toplantilar.map(t => t.id));
-  const kararlar = kararTumunuGetir().filter(k => idler.has(k.toplantiId));
+  const kararlar = kararTumunuGetir().filter(k => idler.has(k.toplantiId)).map(_kararZenginlestir);
   const gecerli = kararlar.filter(k => k.durum !== 'İptal');
   const tamamlandiMi = k => kararKapaliMi(k.durum) && (!sinir || !k.kapanisTarihi || k.kapanisTarihi <= sinir);
   const tamamlanan = gecerli.filter(tamamlandiMi);

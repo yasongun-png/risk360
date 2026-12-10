@@ -511,7 +511,7 @@ function _kararTablosunuCiz(govdeId, bosDurumId, bosMesaj, kararlar, devredenMi)
       <td>${_ktKacir(k.sorumlu)}</td>
       <td>${gunAyYil(k.termin) || '-'}</td>
       <td>${_ktKacir(k.oncelik)}</td>
-      <td>${_ktKacir(k.durumGoruntu)}${tamamlandiRozeti}</td>
+      <td>${_ktKacir(k.durumGoruntu)}${tamamlandiRozeti}${k.kaynakTakip ? `<div style="font-size:11px; margin-top:4px; color:${k.kaynakTakip.kapali ? '#15803d' : 'var(--metin-soluk)'}; min-width:200px;"><b>${_ktKacir(k.kaynakTakip.durumMetni)}</b>${k.kaynakTakip.yapilanlar.length ? '<br>' + k.kaynakTakip.yapilanlar.map(_ktKacir).join('<br>') : ''}</div>` : ''}</td>
       <td>${_kararFotoHucresiUret(k)}</td>
     `;
     govde.appendChild(satir);
@@ -946,6 +946,15 @@ function uygunsuzluguKararaAktar(u) {
   document.getElementById('kararModalBaslik').textContent = 'Uygunsuzluktan Yeni Gündem Maddesi' + (u.aksiyonNo ? ' — ' + u.aksiyonNo : '');
 }
 
+// 2026-12-10: Olay/Kaza kaydındaki güncel durum + sonrasında yapılanlar (bkz. service.js kurulOlayTakibiGetir).
+function _olayDurumHucresi(o) {
+  const tk = kurulOlayTakibiGetir(o);
+  if (!tk.kaynakli) return o.otomatik ? '-' : (_ktKacir(kararDurumGoster(o.durum)) || '-');
+  const renk = kararKapaliMi(tk.durum) ? '#15803d' : (tk.durum === 'Devam Ediyor' ? '#b45309' : '#b91c1c');
+  const yapilan = kurulOlayYapilanSatirlari(tk);
+  return `<div style="font-weight:600; color:${renk};">${_ktKacir(tk.durumMetni)}</div>`
+    + (yapilan.length ? `<ul style="margin:4px 0 0 14px; padding:0; font-size:11px; color:var(--metin-soluk); min-width:220px;">${yapilan.map(s => `<li>${_ktKacir(s)}</li>`).join('')}</ul>` : '<div style="font-size:11px; color:var(--metin-soluk);">Önlem girilmemiş</div>');
+}
 function olaylariCiz() {
   const govde = document.getElementById('olayTabloGovde');
   const bosDurum = document.getElementById('olayBosDurum');
@@ -979,7 +988,7 @@ function olaylariCiz() {
       <td>${o.otomatik ? '-' : (_ktKacir(o.sorumlu) || '-')}</td>
       <td>${o.otomatik ? '-' : (gunAyYil(o.termin) || '-')}</td>
       <td>${o.otomatik ? '-' : (_ktKacir(o.oncelik) || '-')}</td>
-      <td>${o.otomatik ? '-' : (_ktKacir(o.durum) || '-')}</td>
+      <td>${_olayDurumHucresi(o)}</td>
       <td>${_olayFotoHucresiUret(o)}</td>
       <td class="sutun-sabit">
         ${_olayKararButonuUret(o, aktarilanKararlar)}
