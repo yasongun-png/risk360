@@ -1486,10 +1486,34 @@ function _uygunsuzlukFotoHucresiUret(k) {
   return parcalar.join('') || '-';
 }
 
+// Pasif satır: soluk + "Rapora girmez" etiketi; düğme Pasife Al ↔ Aktif Et.
+function _uygPasifSatirBicimle(satir, k) {
+  if (!k.pasif) return;
+  satir.style.opacity = '0.5';
+  satir.style.background = 'var(--arkaplan-ikincil, #f3f4f6)';
+  satir.title = 'Pasif — bu satır Word/PDF raporuna ve PPTX sunumuna girmez';
+}
+
+function _uygPasifButonu(k, tur) {
+  const etiket = k.pasif ? 'Aktif Et' : 'Pasife Al';
+  const ipucu = k.pasif ? 'Tekrar rapora ve sunuma dahil et' : 'Listede kalsın ama rapora ve sunuma girmesin';
+  const not = k.pasif ? '<div style="font-size:11px; color:var(--metin-soluk); margin-bottom:4px;">Pasif — rapora girmez</div>' : '';
+  return `${not}<button class="tablo-buton" data-uyg-pasif="${_ktKacir(k.id)}" data-uyg-pasif-tur="${tur}" data-uyg-pasif-yap="${k.pasif ? '0' : '1'}" title="${ipucu}">${etiket}</button>`;
+}
+
+function _uygPasifButonlariniBagla(govde, yenidenCiz) {
+  govde.querySelectorAll('[data-uyg-pasif]').forEach(btn => btn.addEventListener('click', () => {
+    const sonuc = uygunsuzlukGundemPasifDegistir(_toplantiId, btn.getAttribute('data-uyg-pasif-tur'),
+      btn.getAttribute('data-uyg-pasif'), btn.getAttribute('data-uyg-pasif-yap') === '1');
+    if (!sonuc.basarili) { alert(sonuc.hata || 'İşlem yapılamadı.'); return; }
+    yenidenCiz();
+  }));
+}
+
 function tespitEdilenUygunsuzluklariCiz(toplanti) {
   const govde = document.getElementById('tespitEdilenUygunsuzlukTabloGovde');
   const bosDurum = document.getElementById('tespitEdilenUygunsuzlukBosDurum');
-  const kayitlar = toplantiTespitEdilenUygunsuzluklariGetir(toplanti);
+  const kayitlar = toplantiTespitEdilenUygunsuzluklariGetir(toplanti, { pasiflerDahil: true });
 
   govde.innerHTML = '';
   if (kayitlar.length === 0) {
@@ -1505,11 +1529,13 @@ function tespitEdilenUygunsuzluklariCiz(toplanti) {
       <td>${_ktKacir(k.konuBasligi)}</td><td>${gunAyYil(k.tespitTarihi) || '-'}</td>
       <td>${_ktKacir(k.bolum) || '-'}</td><td>${_ktKacir(k.uygunsuzluk) || '-'}</td><td>${_ktKacir(k.sorumlu) || '-'}</td><td>${_ktKacir(k.durum) || '-'}</td>
       <td>${_uygunsuzlukFotoHucresiUret(k)}</td>
-      <td><button class="tablo-buton sil" data-tespit-uygunsuzluk-sil="${_ktKacir(k.id)}">Sil</button></td>
+      <td style="white-space:nowrap;">${_uygPasifButonu(k, 'tespitEdilenUygunsuzluk')} <button class="tablo-buton sil" data-tespit-uygunsuzluk-sil="${_ktKacir(k.id)}">Sil</button></td>
     `;
+    _uygPasifSatirBicimle(satir, k);
     govde.appendChild(satir);
   });
   fotoReferanslariCoz(govde);
+  _uygPasifButonlariniBagla(govde, () => tespitEdilenUygunsuzluklariCiz(toplanti));
 
   govde.querySelectorAll('[data-tespit-uygunsuzluk-sil]').forEach(btn => btn.addEventListener('click', async () => {
     if (await onayModali('Bu uygunsuzluğu gündemden kaldırmak istediğinize emin misiniz? Asıl kayıt Uygunsuzluk modülünde kalır, sadece bu toplantı için bir daha görünmeyecektir.', 'Kaldır')) {
@@ -1524,7 +1550,7 @@ function tespitEdilenUygunsuzluklariCiz(toplanti) {
 function kapananUygunsuzluklariCiz(toplanti) {
   const govde = document.getElementById('kapananUygunsuzlukTabloGovde');
   const bosDurum = document.getElementById('kapananUygunsuzlukBosDurum');
-  const kayitlar = toplantiKapananUygunsuzluklariGetir(toplanti);
+  const kayitlar = toplantiKapananUygunsuzluklariGetir(toplanti, { pasiflerDahil: true });
 
   govde.innerHTML = '';
   if (kayitlar.length === 0) {
@@ -1540,11 +1566,13 @@ function kapananUygunsuzluklariCiz(toplanti) {
       <td>${_ktKacir(k.konuBasligi)}</td><td>${gunAyYil(k.tespitTarihi) || '-'}</td><td>${gunAyYil(k.kapanisTarihi) || '-'}</td>
       <td>${_ktKacir(k.bolum) || '-'}</td><td>${_ktKacir(k.uygunsuzluk) || '-'}</td><td>${_ktKacir(k.alinanOnlem) || '-'}</td><td>${_ktKacir(k.sorumlu) || '-'}</td>
       <td>${_uygunsuzlukFotoHucresiUret(k)}</td>
-      <td><button class="tablo-buton sil" data-kapanan-uygunsuzluk-sil="${_ktKacir(k.id)}">Sil</button></td>
+      <td style="white-space:nowrap;">${_uygPasifButonu(k, 'kapananUygunsuzluk')} <button class="tablo-buton sil" data-kapanan-uygunsuzluk-sil="${_ktKacir(k.id)}">Sil</button></td>
     `;
+    _uygPasifSatirBicimle(satir, k);
     govde.appendChild(satir);
   });
   fotoReferanslariCoz(govde);
+  _uygPasifButonlariniBagla(govde, () => kapananUygunsuzluklariCiz(toplanti));
 
   govde.querySelectorAll('[data-kapanan-uygunsuzluk-sil]').forEach(btn => btn.addEventListener('click', async () => {
     if (await onayModali('Bu uygunsuzluğu gündemden kaldırmak istediğinize emin misiniz? Asıl kayıt Uygunsuzluk modülünde kalır, sadece bu toplantı için bir daha görünmeyecektir.', 'Kaldır')) {

@@ -1365,14 +1365,42 @@ function _uygunsuzlukSatiriEsle(k) {
   };
 }
 
-function toplantiKapananUygunsuzluklariGetir(toplanti) {
+// Kullanıcı isteği (2026-12-10): "istersem burada göstermemeye bileyim, pasife
+// al gibi — rapora ve PPTX'e girmeyecek". Pasif satır toplantı sayfasında soluk
+// görünmeye devam eder (geri alınabilir), ama Word/PDF/PPTX çıktısına girmez.
+// Varsayılan (seçeneksiz) çağrı pasifleri DIŞLAR — çıktı kodu bu şekilde çağırır;
+// toplantı sayfası { pasiflerDahil: true } ile çağırıp satırı pasif: true işaretler.
+function _uygunsuzlukPasifUygula(liste, toplantiId, tur, secenek) {
+  const pasif = _gundemHaricIdSeti(toplantiId, tur + 'Pasif');
+  if (secenek && secenek.pasiflerDahil) return liste.map(s => Object.assign(s, { pasif: pasif.has(s.id) }));
+  return liste.filter(s => !pasif.has(s.id));
+}
+
+function uygunsuzlukGundemPasifDegistir(toplantiId, tur, otomatikId, pasifYap) {
+  if (!['tespitEdilenUygunsuzluk', 'kapananUygunsuzluk'].includes(tur)) return { basarili: false, hata: 'Geçersiz tür.' };
+  if (typeof kullaniciEklemeYapabilirMi === 'function' && typeof oturumdakiKullanici === 'function'
+      && !kullaniciEklemeYapabilirMi(oturumdakiKullanici(), 'kurul')) {
+    return { basarili: false, hata: 'Bu işlem için düzenleme yetkiniz yok.' };
+  }
+  const pTur = tur + 'Pasif';
+  const mevcut = gundemHaricTumunuGetir().filter(g => g.toplantiId === toplantiId && g.tur === pTur && g.otomatikId === otomatikId);
+  if (pasifYap && !mevcut.length) {
+    gundemHaricEkleRepo(gundemHaricKaydiOlustur({ toplantiId, tur: pTur, otomatikId }));
+  } else if (!pasifYap) {
+    mevcut.forEach(g => gundemHaricSilRepo(g.id));
+  }
+  _denetimEkle('uygunsuzluk', otomatikId, 'guncelle', { gundemPasif: !pasifYap }, { gundemPasif: !!pasifYap });
+  return { basarili: true };
+}
+
+function toplantiKapananUygunsuzluklariGetir(toplanti, secenek) {
   const ay = toplanti && (toplanti.donem || (toplanti.tarih || '').slice(0, 7));
   if (!ay) return [];
   const haric = _gundemHaricIdSeti(toplanti.id, 'kapananUygunsuzluk');
   const kayitlar = oku(tenantAnahtar('uygunsuzluk_kayitlari'), []);
-  return kayitlar
+  return _uygunsuzlukPasifUygula(kayitlar
     .filter(k => k.durum === 'Kapalı' && String(k.kapanisTarihi || '').slice(0, 7) === ay && !haric.has(k.id))
-    .map(_uygunsuzlukSatiriEsle);
+    .map(_uygunsuzlukSatiriEsle), toplanti.id, 'kapananUygunsuzluk', secenek);
 }
 
 // Gündem maddesi "Ay içinde tespit edilen, ay içinde kapatılan uygunsuzluklar"
@@ -1381,15 +1409,15 @@ function toplantiKapananUygunsuzluklariGetir(toplanti) {
 // hiçbir kayıt burada (Yeni Açılan) GÖRÜNMEMELİ — ne zaman kapandığından
 // bağımsız olarak, kapanmış her kayıt yalnızca "Kapatılan Uygunsuzluklar"
 // listesinde yer alır; burası sadece HÂLÂ AÇIK olanları gösterir.
-function toplantiTespitEdilenUygunsuzluklariGetir(toplanti) {
+function toplantiTespitEdilenUygunsuzluklariGetir(toplanti, secenek) {
   const ay = toplanti && (toplanti.donem || (toplanti.tarih || '').slice(0, 7));
   if (!ay) return [];
   const haric = _gundemHaricIdSeti(toplanti.id, 'tespitEdilenUygunsuzluk');
   const kayitlar = oku(tenantAnahtar('uygunsuzluk_kayitlari'), []);
-  return kayitlar
+  return _uygunsuzlukPasifUygula(kayitlar
     .filter(k => String(k.bildirimTarihi || '').slice(0, 7) === ay && !haric.has(k.id))
     .filter(k => k.durum !== 'Kapalı')
-    .map(_uygunsuzlukSatiriEsle);
+    .map(_uygunsuzlukSatiriEsle), toplanti.id, 'tespitEdilenUygunsuzluk', secenek);
 }
 
 // Kullanıcı isteği: kurul çalışma istatistikleri — yıl içinde (toplantı tarihine kadar) kaç karar alındı,
