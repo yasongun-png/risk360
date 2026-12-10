@@ -301,6 +301,22 @@ function kazaIstatistikleriHesapla(yil, sonAy, sinirTarih) {
       onlemler: (k.aksiyonlar || []).map(a => a.duzelticiFaaliyet || a.baslik).filter(Boolean)
     }));
 
+  // Kullanıcı isteği (2026-12-10): "benzer bir grafik daha yapıp geçmiş yıllarla
+  // karşılaştır aylık bazda" — son 3 yılın her ayı için iş kazası sayısı ve iş
+  // günü kaybı. Geçmiş yıllar 12 ayın tamamı; bu yıl sinirTarih'e kadar (sonraki
+  // aylar null = henüz gelmedi).
+  const aylikKarsilastirma = [yil - 2, yil - 1, yil].map(y => {
+    const kazalarY = tumKayitlar.filter(k => KAZA_TIPLERI.includes(k.olayTipi) &&
+      String(k.kazaTarihi || '').slice(0, 4) === String(y) && (y !== yil || !sinirTarih || k.kazaTarihi <= sinirTarih));
+    const ayLimit = y === yil ? sonAy : 12;
+    const ay = (i, fn) => (i + 1 > ayLimit ? null : fn(kazalarY.filter(k => ayNo(k) === i + 1)));
+    return {
+      yil: y,
+      kaza: AY_ADLARI.map((_, i) => ay(i, l => l.length)),
+      kayipGun: AY_ADLARI.map((_, i) => ay(i, l => l.reduce((t, k) => t + (Number(k.kayipGun) || 0), 0)))
+    };
+  });
+
   // Son kazadan bu yana geçen gün: sinirTarih'e kadarki en son iş kazası (tüm yıllar).
   let sonKazaTarihi = '';
   tumKayitlar.filter(k => KAZA_TIPLERI.includes(k.olayTipi) && k.kazaTarihi && (!sinirTarih || k.kazaTarihi <= sinirTarih))
@@ -311,7 +327,7 @@ function kazaIstatistikleriHesapla(yil, sonAy, sinirTarih) {
   return {
     yil, sonAy, sonAyAdi: AY_ADLARI[sonAy - 1], yillar, besYil,
     tahminiSaatYillari: yillar.filter(x => x.saatTahmini).map(x => x.yil),
-    aylar, kazalarTumu,
+    aylar, kazalarTumu, aylikKarsilastirma,
     aylikKaza: { bu: aylik(bu, kazaMi), onceki: aylik(onceki, kazaMi) },
     // Kullanıcı isteği: "ölüm" ifadesi hiçbir yerde geçmesin.
     olayTurleri: dagilim(k => (/ölüm/i.test(k.olayTipi || '') ? '' : kazaTipiGorunen(k.olayTipi)), bu.kayitlar, 10),

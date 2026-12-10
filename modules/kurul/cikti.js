@@ -286,47 +286,44 @@ async function _taramaElemanlariUret(toplanti) {
 // grafik üretemediğinden, aylık kaza sayıları sütun grafiği canvas ile çizilip
 // PNG olarak eklenir (PPTX'te yerel grafik kullanılır).
 function _kazaAylikGrafikPngOlustur(aylikDagilim, yil) {
-  const G = 1400, Y = 700;
+  // Kullanıcı isteği (2026-12-10): aylık iş günü kaybı da gösterilsin — alt alta
+  // iki panel (kaza sayısı / kayıp gün), ölçekler farklı olduğu için ayrı.
+  const G = 1400, Y = 1150;
   const tuval = document.createElement('canvas');
   tuval.width = G; tuval.height = Y;
   const c = tuval.getContext('2d');
   c.fillStyle = '#ffffff'; c.fillRect(0, 0, G, Y);
 
-  const sol = 90, sag = 40, ust = 90, alt = 110;
-  const cizimG = G - sol - sag, cizimY = Y - ust - alt;
-  const degerler = aylikDagilim.map(a => a.kazaSayisi);
-  const enYuksek = Math.max(4, ...degerler);
-  const adim = Math.max(1, Math.ceil(enYuksek / 6));
-  const tavan = Math.ceil(enYuksek / adim) * adim;
-
   c.fillStyle = '#111827'; c.font = 'bold 34px Arial'; c.textAlign = 'center';
-  c.fillText(`${yil} Yılı Aylık İş Kazası Sayıları`, G / 2, 52);
+  c.fillText(`${yil} Yılı Aylık İş Kazası Sayıları ve İş Günü Kaybı`, G / 2, 52);
 
-  c.font = '22px Arial'; c.textAlign = 'right'; c.strokeStyle = '#e5e7eb'; c.lineWidth = 1;
-  for (let v = 0; v <= tavan; v += adim) {
-    const y = ust + cizimY - (v / tavan) * cizimY;
-    c.beginPath(); c.moveTo(sol, y); c.lineTo(G - sag, y); c.stroke();
-    c.fillStyle = '#6b7280'; c.fillText(String(v), sol - 12, y + 8);
-  }
-
+  const sol = 40, sag = 40;
+  const cizimG = G - sol - sag;
   const kolonG = cizimG / aylikDagilim.length;
-  aylikDagilim.forEach((a, i) => {
-    const x = sol + i * kolonG + kolonG * 0.18;
-    const w = kolonG * 0.64;
-    const h = (a.kazaSayisi / tavan) * cizimY;
-    c.fillStyle = '#1d4ed8';
-    c.fillRect(x, ust + cizimY - h, w, h);
-    c.textAlign = 'center';
-    c.fillStyle = '#111827'; c.font = 'bold 26px Arial';
-    c.fillText(String(a.kazaSayisi), x + w / 2, ust + cizimY - h - 10);
-    c.fillStyle = '#374151'; c.font = '22px Arial';
-    c.fillText(a.ay, x + w / 2, ust + cizimY + 36);
-  });
+  const panel = (ust, cizimY, baslik, alan, renk) => {
+    c.textAlign = 'left'; c.fillStyle = '#111827'; c.font = 'bold 28px Arial';
+    c.fillText(baslik, sol, ust - 40);
+    const degerler = aylikDagilim.map(a => Number(a[alan]) || 0);
+    const tavan = Math.max(1, ...degerler) * 1.2;
+    aylikDagilim.forEach((a, i) => {
+      const deger = Number(a[alan]) || 0;
+      const x = sol + i * kolonG + kolonG * 0.2;
+      const w = kolonG * 0.6;
+      const h = (deger / tavan) * cizimY;
+      c.fillStyle = renk;
+      c.fillRect(x, ust + cizimY - h, w, h);
+      c.textAlign = 'center';
+      if (deger) { c.fillStyle = renk; c.font = 'bold 26px Arial'; c.fillText(String(deger), x + w / 2, ust + cizimY - h - 10); }
+      c.fillStyle = '#374151'; c.font = '22px Arial';
+      c.fillText(a.ay, x + w / 2, ust + cizimY + 34);
+    });
+    c.strokeStyle = '#9ca3af'; c.lineWidth = 2;
+    c.beginPath(); c.moveTo(sol, ust + cizimY); c.lineTo(G - sag, ust + cizimY); c.stroke();
+  };
+  panel(160, 330, 'Aylık İş Kazası Sayısı', 'kazaSayisi', '#1d4ed8');
+  panel(680, 330, 'Aylık İş Günü Kaybı (gün)', 'kayipGun', '#c2410c');
 
-  c.strokeStyle = '#9ca3af'; c.lineWidth = 2;
-  c.beginPath(); c.moveTo(sol, ust + cizimY); c.lineTo(G - sag, ust + cizimY); c.stroke();
-
-  return new Promise(coz => tuval.toBlob(blob => blob.arrayBuffer().then(buf => coz({ veri: new Uint8Array(buf), genislik: 600, yukseklik: 300 })), 'image/png'));
+  return new Promise(coz => tuval.toBlob(blob => blob.arrayBuffer().then(buf => coz({ veri: new Uint8Array(buf), genislik: 600, yukseklik: Math.round(600 * Y / G) })), 'image/png'));
 }
 
 // Kullanıcı isteği: kurulda uygunsuzlukların değerlendirmesi (açılan/kapatılan,
@@ -2097,20 +2094,67 @@ async function pptxOlustur() {
       sl.addText(k.etiket, { x: M + 0.1, y: y + 0.95, w: kutuW - 0.2, h: 0.5, fontSize: 11, color: R.soluk, align: 'center', valign: 'top' });
     });
     const grafikX = M + kutuW + 0.3;
-    sl.addChart(pptx.charts.BAR, [{
-      name: 'İş Kazası Sayısı',
-      labels: kazaIst.aylikDagilim.map(a => a.ay),
-      values: kazaIst.aylikDagilim.map(a => a.kazaSayisi)
-    }], {
-      x: grafikX, y: 1.35, w: SW - grafikX - M, h: 5.3,
-      barDir: 'col', chartColors: [R.birincil],
-      showValue: true, dataLabelPosition: 'outEnd', dataLabelFontSize: 12, dataLabelFormatCode: '0',
-      catAxisLabelFontSize: 11, valAxisLabelFontSize: 11,
-      valAxisMinVal: 0, valAxisMajorUnit: 1, valAxisLabelFormatCode: '0',
-      valGridLine: { color: 'E5E7EB', size: 0.5 }, catGridLine: { style: 'none' },
-      showLegend: false
-    });
-    sl.addText('(*) İş kazası sayısı = Kayıp günlü kaza + kısıtlı iş + tıbbi tedavi. Toplantı tarihine kadar kayıtlı kazalar gösterilir.', { x: M, y: 6.75, w: SW - 2 * M, h: 0.4, fontSize: 9, italic: true, color: R.soluk });
+    const grafikW = SW - grafikX - M;
+    // Kullanıcı isteği (2026-12-10): "bu grafikte aylık gün kaybı toplamını da
+    // göster". Ölçekler çok farklı (kaza 1-3, gün onlarca) — tek grafikte ikinci
+    // eksen okunaksız olur; aynı aylarla alt alta iki sade sütun grafik.
+    const aylikGrafik = (baslik, alan, renk, y, h) => {
+      sl.addText(baslik, { x: grafikX, y, w: grafikW, h: 0.3, fontSize: 12, bold: true, color: R.baslik, margin: 0 });
+      const degerler = kazaIst.aylikDagilim.map(a => a[alan]);
+      sl.addChart(pptx.charts.BAR, [{ name: baslik, labels: kazaIst.aylikDagilim.map(a => a.ay), values: degerler }], {
+        x: grafikX, y: y + 0.3, w: grafikW, h,
+        barDir: 'col', chartColors: [renk], barGapWidthPct: 60,
+        showValue: true, dataLabelPosition: 'outEnd', dataLabelFontSize: 11, dataLabelFontBold: true, dataLabelColor: renk, dataLabelFormatCode: '0;;""',
+        catAxisLabelFontSize: 10, valAxisHidden: true, valAxisMinVal: 0,
+        valAxisMaxVal: Math.max(1, ...degerler) * 1.25,
+        valGridLine: { style: 'none' }, catGridLine: { style: 'none' },
+        showLegend: false
+      });
+    };
+    aylikGrafik('Aylık İş Kazası Sayısı', 'kazaSayisi', R.birincil, 1.3, 2.35);
+    aylikGrafik('Aylık İş Günü Kaybı (gün)', 'kayipGun', 'C2410C', 4.0, 2.35);
+    sl.addText('(*) İş kazası sayısı = Kayıp günlü kaza + kısıtlı iş + tıbbi tedavi + ilk yardım. İş günü kaybı, kazanın olduğu aya yazılır. Toplantı tarihine kadar kayıtlı kazalar gösterilir.', { x: M, y: 6.75, w: SW - 2 * M, h: 0.4, fontSize: 9, italic: true, color: R.soluk });
+  }
+
+  // Kullanıcı isteği (2026-12-10): "benzer bir grafik daha yapıp geçmiş yıllarla
+  // karşılaştır aylık bazda" — son 3 yıl, her ay için gruplu sütun; üstte kaza
+  // sayısı, altta iş günü kaybı. Geçmiş yıllar soluk, bu yıl koyu renk; yanda
+  // yıl toplamları (bu yıl toplantı tarihine kadar).
+  const kdAylik = toplantiDetayliKazaIstatistikleri(toplanti);
+  if (kdAylik && kdAylik.aylikKarsilastirma && kdAylik.aylikKarsilastirma.some(y => y.kaza.some(v => v))) {
+    const sl = yeniSlayt();
+    const ak = kdAylik.aylikKarsilastirma;
+    kartBasligi(sl, 'İSG PERFORMANSI', `Aylık İş Kazası ve İş Günü Kaybı — ${ak[0].yil}–${ak[2].yil} Karşılaştırması`);
+    const AYLAR = ['Oca', 'Şub', 'Mar', 'Nis', 'May', 'Haz', 'Tem', 'Ağu', 'Eyl', 'Eki', 'Kas', 'Ara'];
+    const MAVI = ['C7D2E5', '8FA8D8', R.birincil];
+    const TURUNCU = ['F5D0B5', 'EDA06E', 'C2410C'];
+    const toplam = d => d.reduce((t, v) => t + (v || 0), 0);
+    const tabloW = 2.3;
+    const grafikW = SW - 2 * M - tabloW - 0.25;
+    const panel = (baslik, alan, renkler, y) => {
+      sl.addText(baslik, { x: M, y, w: grafikW, h: 0.3, fontSize: 12, bold: true, color: R.baslik, margin: 0 });
+      const degerler = ak.flatMap(s => s[alan].map(v => v || 0));
+      sl.addChart(pptx.charts.BAR, ak.map(s => ({ name: String(s.yil), labels: AYLAR, values: s[alan].map(v => v == null ? 0 : v) })), {
+        x: M, y: y + 0.3, w: grafikW, h: 2.4,
+        barDir: 'col', barGrouping: 'clustered', chartColors: renkler, barGapWidthPct: 55,
+        showValue: true, dataLabelPosition: 'outEnd', dataLabelFontSize: 8, dataLabelColor: R.baslik, dataLabelFormatCode: '0;;""',
+        catAxisLabelFontSize: 10, valAxisHidden: true, valAxisMinVal: 0, valAxisMaxVal: Math.max(1, ...degerler) * 1.2,
+        valGridLine: { style: 'none' }, catGridLine: { style: 'none' },
+        showLegend: true, legendPos: 't', legendFontSize: 10
+      });
+      // Yıl toplamları
+      const tx = M + grafikW + 0.25;
+      sl.addTable([
+        [{ text: 'Yıl', options: { bold: true, color: 'FFFFFF', fill: { color: renkler[2] } } }, { text: 'Toplam', options: { bold: true, color: 'FFFFFF', fill: { color: renkler[2] }, align: 'center' } }],
+        ...ak.map((s, i) => [
+          { text: String(s.yil) + (i === 2 ? ` (Oca–${AYLAR[kdAylik.sonAy - 1]})` : ''), options: { color: R.baslik, bold: i === 2 } },
+          { text: String(toplam(s[alan])), options: { color: i === 2 ? renkler[2] : R.baslik, bold: true, align: 'center' } }
+        ])
+      ], { x: tx, y: y + 0.75, w: tabloW, colW: [tabloW * 0.62, tabloW * 0.38], fontSize: 10, rowH: 0.32, border: { type: 'solid', color: R.cizgi, pt: 0.75 }, fill: { color: 'FFFFFF' }, autoPage: false });
+    };
+    panel('Aylık İş Kazası Sayısı', 'kaza', MAVI, 1.3);
+    panel('Aylık İş Günü Kaybı (gün)', 'kayipGun', TURUNCU, 4.0);
+    sl.addText(`(*) Geçmiş yıllar 12 ayın tamamı; ${ak[2].yil} toplantı tarihine kadar. İş kazası = kayıp günlü + kısıtlı iş + tıbbi tedavi + ilk yardım.`, { x: M, y: 6.75, w: SW - 2 * M, h: 0.4, fontSize: 9, italic: true, color: R.soluk });
   }
 
   // Kullanıcı isteği (2026-12-10): "tekrarlayan slaytlar gereksiz, iş kazası bilgileri" —
