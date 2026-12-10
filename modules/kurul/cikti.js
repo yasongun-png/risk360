@@ -939,7 +939,12 @@ async function kurulRaporuWordOlustur() {
         kd.yaralanmaBelirtilmemis ? `${kd.yaralanmaBelirtilmemis} kazada yaralanma türü` : '',
         kd.uzuvBelirtilmemis ? `${kd.uzuvBelirtilmemis} kazada yaralanan uzuv` : ''
       ].filter(Boolean).join(', ') + ' girilmemiştir (grafiklere dahil değildir).', { italics: true })] : []),
-      ...(kd.bolumler.length ? [
+      ...(kd.bolumKarsilastirma && kd.bolumKarsilastirma.satirlar.length ? [
+        P('Bölüm / Birim Dağılımı', { bold: true }),
+        table(['Bölüm / Birim', 'Kaza Olan', 'Kazalının Bölümü'], kd.bolumKarsilastirma.satirlar.map(b => [b.etiket, String(b.kazaYeri), String(b.calisan)])),
+        ...(kd.bolumKarsilastirma.baskaBolumde.length ? [P('Başka bölümde kaza geçiren çalışanlar: ' + kd.bolumKarsilastirma.baskaBolumde.map(c => `${c.calisanBolum} çalışanı → ${c.kazaBolum}${c.sayi > 1 ? ` (${c.sayi})` : ''}`).join('; ') + '.')] : []),
+        ...(kd.bolumKarsilastirma.calisanBelirtilmemis ? [P(`${kd.bolumKarsilastirma.calisanBelirtilmemis} kazada kazalının bölümü girilmemiştir.`, { italics: true })] : [])
+      ] : kd.bolumler.length ? [
         P('Bölüm / Birim Dağılımı', { bold: true }),
         table(['Bölüm / Birim', 'Adet'], kd.bolumler.map(b => [b.etiket, String(b.sayi)]))
       ] : []),
@@ -2169,26 +2174,47 @@ async function pptxOlustur() {
           sl.addText('Kayıt bulunmamaktadır.', { x, y: 1.8, w: kolonW, h: 0.6, fontSize: 12, color: R.soluk, align: 'center' });
           return;
         }
-        const renkler = veri.map((v, i) => PASTA_RENKLERI[i % PASTA_RENKLERI.length]);
-        const pastaH = veri.length > 10 ? 2.45 : veri.length > 7 ? 2.75 : 3.05;
-        sl.addChart(pptx.charts.PIE, [{ name: baslik, labels: veri.map(v => v.etiket), values: veri.map(v => v.sayi) }], {
-          x, y: 1.65, w: kolonW, h: pastaH,
-          chartColors: renkler,
-          showPercent: true, showValue: false, showLabel: false, dataLabelColor: 'FFFFFF', dataLabelFontSize: 11, dataLabelFontBold: true, dataLabelFormatCode: '0%',
+        // Kullanıcı geri bildirimi (2026-12-10): "bu grafikte tek tek bakmak zor" —
+        // 9-11 dilimli pastada dilimler hep %8 görünüyordu, renk-gösterge eşlemesi
+        // gerekiyordu. Artık büyükten küçüğe sıralı yatay çubuk: ad eksende, adet
+        // çubuğun ucunda; ayrı gösterge listesine gerek yok.
+        const cubukH = Math.min(4.9, 0.4 + veri.length * 0.36);
+        sl.addChart(pptx.charts.BAR, [{ name: baslik, labels: veri.map(v => v.etiket), values: veri.map(v => v.sayi) }], {
+          x, y: 1.7, w: kolonW, h: cubukH,
+          barDir: 'bar', barGapWidthPct: 45,
+          chartColors: [PASTA_RENKLERI[0]],
+          catAxisOrientation: 'maxMin', catAxisLabelFontSize: veri.length > 9 ? 9 : 10, catAxisLabelColor: R.baslik, catAxisLineShow: false,
+          valAxisHidden: true, valAxisMinVal: 0, valGridLine: { style: 'none' }, catGridLine: { style: 'none' },
+          showValue: true, dataLabelPosition: 'outEnd', dataLabelFontSize: 10, dataLabelFontBold: true, dataLabelColor: R.birincil, dataLabelFormatCode: '0',
           showLegend: false
         });
-        const satirH = veri.length > 10 ? 0.17 : veri.length > 7 ? 0.19 : 0.23;
-        const yGosterge = 1.65 + pastaH + 0.08;
-        sl.addText(veri.flatMap((v, i) => [
-          { text: '■ ', options: { color: renkler[i], fontSize: 12 } },
-          { text: v.etiket, options: { color: R.baslik } },
-          // Yalnızca adet: PowerPoint dilim yüzdelerini %100'e tamamlarken farklı yuvarlıyor.
-          { text: `  ${v.sayi} kaza`, options: { color: R.soluk, breakLine: i < veri.length - 1 } }
-        ]), { x: x + 0.15, y: yGosterge, w: kolonW - 0.3, h: Math.min(6.55 - yGosterge, veri.length * satirH + 0.1), fontSize: veri.length > 7 ? 9 : 10, valign: 'top', margin: 0, paraSpaceAfter: 1, fit: 'shrink' });
       });
       const xBolum = M + 2 * (kolonW + 0.3);
       sl.addText('Bölüm / Birim', { x: xBolum, y: 1.3, w: kolonW, h: 0.35, fontSize: 13, bold: true, color: R.baslik, align: 'center' });
-      if (kdPptx.bolumler.length) {
+      // Kullanıcı isteği (2026-12-10): kazanın olduğu bölümün yanında kazalının
+      // hangi bölümün çalışanı olduğu da görünsün.
+      const bk = kdPptx.bolumKarsilastirma;
+      if (bk && bk.satirlar.length) {
+        const satirlar = bk.satirlar.slice(0, 11);
+        const hucre = (t, i, ek) => ({ text: t, options: Object.assign({ color: R.baslik, fill: { color: i % 2 ? R.bg : 'FFFFFF' } }, ek || {}) });
+        const sayiHucre = (n, i) => hucre(n ? String(n) : '–', i, { color: n ? R.birincil : R.soluk, bold: !!n, align: 'center' });
+        const rowH = satirlar.length > 8 ? 0.3 : 0.34;
+        sl.addTable([
+          [baslikHucre('Bölüm / Birim', 'left'), baslikHucre('Kaza Olan'), baslikHucre('Kazalının Bölümü')],
+          ...satirlar.map((b, i) => [hucre(b.etiket, i), sayiHucre(b.kazaYeri, i), sayiHucre(b.calisan, i)])
+        ], { x: xBolum, y: 1.75, w: kolonW, colW: [kolonW * 0.5, kolonW * 0.22, kolonW * 0.28], fontSize: satirlar.length > 8 ? 9.5 : 10.5, rowH, border: { type: 'solid', color: R.cizgi, pt: 0.75 }, autoPage: false });
+        const notlar = [];
+        if (bk.baskaBolumde.length) {
+          const toplam = bk.baskaBolumde.reduce((t, c) => t + c.sayi, 0);
+          notlar.push({ text: `Başka bölümde kaza geçiren çalışan: ${toplam}`, options: { bold: true, color: R.baslik, breakLine: true } });
+          bk.baskaBolumde.slice(0, 5).forEach(c => notlar.push({ text: `${c.calisanBolum} çalışanı → ${c.kazaBolum}${c.sayi > 1 ? ` (${c.sayi})` : ''}`, options: { color: R.baslik, breakLine: true } }));
+        }
+        if (bk.calisanBelirtilmemis) notlar.push({ text: `${bk.calisanBelirtilmemis} kazada kazalının bölümü girilmemiş.`, options: { italic: true, color: R.soluk } });
+        if (notlar.length) {
+          const yNot = 1.75 + (satirlar.length + 1) * rowH + 0.15;
+          sl.addText(notlar, { x: xBolum, y: yNot, w: kolonW, h: Math.max(0.4, 6.9 - yNot), fontSize: 10, valign: 'top', margin: 0, fit: 'shrink' });
+        }
+      } else if (kdPptx.bolumler.length) {
         sl.addTable([
           [baslikHucre('Bölüm / Birim', 'left'), baslikHucre('Adet')],
           ...kdPptx.bolumler.map((b, i) => [

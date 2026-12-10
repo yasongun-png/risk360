@@ -187,6 +187,46 @@ function kazaIstatistikleriHesapla(yil, sonAy, sinirTarih) {
     }).sort((a, b) => b.sayi - a.sayi).slice(0, enFazla || 8);
   };
 
+  // Kullanıcı isteği (2026-12-10): "kaza yapılan bölüm dışında hangi bölümün
+  // çalışanı o önemli". Her bölüm için iki sayı: kazanın o bölümde olduğu
+  // (kazaBolumu, yoksa bolum/kazaYeri — bolumAdi ile aynı) ve kazalının o bölümün
+  // çalışanı olduğu (bolum = Çalıştığı Bölüm). Ayrıca başka bölümde kaza geçiren
+  // çalışanlar "Çalıştığı → Kazanın olduğu" çiftleri olarak döner.
+  const bolumKarsilastirmasi = (kayitlar) => {
+    const gruplar = new Map();
+    const ekle = (ad, alan) => {
+      const anahtar = kazaBolumAnahtari(ad);
+      if (!anahtar) return null;
+      const g = gruplar.get(anahtar) || { kazaYeri: 0, calisan: 0, yazimlar: new Map() };
+      g[alan]++;
+      g.yazimlar.set(ad, (g.yazimlar.get(ad) || 0) + 1);
+      gruplar.set(anahtar, g);
+      return anahtar;
+    };
+    const ciftler = new Map();
+    let calisanBelirtilmemis = 0;
+    kayitlar.forEach(k => {
+      const yer = bolumAdi(k);
+      const calisan = kazaBolumStandartla(k.bolum, standartBolumler);
+      const a1 = ekle(yer, 'kazaYeri');
+      const a2 = ekle(calisan, 'calisan');
+      if (!a2) calisanBelirtilmemis++;
+      if (a1 && a2 && a1 !== a2) ciftler.set(a2 + '|' + a1, (ciftler.get(a2 + '|' + a1) || 0) + 1);
+    });
+    const etiket = anahtar => {
+      const g = gruplar.get(anahtar);
+      const yazim = Array.from(g.yazimlar.entries()).sort((a, b) => b[1] - a[1])[0][0];
+      return standartBolumler.includes(yazim) ? yazim : yazim.charAt(0).toLocaleUpperCase('tr-TR') + yazim.slice(1);
+    };
+    const satirlar = Array.from(gruplar.keys()).map(a => ({ etiket: etiket(a), kazaYeri: gruplar.get(a).kazaYeri, calisan: gruplar.get(a).calisan }))
+      .sort((a, b) => (b.kazaYeri + b.calisan) - (a.kazaYeri + a.calisan) || b.kazaYeri - a.kazaYeri || a.etiket.localeCompare(b.etiket, 'tr'));
+    const baskaBolumde = Array.from(ciftler.entries()).map(([c, sayi]) => {
+      const [cal, yer] = c.split('|');
+      return { calisanBolum: etiket(cal), kazaBolum: etiket(yer), sayi };
+    }).sort((a, b) => b.sayi - a.sayi);
+    return { satirlar, baskaBolumde, calisanBelirtilmemis };
+  };
+
   // Kullanıcı isteği: tüm kazaların açıklaması da olsun — bu yılın (Ocak–sonAy) TÜM iş kazaları,
   // tarih sırasıyla, oluş şekli açıklamasıyla.
   const kazalarTumu = bu.kayitlar
@@ -238,6 +278,7 @@ function kazaIstatistikleriHesapla(yil, sonAy, sinirTarih) {
     yaralanmaBelirtilmemis: bu.kayitlar.filter(k => kazaMi(k) && !String(k.yaralanmaTuru || '').trim()).length,
     uzuvBelirtilmemis: bu.kayitlar.filter(k => kazaMi(k) && !String(k.yaralananUzuv || '').trim()).length,
     bolumler: bolumDagilimi(bu.kayitlar.filter(kazaMi), 12),
+    bolumKarsilastirma: bolumKarsilastirmasi(bu.kayitlar.filter(kazaMi)),
     sonKazaTarihi, kazasizGun
   };
 }
@@ -315,55 +356,41 @@ function _yillikTrendGrafikCiz(baslik, etiketler, degerler, renk, soluk) {
   return { dataUrl, veri, genislik: 600, yukseklik: Math.round(600 * Y / G) };
 }
 
-// İki pasta grafiği yan yana tek görselde (Word): kullanıcı isteği — daha az, daha düzgün grafik.
-// Her dilimde yüzde; sağda adet/etiket göstergesi (en çok 6 dilim, kalanı "Diğer").
+// İki dağılım grafiği yan yana tek görselde (Word + Olay/Kaza Özet). Adı eski
+// (pasta) kaldı, çağıranlar değişmesin diye. Kullanıcı geri bildirimi
+// (2026-12-10): "tek tek bakmak zor, anlaşılmıyor, daha basit olmalı, pasta
+// olmayabilir" — artık büyükten küçüğe sıralı yatay çubuk: ad solda, adet
+// çubuğun ucunda; renk-gösterge eşlemesi yok. Tuval yüksekliği satır sayısına göre.
 function _ikiPastaGrafikCiz(baslikSol, kayitSol, baslikSag, kayitSag) {
-  const G = 1400, Y = 620;
-  // Kullanıcı isteği (2026-12-01): "diğer olmasa" — tüm türler ayrı dilim.
-  const RENKLER = ['#1d4ed8', '#dc2626', '#16a34a', '#f59e0b', '#7c3aed', '#0891b2', '#db2777', '#65a30d', '#ea580c', '#475569', '#0ea5e9', '#a16207', '#9333ea', '#15803d', '#be123c', '#94a3b8'];
+  const G = 1400;
+  const satirSayisi = Math.max(1, (kayitSol || []).length, (kayitSag || []).length);
+  const SATIR = 46;
+  const Y = Math.max(300, 120 + satirSayisi * SATIR + 30);
   const tuval = document.createElement('canvas');
   tuval.width = G; tuval.height = Y;
   const c = tuval.getContext('2d');
   c.fillStyle = '#ffffff'; c.fillRect(0, 0, G, Y);
-  const grupla = (liste) => (liste || []).slice();
   const ciz = (x0, baslik, liste) => {
     c.textAlign = 'left'; c.fillStyle = '#0f172a'; c.font = 'bold 34px Arial';
     c.fillText(baslik, x0 + 20, 56);
     c.fillStyle = '#94a3b8'; c.fillRect(x0 + 20, 76, 60, 5);
-    const kayitlar = grupla(liste);
-    const toplam = kayitlar.reduce((t, k) => t + k.sayi, 0);
-    if (!toplam) { c.fillStyle = '#6b7280'; c.font = '26px Arial'; c.fillText('Kayıt bulunmamaktadır.', x0 + 20, 200); return; }
-    const cx = x0 + 190, cy = 340, r = 160;
-    let aci = -Math.PI / 2;
+    const kayitlar = (liste || []).slice().sort((a, b) => b.sayi - a.sayi);
+    if (!kayitlar.length) { c.fillStyle = '#6b7280'; c.font = '26px Arial'; c.fillText('Kayıt bulunmamaktadır.', x0 + 20, 160); return; }
+    const enCok = Math.max(...kayitlar.map(k => k.sayi));
+    const etiketG = 290, cubukX = x0 + 20 + etiketG + 14, cubukMaxG = 700 - 20 - etiketG - 14 - 70;
     kayitlar.forEach((k, i) => {
-      const dilim = (k.sayi / toplam) * Math.PI * 2;
-      c.beginPath(); c.moveTo(cx, cy); c.arc(cx, cy, r, aci, aci + dilim); c.closePath();
-      c.fillStyle = RENKLER[i % RENKLER.length]; c.fill();
-      c.strokeStyle = '#ffffff'; c.lineWidth = 4; c.stroke();
-      if (k.sayi / toplam >= 0.08) {
-        const orta = aci + dilim / 2;
-        c.fillStyle = '#ffffff'; c.font = 'bold 26px Arial'; c.textAlign = 'center';
-        c.fillText('%' + Math.round((k.sayi / toplam) * 100), cx + Math.cos(orta) * r * 0.62, cy + Math.sin(orta) * r * 0.62 + 9);
-      }
-      aci += dilim;
+      const y = 110 + i * SATIR;
+      c.font = '24px Arial'; c.fillStyle = '#334155'; c.textAlign = 'right';
+      let etiket = k.etiket;
+      while (c.measureText(etiket).width > etiketG - 20 && etiket.length > 4) etiket = etiket.slice(0, -2);
+      if (etiket !== k.etiket) etiket = etiket.trimEnd() + '…';
+      c.fillText(etiket, x0 + 20 + etiketG, y + 27);
+      const w = Math.max(6, (k.sayi / enCok) * cubukMaxG);
+      c.fillStyle = '#1d4ed8'; c.fillRect(cubukX, y + 6, w, SATIR - 14);
+      c.textAlign = 'left'; c.fillStyle = '#1d4ed8'; c.font = 'bold 26px Arial';
+      c.fillText(String(k.sayi), cubukX + w + 10, y + 29);
     });
     c.textAlign = 'left';
-    // Satır aralığı tür sayısına göre daralır (tüm türler tuvale sığsın).
-    const satirAraligi = Math.min(62, Math.floor((Y - 190) / Math.max(1, kayitlar.length)));
-    const yazi = satirAraligi >= 40 ? 26 : Math.max(16, satirAraligi - 8);
-    kayitlar.forEach((k, i) => {
-      const y = 150 + i * satirAraligi;
-      const kare = Math.min(28, yazi + 2);
-      c.fillStyle = RENKLER[i % RENKLER.length]; c.fillRect(x0 + 390, y, kare, kare);
-      c.fillStyle = '#334155'; c.font = yazi + 'px Arial';
-      let etiket = k.etiket;
-      while (c.measureText(etiket).width > 200 && etiket.length > 4) etiket = etiket.slice(0, -2);
-      if (etiket !== k.etiket) etiket = etiket.trimEnd() + '…';
-      c.fillText(etiket, x0 + 430, y + kare - 4);
-      c.fillStyle = '#0f172a'; c.font = 'bold ' + yazi + 'px Arial'; c.textAlign = 'right';
-      c.fillText(String(k.sayi), x0 + 680, y + kare - 4);
-      c.textAlign = 'left';
-    });
   };
   ciz(0, baslikSol, kayitSol);
   ciz(700, baslikSag, kayitSag);

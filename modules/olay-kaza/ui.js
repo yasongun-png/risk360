@@ -1197,7 +1197,10 @@ function kazaIstatistikleriniCiz() {
     ${resim(trend)}
     ${resim(pasta)}
     <h4 style="margin:6px 0 8px;">Bölüm / Birim Dağılımı</h4>
-    ${kd.bolumler.length ? tablo(['Bölüm / Birim', 'Adet'], kd.bolumler.map(b => [b.etiket, String(b.sayi)])) : '<div class="bos-durum gorunur">Kayıt yok.</div>'}
+    ${kd.bolumKarsilastirma && kd.bolumKarsilastirma.satirlar.length
+      ? tablo(['Bölüm / Birim', 'Kaza Olan', 'Kazalının Bölümü'], kd.bolumKarsilastirma.satirlar.map(b => [b.etiket, String(b.kazaYeri), String(b.calisan)]))
+        + (kd.bolumKarsilastirma.baskaBolumde.length ? `<p style="font-size:13px; margin:0 0 12px;"><b>Başka bölümde kaza geçiren çalışanlar:</b> ${_okKacir(kd.bolumKarsilastirma.baskaBolumde.map(c => `${c.calisanBolum} çalışanı → ${c.kazaBolum}${c.sayi > 1 ? ` (${c.sayi})` : ''}`).join('; '))}</p>` : '')
+      : kd.bolumler.length ? tablo(['Bölüm / Birim', 'Adet'], kd.bolumler.map(b => [b.etiket, String(b.sayi)])) : '<div class="bos-durum gorunur">Kayıt yok.</div>'}
     <h4 style="margin:6px 0 8px;">${kd.yil} Yılı İş Kazaları ve Açıklamaları (Ocak–${kd.sonAyAdi})</h4>
     ${kd.kazalarTumu.length
       ? tablo(['Tarih', 'Tür', 'Yer / Birim', 'Kayıp Gün', 'Açıklama'], kd.kazalarTumu.map(k => [gunAyYil(k.tarih) || '-', k.tur, k.yer || '-', String(k.kayipGun), k.aciklama || 'Açıklama girilmemiş.']))
