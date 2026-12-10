@@ -198,7 +198,18 @@ function kazaIstatistikleriHesapla(yil, sonAy, sinirTarih) {
       tur: kazaTipiGorunen(k.olayTipi),
       yer: [(k.kazaBolumu || k.bolum) ? kazaBolumStandartla(k.kazaBolumu || k.bolum, standartBolumler) : '', k.kazaYeri].filter((v, i, a) => v && a.indexOf(v) === i).join(' / '),
       kayipGun: Number(k.kayipGun) || 0,
-      aciklama: String((typeof olayAciklamaOnEkiTemizle === 'function' ? olayAciklamaOnEkiTemizle(k.aciklama) : k.aciklama) || k.olayOzeti || '').trim()
+      aciklama: String((typeof olayAciklamaOnEkiTemizle === 'function' ? olayAciklamaOnEkiTemizle(k.aciklama) : k.aciklama) || k.olayOzeti || '').trim(),
+      // Kurul PPTX'inde tek kaza tablosu + konuşmacı notları için (kazalı, yaralanma, kök neden, önlem).
+      id: k.id || '',
+      kayitNo: k.kayitNo || '',
+      saat: k.kazaSaati || '',
+      adSoyad: k.adSoyad || '',
+      gorev: k.gorev || '',
+      bolum: k.bolum || k.kazaBolumu || '',
+      yaralanma: k.yaralanmaTuru || '',
+      uzuv: k.yaralananUzuv || '',
+      kokNeden: k.analizNeden || '',
+      onlemler: (k.aksiyonlar || []).map(a => a.duzelticiFaaliyet || a.baslik).filter(Boolean)
     }));
 
   // Son kazadan bu yana geçen gün: sinirTarih'e kadarki en son iş kazası (tüm yıllar).

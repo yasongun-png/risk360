@@ -132,6 +132,7 @@ function toplantiDetaySayfasiniBaslat() {
   })();
 
   document.getElementById('yeniKararBtn').addEventListener('click', () => kararModalAc());
+  document.getElementById('uygunsuzluktanKararBtn').addEventListener('click', uygunsuzluktanKararSecAc);
   document.getElementById('kurulNotlarBtn').addEventListener('click', kurulNotModalAc);
   document.getElementById('kurulNotKapatBtn').addEventListener('click', kurulNotModalKapat);
   document.getElementById('kurulNotIptalBtn').addEventListener('click', kurulNotModalKapat);
@@ -839,6 +840,110 @@ function olayiKararaAktar(olay) {
   });
   _kararKaynakOlayId = anahtar;
   document.getElementById('kararModalBaslik').textContent = 'Olaydan Yeni Gündem Maddesi — ' + (olay.tur || '');
+}
+
+// Kullanıcı isteği (2026-12-10): "uygunsuzluklardan istediğimi bu toplantıda alınan
+// kararlara ekle" — Uygunsuzluk modülündeki kayıtlardan seçilen biri, bilgileriyle
+// dolu "Yeni Gündem Maddesi" penceresini açar (olaydan aktarımla aynı akış).
+// Aynı uygunsuzluk bu toplantıya ikinci kez eklenmez (kaynakOlayId = 'uyg-<id>').
+function _uygKararMetni(u) {
+  const konu = String(u.baslik || u.konuAdi || '').trim();
+  const aciklama = String(u.aciklama || '').trim();
+  const yer = [u.bolum, u.lokasyon].filter((v, i, a) => v && a.indexOf(v) === i).join(' / ');
+  const df = String(u.duzelticiFaaliyet || '').trim();
+  const bas = konu ? konu + (yer ? ' (' + yer + ')' : '') : (yer ? yer + ' bölümünde tespit edilen uygunsuzluk' : 'Tespit edilen uygunsuzluk');
+  const govde = aciklama && aciklama !== konu ? ': ' + aciklama : '';
+  return `${bas}${govde}${/[.!?]$/.test(bas + govde) ? '' : '.'}`
+    + (df ? ` ${df}${/[.!?]$/.test(df) ? '' : '.'}` : ' Uygunsuzluğun giderilmesi için gerekli önlemlerin alınması gerekmektedir.');
+}
+
+function uygunsuzluktanKararSecAc() {
+  const eklenmis = new Map(kararTumunuGetir().filter(k => k.toplantiId === _toplantiId && /^uyg-/.test(k.kaynakOlayId || '')).map(k => [k.kaynakOlayId.slice(4), k]));
+  const tumu = oku(tenantAnahtar('uygunsuzluk_kayitlari'), []).slice()
+    .sort((a, b) => String(b.bildirimTarihi || b.olusturmaTarihi || '').localeCompare(String(a.bildirimTarihi || a.olusturmaTarihi || '')));
+  let katman = document.getElementById('uygKararKatman');
+  if (katman) katman.remove();
+  katman = document.createElement('div');
+  katman.className = 'modal-katman acik';
+  katman.id = 'uygKararKatman';
+  katman.innerHTML = `
+    <div class="modal-kutu" style="max-width:900px;">
+      <h3>Uygunsuzluktan Gündem Maddesi Ekle</h3>
+      <p style="font-size:13px; color:var(--metin-soluk); margin-top:-6px;">Seçtiğiniz uygunsuzluğun bilgileriyle karar penceresi açılır; metni düzenleyip kaydedin.</p>
+      <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:8px;">
+        <input type="text" id="uygKararAra" class="arama-kutusu" placeholder="Konu, açıklama, bölüm veya sorumluya göre ara..." style="flex:1; min-width:220px; margin:0;">
+        <select id="uygKararDurum" style="width:auto; margin:0;"><option value="acik">Kapanmamış olanlar</option><option value="">Tümü</option></select>
+      </div>
+      <div class="tablo-scroll" style="max-height:55vh; overflow:auto;">
+        <table class="veri-tablosu">
+          <thead><tr><th>Tarih</th><th>No</th><th>Konu</th><th>Bölüm</th><th>Sorumlu</th><th>Durum</th><th></th></tr></thead>
+          <tbody id="uygKararGovde"></tbody>
+        </table>
+      </div>
+      <div class="bos-durum" id="uygKararBos"></div>
+      <div class="modal-eylemler"><button type="button" class="ikincil" id="uygKararKapat">Kapat</button></div>
+    </div>`;
+  document.body.appendChild(katman);
+  const kapat = () => katman.remove();
+  document.getElementById('uygKararKapat').addEventListener('click', kapat);
+  const ciz = () => {
+    const ara = document.getElementById('uygKararAra').value.trim().toLocaleLowerCase('tr');
+    const sadeceAcik = document.getElementById('uygKararDurum').value === 'acik';
+    const liste = tumu.filter(u =>
+      (!sadeceAcik || !/kapa|tamam|iptal/i.test(String(u.durum || ''))) &&
+      (!ara || [u.baslik, u.konuAdi, u.aciklama, u.bolum, u.lokasyon, u.sorumlu, u.aksiyonNo].some(x => String(x || '').toLocaleLowerCase('tr').includes(ara))));
+    const govde = document.getElementById('uygKararGovde');
+    govde.innerHTML = liste.slice(0, 300).map(u => {
+      const k = eklenmis.get(u.id);
+      return `<tr>
+        <td style="white-space:nowrap;">${gunAyYil(u.bildirimTarihi) || '-'}</td>
+        <td>${_ktKacir(u.aksiyonNo || '')}</td>
+        <td><b>${_ktKacir(u.baslik || u.konuAdi || '-')}</b>${u.aciklama ? `<div style="font-size:12px; color:var(--metin-soluk);">${_ktKacir(String(u.aciklama).slice(0, 160))}${String(u.aciklama).length > 160 ? '…' : ''}</div>` : ''}</td>
+        <td>${_ktKacir(u.bolum || '-')}</td>
+        <td>${_ktKacir(u.sorumlu || '-')}</td>
+        <td>${_ktKacir(u.durum || '-')}</td>
+        <td style="white-space:nowrap;">${k ? `<span style="font-size:11px; color:#15803d; font-weight:600;">✓ ${_ktKacir(k.kararNo)}</span>` : `<button type="button" class="tablo-buton" data-uyg-sec="${_ktKacir(u.id)}">Seç</button>`}</td>
+      </tr>`;
+    }).join('');
+    const bos = document.getElementById('uygKararBos');
+    bos.textContent = tumu.length ? 'Aramaya uyan uygunsuzluk yok.' : 'Uygunsuzluk modülünde kayıt yok.';
+    bos.classList.toggle('gorunur', !liste.length);
+    govde.querySelectorAll('[data-uyg-sec]').forEach(b => b.addEventListener('click', () => {
+      const u = tumu.find(x => x.id === b.dataset.uygSec);
+      if (!u) return;
+      kapat();
+      uygunsuzluguKararaAktar(u);
+    }));
+  };
+  document.getElementById('uygKararAra').addEventListener('input', ciz);
+  document.getElementById('uygKararDurum').addEventListener('change', ciz);
+  ciz();
+}
+
+function uygunsuzluguKararaAktar(u) {
+  const anahtar = 'uyg-' + u.id;
+  const mevcut = kararTumunuGetir().find(k => k.toplantiId === _toplantiId && k.kaynakOlayId === anahtar);
+  if (mevcut) { alert('Bu uygunsuzluk bu toplantıya zaten eklenmiş (Karar No: ' + mevcut.kararNo + ').'); return; }
+  const toplanti = toplantiIdIleGetirRepo(_toplantiId);
+  const gundem = (toplanti.gundem || []).find(g => /uygunsuz/i.test(String(g.baslik || '')));
+  const risk = String(u.riskSeviyesi || '').toLocaleLowerCase('tr');
+  const katilimciSayisi = toplantiImzalariniGetir(_toplantiId).filter(i => i.katildiMi).length;
+  kararModalAc({
+    id: '', kararNo: '',
+    kararMetni: _uygKararMetni(u),
+    // Konu / Başlık alanı uygunsuzluğun konusu (yoksa gündemdeki Uygunsuzluklar maddesi).
+    kaynakGundem: String(u.baslik || u.konuAdi || '').trim() || (gundem ? gundem.baslik : 'Uygunsuzluklar'),
+    ozet: '', yasalSartlar: Array.isArray(u.yasalSartlar) ? u.yasalSartlar : [], yasalDayanak: u.yasalDayanak || '',
+    sorumlu: u.sorumlu || '', termin: u.termin || '',
+    oncelik: /çok yüksek|kritik|acil/.test(risk) ? 'Kritik' : /yüksek/.test(risk) ? 'Yüksek' : 'Normal',
+    durum: 'Açık', kapanisTarihi: '', kanit: '', aksiyonNotu: '',
+    oy: '', oySonucu: '', oyKabul: katilimciSayisi, oyRet: 0, oyCekimser: 0,
+    devrederMi: true,
+    fotoOncesi: u.fotoOncesi || '', fotoSonrasi: u.fotoSonrasi || '',
+    fotografEk: [u.fotoOncesi2, u.fotoOncesi3, u.fotoOncesi4].filter(Boolean).slice(0, 3).map(url => ({ url }))
+  });
+  _kararKaynakOlayId = anahtar;
+  document.getElementById('kararModalBaslik').textContent = 'Uygunsuzluktan Yeni Gündem Maddesi' + (u.aksiyonNo ? ' — ' + u.aksiyonNo : '');
 }
 
 function olaylariCiz() {

@@ -986,7 +986,7 @@ async function kurulRaporuWordOlustur() {
     table(GORUS_TABLO_BASLIKLARI, _gorusSatirlari(toplanti.calisanTemsilcisiGorusleri), [50, 50]),
     P(' ', { spacing: { after: 400 } }),
 
-    H('4) Bu Toplantıda Alınan Kararlar'),
+    H('4) Bu Toplantıda Konuşulan Konular ve Alınan Kararlar'),
     ...(yeniKartlari.length ? yeniKartlari.flat() : [P('Karar alınmamıştır.')]),
     ...(yeni.some(k => kararOyDokumMetni(k)) ? [P(KARAR_OY_DOKUM_DIPNOTU, { italics: true })] : []),
 
@@ -1551,7 +1551,7 @@ async function kurulRaporuPdfOlustur() {
       </div>
 
       <div class="section">
-        <h2>4) Bu Toplantıda Alınan Kararlar</h2>
+        <h2>4) Bu Toplantıda Konuşulan Konular ve Alınan Kararlar</h2>
         ${yeni.length ? yeni.map(_pdfKararKarti).join('') : '<p class="empty">Karar bulunmamaktadır.</p>'}
         ${yeni.some(k => kararOyDokumMetni(k)) ? `<p class="note">${_ciktiKacir(KARAR_OY_DOKUM_DIPNOTU)}</p>` : ''}
       </div>
@@ -2021,7 +2021,8 @@ async function pptxOlustur() {
   if (olaylar.length) {
     olaylar.forEach((o, i) => {
       olaySlaydi(o, i + 1, olaylar.length);
-      (o.fotograflar || []).forEach((f, fi) => fotoTamEkranSlaydiEkle(`${olayBasligi(o)} — Olay Yeri ${fi + 1}`, f.url));
+      // İlk fotoğraf olay slaydında zaten görünüyor; tam ekran yalnızca diğerleri (kullanıcı isteği 2026-12-10).
+      (o.fotograflar || []).forEach((f, fi) => { if (fi > 0) fotoTamEkranSlaydiEkle(`${olayBasligi(o)} — Olay Yeri ${fi + 1}`, f.url); });
     });
   } else {
     tabloSlaydi('OLAYLAR', ['Bilgi'], [], []);
@@ -2069,140 +2070,10 @@ async function pptxOlustur() {
     sl.addText('(*) İş kazası sayısı = Kayıp günlü kaza + kısıtlı iş + tıbbi tedavi. Toplantı tarihine kadar kayıtlı kazalar gösterilir.', { x: M, y: 6.75, w: SW - 2 * M, h: 0.4, fontSize: 9, italic: true, color: R.soluk });
   }
 
-  // Kullanıcı isteği: "hangi ay kaç kaza olmuş ve hangi ay kaç gün rapor
-  // alınmış ve hangi kazalar ilk üç kaza en yüksek raporlu" — yıllık özet
-  // slaydından hemen sonra, aylık kırılım (sol) ve en ağır 3 kaza (sağ) tek
-  // bir slaytta yan yana gösterilir. Ay verisi hiç yoksa (kazaSayisi=0
-  // ve toplamKayipGun=0) slayt hiç eklenmez.
-  if (kazaIst && (kazaIst.kazaSayisi > 0 || kazaIst.toplamKayipGun > 0)) {
-    const sl = yeniSlayt();
-    kartBasligi(sl, 'İSG PERFORMANSI', `${kazaIst.yil} Yılı Kazaların Kayıp Gününe Göre Dağılımı`);
-
-    const solW = (SW - 2 * M) * 0.56;
-    const sagX = M + solW + 0.3;
-    const sagW = SW - 2 * M - solW - 0.3;
-
-    // Kullanıcı isteği (2026-09-11): aylık toplam kayıp gün yerine, HER
-    // kazanın kendi kayıp günüyle en yüksekten en düşüğe sıralı listesi.
-    const kazaSatirlari = kazaIst.kazalarKayipGuneSirali;
-    // Kullanıcı isteği: "kim kaza geçirdi" — tabloya kazalı ve bölüm eklendi.
-    const baslikHucre = t => ({ text: t, options: { bold: true, color: 'FFFFFF', fill: { color: R.birincil } } });
-    if (kazaSatirlari.length) {
-      sl.addTable([
-        ['Tarih', 'Kazalı', 'Bölüm', 'Tür', 'Kayıp Gün'].map(baslikHucre),
-        ...kazaSatirlari.map((k, i) => {
-          const o = { fill: { color: i % 2 ? R.bg : 'FFFFFF' }, color: R.baslik };
-          return [
-            { text: gunAyYil(k.tarih) || '-', options: o },
-            { text: [k.adSoyad, k.gorev].filter(Boolean).join(' — ') || '-', options: o },
-            { text: k.bolum || k.kazaBolumu || '-', options: o },
-            { text: k.tur, options: o },
-            { text: String(k.kayipGun), options: Object.assign({ align: 'center' }, o) }
-          ];
-        })
-      ], { x: M, y: 1.35, w: solW, colW: [solW * 0.17, solW * 0.31, solW * 0.2, solW * 0.19, solW * 0.13], fontSize: 9.5, border: { type: 'solid', color: R.cizgi, pt: 0.75 }, autoPage: false });
-    } else {
-      sl.addShape(pptx.ShapeType.roundRect, { x: M, y: 1.35, w: solW, h: 0.9, rectRadius: 0.06, fill: { color: 'FFFFFF' }, line: { color: R.cizgi, width: 1 } });
-      sl.addText('Bu yıl için kayıp günlü kaza bulunmamaktadır.', { x: M, y: 1.35, w: solW, h: 0.9, fontSize: 12, color: R.soluk, align: 'center', valign: 'middle' });
-    }
-
-    sl.addText('EN YÜKSEK KAYIP GÜNLÜ İLK 3 KAZA', { x: sagX, y: 1.35, w: sagW, h: 0.35, fontSize: 11, bold: true, color: R.birincil });
-    if (kazaIst.enYuksekKayipGunlu.length) {
-      const kartH = 1.55;
-      kazaIst.enYuksekKayipGunlu.forEach((k, i) => {
-        const y = 1.8 + i * (kartH + 0.15);
-        sl.addShape(pptx.ShapeType.roundRect, { x: sagX, y, w: sagW, h: kartH, rectRadius: 0.06, fill: { color: 'FFFFFF' }, line: { color: R.cizgi, width: 1 } });
-        sl.addText(String(k.kayipGun), { x: sagX, y, w: 1.1, h: kartH, fontSize: 26, bold: true, color: R.birincil, align: 'center', valign: 'middle' });
-        const kisi = [k.adSoyad, k.gorev].filter(Boolean).join(' — ');
-        const yaralanma = [k.yaralanma, k.uzuv].filter(Boolean).join(' · ');
-        sl.addText([
-          { text: `${i + 1}. ${gunAyYil(k.tarih) || '-'}  •  ${k.tur}`, options: { fontSize: 12, bold: true, color: R.baslik, breakLine: true } },
-          ...(kisi ? [{ text: kisi, options: { fontSize: 10.5, bold: true, color: R.birincil, breakLine: true } }] : []),
-          { text: [k.bolum || k.kazaBolumu, k.yer].filter(Boolean).join(' · ') || '-', options: { fontSize: 9.5, color: R.soluk, breakLine: true } },
-          ...(yaralanma ? [{ text: 'Yaralanma: ' + yaralanma, options: { fontSize: 9.5, color: R.baslik, breakLine: true } }] : []),
-          { text: k.aciklama ? (k.aciklama.length > 150 ? k.aciklama.slice(0, 150) + '… (tamamı kaza ayrıntısı slaydında)' : k.aciklama) : 'Oluş şekli açıklaması girilmemiş.', options: { fontSize: 9, italic: !k.aciklama, color: R.baslik } }
-        ], { x: sagX + 1.25, y: y + 0.06, w: sagW - 1.35, h: kartH - 0.12, valign: 'top', fit: 'shrink' });
-      });
-    } else {
-      sl.addShape(pptx.ShapeType.roundRect, { x: sagX, y: 1.8, w: sagW, h: 0.9, rectRadius: 0.06, fill: { color: 'FFFFFF' }, line: { color: R.cizgi, width: 1 } });
-      sl.addText('Kayıp günlü kaza bulunmamaktadır.', { x: sagX, y: 1.8, w: sagW, h: 0.9, fontSize: 11, color: R.soluk, align: 'center', valign: 'middle' });
-    }
-
-    // Kullanıcı isteği: "iş kazası detayları sorulduğunda cevaplayamıyorum,
-    // mesela kim kaza geçirdi" — (1) slaydın konuşmacı notlarına her kazanın tam
-    // dökümü (sunucu görünümünde yalnızca sunan kişi görür), (2) ardından tüm
-    // kayıp günlü kazaların ayrıntı tablosu (8'erli slaytlar).
-    if (kazaSatirlari.length) {
-      const tarihSaat = k => [gunAyYil(k.tarih), k.saat].filter(Boolean).join(' ');
-      sl.addNotes(kazaSatirlari.map((k, i) => [
-        `${i + 1}) ${tarihSaat(k) || '-'} — ${k.tur} — ${k.kayipGun} gün kayıp${k.kayitNo ? ' (' + k.kayitNo + ')' : ''}`,
-        `Kazalı: ${[k.adSoyad, k.sicilNo && 'Sicil ' + k.sicilNo, k.gorev, k.yas != null && k.yas !== '' ? k.yas + ' yaş' : '', k.iseGiris && 'işe giriş ' + gunAyYil(k.iseGiris)].filter(Boolean).join(', ') || '-'}`,
-        `Bölüm / Yer: ${[k.bolum, k.kazaBolumu && k.kazaBolumu !== k.bolum ? 'kaza bölümü ' + k.kazaBolumu : '', k.yer].filter(Boolean).join(' · ') || '-'}`,
-        k.isTanimi ? `Yaptığı iş: ${k.isTanimi}` : '',
-        `Yaralanma: ${[k.yaralanma, k.uzuv].filter(Boolean).join(' · ') || '-'}`,
-        `Oluş şekli: ${k.aciklama || '-'}`,
-        k.kokNeden ? `Kök neden: ${k.kokNeden}` : '',
-        k.onlemler.length ? `Alınan / planlanan önlemler: ${k.onlemler.join('; ')}` : ''
-      ].filter(Boolean).join('\n')).join('\n\n'));
-
-      const PARCA = 8;
-      for (let bas = 0; bas < kazaSatirlari.length; bas += PARCA) {
-        const parca = kazaSatirlari.slice(bas, bas + PARCA);
-        const ds = yeniSlayt();
-        const sayfa = kazaSatirlari.length > PARCA ? `  (${bas / PARCA + 1}/${Math.ceil(kazaSatirlari.length / PARCA)})` : '';
-        kartBasligi(ds, 'İSG PERFORMANSI', `${kazaIst.yil} Yılı Kayıp Günlü Kazaların Ayrıntıları${sayfa}`);
-        const tw = SW - 2 * M;
-        ds.addTable([
-          ['Tarih', 'Kazalı / Görev', 'Bölüm / Yer', 'Yaralanma', 'Kayıp Gün', 'Kök Neden / Önlem'].map(baslikHucre),
-          ...parca.map((k, i) => {
-            const o = { fill: { color: i % 2 ? R.bg : 'FFFFFF' }, color: R.baslik, valign: 'top' };
-            return [
-              { text: tarihSaat(k) || '-', options: o },
-              { text: [k.adSoyad, k.gorev].filter(Boolean).join('\n') || '-', options: o },
-              { text: [k.bolum || k.kazaBolumu, k.yer].filter(Boolean).join('\n') || '-', options: o },
-              { text: [k.yaralanma, k.uzuv].filter(Boolean).join('\n') || '-', options: o },
-              { text: String(k.kayipGun), options: Object.assign({}, o, { align: 'center', bold: true }) },
-              { text: [k.kokNeden, k.onlemler.length ? 'Önlem: ' + k.onlemler.join('; ') : ''].filter(Boolean).join('\n') || '-', options: o }
-            ];
-          })
-        ], { x: M, y: 1.35, w: tw, colW: [tw * 0.1, tw * 0.17, tw * 0.17, tw * 0.15, tw * 0.07, tw * 0.34], fontSize: 9, border: { type: 'solid', color: R.cizgi, pt: 0.75 }, autoPage: false });
-        ds.addNotes(parca.map(k => `${tarihSaat(k)} — ${k.adSoyad || '-'}: ${k.aciklama || '-'}`).join('\n\n'));
-      }
-
-      // Kullanıcı isteği: "kaza anlatımı yarım" — kartlarda anlatım kısaltılıyor;
-      // her kayıp günlü kaza için ayrı slaytta kazalı bilgileri (sol) ve TAM
-      // anlatım + kök neden + önlemler (sağ).
-      kazaSatirlari.forEach((k, i) => {
-        const ks = yeniSlayt();
-        kartBasligi(ks, `KAZA AYRINTISI  ·  ${i + 1} / ${kazaSatirlari.length}`, `${tarihSaat(k) || '-'}  •  ${k.tur}  •  ${k.kayipGun} gün kayıp`);
-        const solW2 = 4.3, sagX2 = M + solW2 + 0.3, sagW2 = SW - 2 * M - solW2 - 0.3;
-        const bilgi = [
-          ['Kazalı', k.adSoyad], ['Sicil No', k.sicilNo], ['Görev', k.gorev],
-          ['Yaş', k.yas != null && k.yas !== '' ? String(k.yas) : ''], ['İşe Giriş', gunAyYil(k.iseGiris)],
-          ['Bölümü', k.bolum], ['Kaza Bölümü', k.kazaBolumu && k.kazaBolumu !== k.bolum ? k.kazaBolumu : ''], ['Olay Yeri', k.yer],
-          ['Yaptığı İş', k.isTanimi], ['Yaralanma', [k.yaralanma, k.uzuv].filter(Boolean).join(' · ')],
-          ['Kayıp Gün', String(k.kayipGun)], ['Kayıt No', k.kayitNo]
-        ].filter(([, d]) => d);
-        ks.addTable(bilgi.map(([e, d], j) => [
-          { text: e, options: { bold: true, color: R.soluk, fill: { color: j % 2 ? R.bg : 'FFFFFF' } } },
-          { text: d, options: { color: R.baslik, fill: { color: j % 2 ? R.bg : 'FFFFFF' }, bold: e === 'Kazalı' } }
-        ]), { x: M, y: 1.35, w: solW2, colW: [1.35, solW2 - 1.35], fontSize: 10.5, border: { type: 'solid', color: R.cizgi, pt: 0.75 }, autoPage: false });
-
-        const anlatim = k.aciklama || 'Oluş şekli açıklaması girilmemiş.';
-        const parcalar = [
-          { text: 'KAZA ANLATIMI', options: { bold: true, fontSize: 11, color: R.birincil, breakLine: true } },
-          { text: anlatim, options: { italic: !k.aciklama, color: R.baslik, breakLine: true } },
-          ...(k.kokNeden ? [{ text: ' ', options: { breakLine: true } }, { text: 'KÖK NEDEN', options: { bold: true, fontSize: 11, color: R.birincil, breakLine: true } }, { text: k.kokNeden, options: { color: R.baslik, breakLine: true } }] : []),
-          ...(k.onlemler.length ? [{ text: ' ', options: { breakLine: true } }, { text: 'ALINAN / PLANLANAN ÖNLEMLER', options: { bold: true, fontSize: 11, color: R.birincil, breakLine: true } }, ...k.onlemler.map(o => ({ text: '• ' + o, options: { color: R.baslik, breakLine: true } }))] : [])
-        ];
-        const uzunluk = anlatim.length + (k.kokNeden || '').length + k.onlemler.join(' ').length;
-        ks.addShape(pptx.ShapeType.roundRect, { x: sagX2, y: 1.35, w: sagW2, h: 5.4, rectRadius: 0.08, fill: { color: 'FFFFFF' }, line: { color: R.cizgi, width: 1 } });
-        ks.addText(parcalar, { x: sagX2 + 0.25, y: 1.5, w: sagW2 - 0.5, h: 5.1, valign: 'top', fit: 'shrink', paraSpaceAfter: 2,
-          fontSize: uzunluk > 1400 ? 9.5 : uzunluk > 900 ? 11 : uzunluk > 500 ? 12.5 : 14 });
-        ks.addNotes([k.adSoyad, k.gorev, k.bolum].filter(Boolean).join(' — ') + '\n\n' + anlatim);
-      });
-    }
-  }
+  // Kullanıcı isteği (2026-12-10): "tekrarlayan slaytlar gereksiz, iş kazası bilgileri" —
+  // önceki kayıp gün dağılımı tablosu, en ağır 3 kaza kartı, kayıp günlü kaza ayrıntı
+  // tablosu ve kaza başına ayrıntı slaytları kaldırıldı; tüm kazalar aşağıdaki TEK
+  // "İş Kazaları" tablosunda, ayrıntılar (kazalı, kök neden, önlem) konuşmacı notlarında.
 
   // Kullanıcı isteği: iş kazası istatistikleri sunumda yasal dayanak bölümünden önce yer alsın (yıllık/aylık iş kazası istatistikleri,
   // kaza türleri, iş günü kaybı ve önceki yıllarla kıyaslama (ilk slaytlarda).
@@ -2290,29 +2161,45 @@ async function pptxOlustur() {
       }
     }
 
-    // 5) Tüm iş kazaları ve açıklamaları (kullanıcı isteği) — her slaytta 4 kaza.
-    const KAZA_SATIRI_SLAYT = 4;
+    // 3) Yıl içindeki TÜM iş kazaları tek tabloda (tarih sırasıyla) — kazalı, tür,
+    // yaralanma, kayıp gün ve kısa açıklama. Bu toplantının "Olaylar" bölümünde
+    // zaten anlatılan kazanın açıklaması tekrar edilmez. Tam anlatım, kök neden ve
+    // önlemler konuşmacı notlarında (soru gelirse sunan kişi görür).
+    const olaydaAnlatilan = new Set(olaylar.map(o => o.kaynakKazaId || (o.otomatik ? String(o.id || '').replace(/^oto-/, '') : '')).filter(Boolean));
+    const KAZA_SATIRI_SLAYT = 6;
     const kazaListesi = kdPptx.kazalarTumu;
+    const kisalt = (m, n) => (m.length > n ? m.slice(0, n - 1).trimEnd() + '…' : m);
     for (let bas = 0; bas < kazaListesi.length; bas += KAZA_SATIRI_SLAYT) {
       const grup = kazaListesi.slice(bas, bas + KAZA_SATIRI_SLAYT);
       const sl = yeniSlayt();
-      const sayfaNo = Math.floor(bas / KAZA_SATIRI_SLAYT) + 1, sayfaSayisi = Math.ceil(kazaListesi.length / KAZA_SATIRI_SLAYT);
-      kartBasligi(sl, 'İSG İSTATİSTİKLERİ', `${kdPptx.yil} Yılı İş Kazaları ve Açıklamaları  ·  ${sayfaNo} / ${sayfaSayisi}`);
+      const sayfaSayisi = Math.ceil(kazaListesi.length / KAZA_SATIRI_SLAYT);
+      const sayfa = sayfaSayisi > 1 ? `  ·  ${Math.floor(bas / KAZA_SATIRI_SLAYT) + 1} / ${sayfaSayisi}` : '';
+      kartBasligi(sl, 'İSG İSTATİSTİKLERİ', `${kdPptx.yil} Yılı İş Kazaları (Ocak–${kdPptx.sonAyAdi})${sayfa}`);
       const tabloW = SW - 2 * M;
       sl.addTable([
-        [baslikHucre('Tarih'), baslikHucre('Tür'), baslikHucre('Yer / Birim', 'left'), baslikHucre('Kayıp Gün'), baslikHucre('Açıklama', 'left')],
+        [baslikHucre('Tarih'), baslikHucre('Kazalı / Bölüm', 'left'), baslikHucre('Tür'), baslikHucre('Yaralanma', 'left'), baslikHucre('Kayıp Gün'), baslikHucre('Açıklama', 'left')],
         ...grup.map((k, i) => {
           const zemin = { fill: { color: i % 2 ? R.bg : 'FFFFFF' }, valign: 'top' };
-          const aciklama = k.aciklama ? (k.aciklama.length > 420 ? k.aciklama.slice(0, 417).trimEnd() + '...' : k.aciklama) : 'Açıklama girilmemiş.';
+          const olayda = k.id && olaydaAnlatilan.has(k.id);
+          const aciklama = olayda ? 'Ay içi olaylarda anlatıldı.' : (k.aciklama ? kisalt(k.aciklama, 170) : 'Açıklama girilmemiş.');
           return [
             { text: gunAyYil(k.tarih) || '-', options: Object.assign({ color: R.baslik, align: 'center' }, zemin) },
+            { text: [k.adSoyad, k.bolum || k.yer].filter(Boolean).join('\n') || '-', options: Object.assign({ color: R.baslik }, zemin) },
             { text: k.tur, options: Object.assign({ color: R.baslik, align: 'center' }, zemin) },
-            { text: k.yer || '-', options: Object.assign({ color: R.baslik }, zemin) },
+            { text: [k.yaralanma, k.uzuv].filter(Boolean).join(' · ') || '-', options: Object.assign({ color: R.baslik }, zemin) },
             { text: String(k.kayipGun), options: Object.assign({ color: R.birincil, bold: true, align: 'center' }, zemin) },
-            { text: aciklama, options: Object.assign({ color: R.baslik, italic: !k.aciklama }, zemin) }
+            { text: aciklama, options: Object.assign({ color: R.baslik, italic: !!olayda || !k.aciklama }, zemin) }
           ];
         })
-      ], { x: M, y: 1.4, w: tabloW, colW: [tabloW * 0.1, tabloW * 0.12, tabloW * 0.16, tabloW * 0.09, tabloW * 0.53], fontSize: 10.5, border: { type: 'solid', color: R.cizgi, pt: 0.75 }, autoPage: false });
+      ], { x: M, y: 1.35, w: tabloW, colW: [tabloW * 0.09, tabloW * 0.17, tabloW * 0.1, tabloW * 0.14, tabloW * 0.07, tabloW * 0.43], fontSize: 10, border: { type: 'solid', color: R.cizgi, pt: 0.75 }, autoPage: false });
+      sl.addNotes(grup.map(k => [
+        `${[gunAyYil(k.tarih), k.saat].filter(Boolean).join(' ')} — ${k.tur} — ${k.kayipGun} gün kayıp${k.kayitNo ? ' (' + k.kayitNo + ')' : ''}`,
+        `Kazalı: ${[k.adSoyad, k.gorev, k.bolum].filter(Boolean).join(', ') || '-'}`,
+        k.yer ? `Yer: ${k.yer}` : '',
+        `Oluş şekli: ${k.aciklama || '-'}`,
+        k.kokNeden ? `Kök neden: ${k.kokNeden}` : '',
+        k.onlemler && k.onlemler.length ? `Önlemler: ${k.onlemler.join('; ')}` : ''
+      ].filter(Boolean).join('\n')).join('\n\n'));
     }
   }
 
@@ -2344,8 +2231,31 @@ async function pptxOlustur() {
       ['Oy Sonucu', [k.oySonucu, kararOyDokumMetni(k) && `(${kararOyDokumMetni(k)})`].filter(Boolean).join('  ') || '-'],
       ['Kapanış / Kanıt', [k.kapanisTarihi, k.kanit].filter(Boolean).join(' / ') || '-']
     ];
-    metaTablosuEkle(sl, metaSatirlari, M, metinKutusuEkle(sl, _sunumMetni(k.ozet, k.kararMetni, 'Karar metni', sl), metinGenislik, metaSatirlari.length), metinGenislik);
+    const metaY = metinKutusuEkle(sl, _sunumMetni(k.ozet, k.kararMetni, 'Karar metni', sl), metinGenislik, metaSatirlari.length);
+    metaTablosuEkle(sl, metaSatirlari, M, metaY, metinGenislik);
     if (foto) kucukFotoEkle(sl, foto, 8.55, 1.35, 3.5);
+
+    // Kullanıcı isteği (2026-12-10): tekrarlayan slaytlar azalsın — konuşulanlar
+    // karar slaydına sığıyorsa aynı slayta (meta tablosunun altına) yazılır; ayrı
+    // "Konuşulanlar" slaydı yalnızca sığmadığında açılır.
+    const konusulanlarListe = _kurulKonusulanlar(k);
+    const konusulanParcalari = konusulanlar => konusulanlar.map(s => { const i = s.indexOf(': '); return [{ text: i > 0 ? s.slice(0, i + 2) : '', options: { bold: true } }, { text: i > 0 ? s.slice(i + 2) : s, options: { breakLine: true } }]; }).flat();
+    {
+      const altY = metaY + metaSatirlari.reduce((t, [, d]) => t + 0.36 * Math.max(1, Math.ceil(String(d).length / Math.floor((metinGenislik - 1.9) * 9))), 0) + 0.2;
+      const kalan = SH - 0.95 - altY;
+      const boyut = 11;
+      const satirKarakter = Math.floor((metinGenislik - 0.6) / (0.09 * boyut / 13.5));
+      const satirSayisi = konusulanlarListe.reduce((t, s) => t + Math.max(1, Math.ceil(s.length / satirKarakter)), 0) + 1;
+      const gerekli = satirSayisi * (boyut * 1.3 / 72) + 0.3;
+      if (!konusulanlarListe.length || gerekli <= kalan) {
+        if (konusulanlarListe.length) {
+          sl.addShape(pptx.ShapeType.roundRect, { x: M, y: altY, w: metinGenislik, h: gerekli, rectRadius: 0.06, fill: { color: 'FFFFFF' }, line: { color: R.cizgi, width: 1 } });
+          sl.addText([{ text: 'Konuşulanlar', options: { bold: true, color: R.birincil, breakLine: true } }, ...konusulanParcalari(konusulanlarListe)],
+            { x: M + 0.25, y: altY + 0.08, w: metinGenislik - 0.5, h: gerekli - 0.16, margin: 0, fontSize: boyut, color: R.baslik, valign: 'top', fit: 'shrink' });
+        }
+        return;
+      }
+    }
 
     const sl2 = yeniSlayt();
     kartBasligi(sl2, `${baslikOnEki}  ·  ${sira} / ${toplam}  ·  ${k.kararNo}`, 'Konuşulanlar');
@@ -2361,7 +2271,8 @@ async function pptxOlustur() {
   // slayt eklenir — kullanıcı isteği: "fotoğraflar slaytta olsun sonraki
   // slaytta büyük tam ekran olsun".
   const kararFotoTamEkranSlaytlariniEkle = (k) => {
-    _pdfKararFotograflari(k).forEach(f => fotoTamEkranSlaydiEkle(`${k.kararNo} — ${f.etiket}`, f.url));
+    const ilk = kararIlkFotografi(k);
+    _pdfKararFotograflari(k).forEach(f => { if (f.url !== ilk) fotoTamEkranSlaydiEkle(`${k.kararNo} — ${f.etiket}`, f.url); });
   };
 
   const kararSlaytlariniEkle = (baslikOnEki, liste) => {
@@ -2377,12 +2288,12 @@ async function pptxOlustur() {
 
   // Sıra: Olaylardan hemen sonra Çalışanların Görüş ve Önerileri (kullanıcı isteği).
   bolumAraSlaydi('GÖRÜŞ VE ÖNERİLER', 'Çalışanların değerlendirmesi');
-  tabloSlaydi('ÇALIŞANLARIN GÖRÜŞ VE ÖNERİLERİ', GORUS_TABLO_BASLIKLARI, _gorusSatirlari(toplanti.calisanTemsilcisiGorusleri), [1, 1]);
+  tabloSlaydi('ÇALIŞANLARIN GÖRÜŞ VE ÖNERİLERİ', GORUS_TABLO_BASLIKLARI, _gorusSatirlari(toplanti.calisanTemsilcisiGorusleri), [3.5, SW - 2 * M - 3.5]);
 
   // Bu toplantının maddeleri toplantıdan önce yazılır, henüz karar değildir
   // (kullanıcı isteği) — sunumda "Gündem Maddesi"; devredenler karar olarak kalır.
-  bolumAraSlaydi('YENİ GÜNDEM MADDELERİ', 'Bu toplantıda görüşülecek konular');
-  kararSlaytlariniEkle('GÜNDEM MADDESİ', yeni);
+  bolumAraSlaydi('KONUŞULAN KONULAR VE ALINAN KARARLAR', 'Bu toplantıda konuşulan konular ve alınan kararlar');
+  kararSlaytlariniEkle('KONU / KARAR', yeni);
   bolumAraSlaydi('DEVREDEN KARARLAR', 'Önceki toplantılardan devreden kararların takibi');
   kararSlaytlariniEkle('DEVREDEN KARAR', devreden);
 
@@ -2417,6 +2328,7 @@ async function pptxOlustur() {
     if (foto) kucukFotoEkle(sl, foto, 8.55, 1.35, 3.5);
   };
 
+  const kisaUygBaslik = m => { const s = String(m || '-').trim(); return s.length > 90 ? s.slice(0, 89).trimEnd() + '…' : s; };
   const uygunsuzlukSlaytlariniEkle = (baslikOnEki, liste) => {
     if (!liste.length) {
       tabloSlaydi(baslikOnEki, ['Bilgi'], [], []);
@@ -2424,8 +2336,9 @@ async function pptxOlustur() {
     }
     liste.forEach((k, i) => {
       uygunsuzlukSlaydi(baslikOnEki, k, i + 1, liste.length);
-      if (k.fotoOncesi) fotoTamEkranSlaydiEkle(`${k.konuBasligi} — Öncesi`, k.fotoOncesi);
-      if (k.fotoSonrasi) fotoTamEkranSlaydiEkle(`${k.konuBasligi} — Sonrası`, k.fotoSonrasi);
+      // Kart slaydındaki küçük fotoğraf (öncesi, yoksa sonrası) tekrar tam ekran verilmez.
+      const ozet = kisaUygBaslik(k.konuBasligi);
+      if (k.fotoSonrasi && k.fotoOncesi) fotoTamEkranSlaydiEkle(`${ozet} — Sonrası`, k.fotoSonrasi);
     });
   };
 

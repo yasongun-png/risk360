@@ -639,6 +639,9 @@ function _islemButonlariUret(k) {
     butonlar.push(`<button class="tablo-buton sil" data-reddet="${k.id}">Reddet</button>`);
   }
 
+  // Kullanıcı isteği (2026-12-10): uygunsuzluğu seçilen kurul toplantısına gündem maddesi / karar olarak ekle.
+  if (!UYG_CEVRE_MODU) butonlar.push(`<button class="tablo-buton" data-kurula-ekle="${k.id}" title="Bu uygunsuzluğu bir İSG kurul toplantısına konu / karar olarak ekle">🏛️ Kurula Ekle</button>`);
+
   // Risk Değerlendirmesi'ne aktarma (core/risk-aktar.js).
   if (!UYG_CEVRE_MODU) butonlar.push(riskeAktarButonHtml('uygunsuzluk', k.id));
   // İş Planım'a hatırlatma (core/plana-ekle.js).
@@ -966,6 +969,7 @@ function kayitlariCiz(aramaMetni) {
     const sebep = await metinIstemModali('Red sebebi:', '', '');
     if (sebep !== null) { uygunsuzlukReddet(btn.getAttribute('data-reddet'), '', sebep); kayitlariCiz(document.getElementById('aramaKutusu').value); }
   }));
+  govde.querySelectorAll('[data-kurula-ekle]').forEach(btn => btn.addEventListener('click', () => uygKurulaEkleAc(btn.getAttribute('data-kurula-ekle'))));
   govde.querySelectorAll('[data-konu-tasi]').forEach(btn => btn.addEventListener('click', () => {
     konuTasiModalAc(uygunsuzlukIdIleGetirRepo(btn.getAttribute('data-konu-tasi')));
   }));
@@ -1441,4 +1445,43 @@ function formGonderildi(e) {
   kayitModalKapat();
   kayitlariCiz(document.getElementById('aramaKutusu').value);
   if (onayaGonderildi) alert('Kapanış için yönetici onayı gerektiğinden kayıt "Onay Bekliyor" durumuna alındı. Satırdaki "Onayla" ile kapatılır, "Reddet" ile "Devam Ediyor"a döner.');
+}
+
+// Uygunsuzluğu bir kurul toplantısına ekleme: toplantı seçilir, kurul toplantı
+// sayfası ?uyg=<id> ile açılır ve orada bilgileri dolu karar penceresi gelir
+// (bkz. modules/kurul/toplanti-ui.js uygunsuzluguKararaAktar). Kayıt orada
+// "Kaydet" ile yapılır; bu sayfa hiçbir şey yazmaz.
+function uygKurulaEkleAc(uygId) {
+  const toplantilar = oku(tenantAnahtar('kurul_toplantilari'), []).slice()
+    .sort((a, b) => String(b.tarih || '').localeCompare(String(a.tarih || '')));
+  if (!toplantilar.length) { alert('Henüz kurul toplantısı yok. Önce Toplantı Yönetimi modülünde toplantı oluşturun.'); return; }
+  const kararlar = oku(tenantAnahtar('kurul_kararlari'), []);
+  let katman = document.getElementById('uygKurulKatman');
+  if (katman) katman.remove();
+  katman = document.createElement('div');
+  katman.className = 'modal-katman acik';
+  katman.id = 'uygKurulKatman';
+  const satirlar = toplantilar.slice(0, 40).map(t => {
+    const ekli = kararlar.find(k => k.toplantiId === t.id && k.kaynakOlayId === 'uyg-' + uygId);
+    return `<tr>
+      <td>${_usKacir(t.toplantiNo || '-')}</td>
+      <td style="white-space:nowrap;">${gunAyYil(t.tarih) || '-'}</td>
+      <td>${_usKacir(t.durum || '')}</td>
+      <td>${ekli ? `<span style="font-size:11px; color:#15803d; font-weight:600;">✓ Eklendi (${_usKacir(ekli.kararNo)})</span>` : `<button type="button" class="tablo-buton" data-toplanti-sec="${_usKacir(t.id)}">Seç</button>`}</td>
+    </tr>`;
+  }).join('');
+  katman.innerHTML = `
+    <div class="modal-kutu" style="max-width:560px;">
+      <h3>Kurul Toplantısına Ekle</h3>
+      <p style="font-size:13px; color:var(--metin-soluk); margin-top:-6px;">Toplantıyı seçin; toplantı sayfasında bu uygunsuzluğun bilgileriyle dolu karar penceresi açılır, metni düzenleyip kaydedersiniz.</p>
+      <div class="tablo-scroll" style="max-height:50vh; overflow:auto;">
+        <table class="veri-tablosu"><thead><tr><th>Toplantı</th><th>Tarih</th><th>Durum</th><th></th></tr></thead><tbody>${satirlar}</tbody></table>
+      </div>
+      <div class="modal-eylemler"><button type="button" class="ikincil" id="uygKurulKapat">Vazgeç</button></div>
+    </div>`;
+  document.body.appendChild(katman);
+  document.getElementById('uygKurulKapat').addEventListener('click', () => katman.remove());
+  katman.querySelectorAll('[data-toplanti-sec]').forEach(b => b.addEventListener('click', () => {
+    location.href = '../kurul/toplanti.html?id=' + encodeURIComponent(b.dataset.toplantiSec) + '&uyg=' + encodeURIComponent(uygId);
+  }));
 }

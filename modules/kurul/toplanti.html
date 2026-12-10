@@ -104,11 +104,12 @@
         <button type="button" class="ikincil" id="aksiyonPlaniWordBtn" title="Açık kararlar ve toplantı notlarıyla aksiyon planı (Word)">📋 Aksiyon Planı (Word)</button>
         <button type="button" class="ikincil" id="kararFormlariWordBtn" title="Bu toplantının ve devreden kararların her biri için ayrı sayfada karar formu (tek Word dosyası)">📄 Karar Formları (Word)</button>
         <button type="button" class="ikincil" id="aksiyonPlaniExcelBtn" title="Açık kararlar ve toplantı notlarıyla aksiyon planı (Excel)">📗 Aksiyon Planı (Excel)</button>
+        <button type="button" class="ikincil" id="uygunsuzluktanKararBtn" title="Uygunsuzluk modülündeki bir kaydı bu toplantıya gündem maddesi / karar olarak ekle">⚠️ Uygunsuzluktan Ekle</button>
         <button type="button" class="birincil" id="yeniKararBtn" style="width:auto;">+ Yeni Gündem Maddesi</button>
       </div>
     </div>
 
-    <h4 style="margin:16px 0 8px;">Bu Toplantının Kararları</h4>
+    <h4 style="margin:16px 0 8px;">Bu Toplantıda Konuşulan Konular ve Alınan Kararlar</h4>
     <div class="tablo-scroll">
       <table class="veri-tablosu">
         <thead>
@@ -583,14 +584,14 @@
   <script src="../../core/belge-yukle.js"></script>
   <script src="../egitim/model.js"></script>
   <script src="../../core/xlsx-bicimli.js?v=1"></script>
-  <script src="../../core/kaza-istatistik.js?v=5"></script>
+  <script src="../../core/kaza-istatistik.js?v=6"></script>
   <script src="model.js?v=20261113c"></script>
-  <script src="cikti.js?v=71"></script>
+  <script src="cikti.js?v=72"></script>
   <script src="karar-formu.js?v=3"></script>
   <script src="validation.js"></script>
   <script src="repository.js?v=2"></script>
   <script src="service.js?v=20261209f"></script>
-  <script src="toplanti-ui.js?v=20261113c"></script>
+  <script src="toplanti-ui.js?v=20261210a"></script>
   <script>
     const kullanici = girisGerekliModul('kurul');
 
@@ -610,6 +611,13 @@
           toplantilariPlanlaEsitle();
           toplantiDetaySayfasiniBaslat();
           const id = new URLSearchParams(window.location.search).get('id');
+          // Uygunsuzluk modülünden "Kurula Ekle" ile gelindiyse (?uyg=<id>) dolu karar penceresi açılır.
+          const uygId = new URLSearchParams(window.location.search).get('uyg');
+          if (uygId) {
+            history.replaceState(null, '', 'toplanti.html?id=' + encodeURIComponent(id));
+            const u = oku(tenantAnahtar('uygunsuzluk_kayitlari'), []).find(x => x.id === uygId);
+            if (u) uygunsuzluguKararaAktar(u); else alert('Uygunsuzluk kaydı bulunamadı.');
+          }
           document.getElementById('duzenleLinki').href = 'index.html?edit=' + id;
           document.getElementById('tutanakBtn').addEventListener('click', e => e.preventDefault());
         });
