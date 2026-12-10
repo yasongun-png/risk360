@@ -444,7 +444,9 @@ function kazaMudurlukDegerlendirmesi(yil, sonAy, sinirTarih) {
   let belirsizKaza = 0;
   kazalar.forEach(k => {
     const p = personelBul(k);
-    const g = grupAdi((p && p.bolum) || k.bolum);
+    // Kullanıcı: "bu yılki kazalarda vardiya amiri diye bölüm yok ki" — önce kaza
+    // kaydındaki Çalıştığı Bölüm; yalnız boşsa personel kaydındaki bölüm.
+    const g = grupAdi(k.bolum || (p && p.bolum));
     if (!g) { belirsizKaza++; return; }
     const s = grup(g);
     s.kaza++;
