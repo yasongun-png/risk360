@@ -1,4 +1,4 @@
-// Sağlık Birimi (Revir) — "📘 Nasıl Kullanılır" rehber içeriği (bkz. core/rehber.js).
+// Sağlık Takibi — "📘 Nasıl Kullanılır" rehber içeriği (bkz. core/rehber.js).
 // Rehber hiçbir kayıt yapmaz: yalnızca sekme değiştirir ve boş formları açıp
 // kapatır. Kaydet, Sil, toplu aşı kaydı, içe aktarma düğmelerine dokunmaz.
 
@@ -12,7 +12,7 @@
 
   rehberKaydet({
     modul: 'saglik',
-    baslik: 'Sağlık Birimi (Revir)',
+    baslik: 'Sağlık Takibi',
     konular: [
       {
         id: 'genel', ikon: '🧭',
@@ -20,8 +20,8 @@
         ozet: 'Muayene takibi, revir defteri, aşı takibi',
         adimlar: [
           {
-            baslik: 'Sağlık Birimi',
-            metin: `<p>İşyeri sağlık biriminin üç kaydı tek yerde: <b>işe giriş / periyodik muayeneler</b>, <b>revir (poliklinik) başvuruları</b> ve <b>grip başta olmak üzere aşılar</b>.</p>
+            baslik: 'Sağlık Takibi',
+            metin: `<p>Sağlık takibinin üç kaydı tek yerde: <b>işe giriş / periyodik muayeneler</b>, <b>revir (poliklinik) başvuruları</b> ve <b>grip başta olmak üzere aşılar</b>.</p>
               <p>Kişiler <b>Personel</b> modülünden seçilir. Listede olmayan biri (yüklenici çalışanı, ziyaretçi) için ad elle yazılabilir.</p>
               <p>🔒 Sağlık verisi KVKK'da <b>özel nitelikli kişisel veridir</b>. İK ve Bakım rolündeki kullanıcılar bu modüle giremez.</p>`
           },

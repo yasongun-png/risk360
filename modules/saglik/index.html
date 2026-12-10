@@ -10,7 +10,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="İSG Platform">
 <link rel="icon" href="../../assets/icons/favicon-32.png">
-<title>İSG Platform - Sağlık Birimi</title>
+<title>İSG Platform - Sağlık Takibi</title>
 <link rel="stylesheet" href="../../assets/style.css">
 <style>
   .sg-rozet { display:inline-block; padding:2px 8px; border-radius:10px; font-size:11.5px; font-weight:600; white-space:nowrap; }
@@ -42,7 +42,7 @@
 
   <div class="icerik">
     <a href="../../dashboard.html" class="geri-link">← Kontrol Paneline Dön</a>
-    <h2 style="margin-top:14px;">Sağlık Birimi (Revir)</h2>
+    <h2 style="margin-top:14px;">Sağlık Takibi</h2>
     <p style="color:#6b7280; font-size:13px; margin-top:-8px;" id="firmaEtiketi"></p>
     <div class="sg-kvkk">🔒 Bu modüldeki bilgiler <b>özel nitelikli kişisel veridir</b> (KVKK md. 6). Yalnızca yetkili kullanıcılar görür; Excel/çıktı paylaşırken dikkat edin.</div>
 
@@ -357,7 +357,7 @@
     if (kullanici) {
       // Sağlık verisi özel nitelikli kişisel veridir: İK ve Bakım rolleri giremez.
       if (['ik', 'bakim'].includes(kullanici.rol)) {
-        alert('Sağlık Birimi kayıtları özel nitelikli kişisel veri içerdiğinden bu modüle erişim yetkiniz yok.');
+        alert('Sağlık takibi kayıtları özel nitelikli kişisel veri içerdiğinden bu modüle erişim yetkiniz yok.');
         window.location.href = '../../dashboard.html';
       } else {
         document.getElementById('kullaniciEtiketi').textContent = '👤 ' + kullanici.adSoyad;
@@ -371,7 +371,7 @@
           window.location.href = '../../firma-sec.html';
         } else {
           bulutFirmaHazirOlduğunda(aktifFirma.slug, () => {
-            document.getElementById('firmaEtiketi').textContent = aktifFirma.ad + ' — işyeri sağlık birimi kayıtları';
+            document.getElementById('firmaEtiketi').textContent = aktifFirma.ad + ' — sağlık takibi kayıtları';
             saglikSayfasiniBaslat(aktifFirma, kullanici);
           });
         }
@@ -381,6 +381,6 @@
 <script>if ('serviceWorker' in navigator) { navigator.serviceWorker.register('../../sw.js'); }</script>
 <script src="../../core/dokumanlar.js?v=20261208a"></script>
 <script src="../../core/rehber.js?v=20261209c"></script>
-<script src="rehber-icerik.js?v=20261210a"></script>
+<script src="rehber-icerik.js?v=20261210b"></script>
 </body>
 </html>

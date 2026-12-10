@@ -1,4 +1,4 @@
-// Sağlık Birimi iş kuralları (doğrulama dahil).
+// Sağlık Takibi iş kuralları (doğrulama dahil).
 
 function _sgPersonelBilgisi(personelId) {
   const p = personelId && typeof personelIdIleGetirRepo === 'function' ? personelIdIleGetirRepo(personelId) : null;

@@ -1,4 +1,4 @@
-// Sağlık Birimi arayüzü: Muayene Takibi, Muayene Kayıtları, Revir, Aşı, Özet.
+// Sağlık Takibi arayüzü: Muayene Takibi, Muayene Kayıtları, Revir, Aşı, Özet.
 
 let _sgFirma = null;
 let _sgKullanici = null;

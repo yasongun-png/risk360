@@ -1,4 +1,4 @@
-// Sağlık Birimi depolama katmanı. Firma bazlı izole (tenantAnahtar).
+// Sağlık Takibi depolama katmanı. Firma bazlı izole (tenantAnahtar).
 
 function _sgListeOku(ad) { return oku(tenantAnahtar(ad), []); }
 function _sgListeYaz(ad, liste) { yaz(tenantAnahtar(ad), liste); }

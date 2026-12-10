@@ -1,4 +1,4 @@
-// Sağlık Birimi (Revir) veri modeli — kullanıcı isteği (2026-12-10): "revir
+// Sağlık Takibi veri modeli — kullanıcı isteği (2026-12-10): "revir
 // işyeri sağlık birimi için periyodik muayeneleri kaydedebileceğimiz, sağlık
 // takibi yapacağımız, grip aşısı takibi yapacağımız bir modül".
 //
