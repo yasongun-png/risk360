@@ -455,7 +455,7 @@ async function kazaRaporuWordOlustur(id) {
     ? [_okWordIkiliSatir(p.kisi, magdur, 'Görevi / Kıdemi', gorevKidem)]
     : (k.adSoyad || k.gorev ? [_okWordIkiliSatir(p.kisi, k.adSoyad, 'Görevi', k.gorev)] : []);
   const yaralanmaSatiri = (p.yaralanmaGoster || k.yaralanmaTuru || k.yaralananUzuv)
-    ? [_okWordIkiliSatir('Yaralanma Türü', k.yaralanmaTuru, 'Yaralanan Bölge', k.yaralananUzuv)] : [];
+    ? [_okWordIkiliSatir('Yaralanma Türü', k.yaralanmaTuru, 'Yaralanan Bölge', typeof kazaUzuvTurkce === 'function' ? kazaUzuvTurkce(k.yaralananUzuv) : k.yaralananUzuv)] : [];
   const kayipGunSatiri = (p.yaralanmaGoster || k.kayipGun || k.dartGun)
     ? [k.dartGun ? _okWordIkiliSatir('Kayıp Gün', k.kayipGun ?? '', 'Kısıtlı İş (DART) Gün', k.dartGun) : _okWordTekliSatir('Kayıp Gün', k.kayipGun ?? '')] : [];
   const tehlikeliMaddeSatiri = (k.tehlikeliMadde || k.tanikSayisi != null)

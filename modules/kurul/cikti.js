@@ -413,11 +413,11 @@ function _istKarsilastirmaSatirlari(kd) {
   const satir = (etiket, alan, ondalik) => [etiket, _istSayi(y2[alan], ondalik), _istSayi(y1[alan], ondalik), _istSayi(y0[alan], ondalik), _istDegisim(y0[alan], y1[alan])];
   return [
     satir('Toplam Olay Bildirimi', 'toplamOlay'),
-    satir('İş Kazası Sayısı (Kayıp Günlü + Kısıtlı İş + Tıbbi Tedavi)', 'kazaSayisi'),
+    satir('İş Kazası Sayısı (Kayıp Günlü + Kısıtlı İş + Tıbbi Tedavi + İlk Yardım)', 'kazaSayisi'),
     satir('   · Kayıp Günlü Kaza', 'lti'),
     satir('   · Kısıtlı İş / Görev Değişikliği', 'dart'),
     satir('   · Tıbbi Tedavi', 'tibbi'),
-    satir('İlk Yardım', 'ilkYardim'),
+    satir('   · İlk Yardım', 'ilkYardim'),
     satir('Tehlike Bildirimi', 'tehlikeBildirimi'),
     satir('Maddi Hasar', 'maddiHasar'),
     satir('Toplam İş Günü Kaybı', 'toplamKayipGun'),
@@ -520,7 +520,7 @@ function _yatayCubukGrafikCiz(baslik, kayitlar, renk) {
 function _uygunsuzlukDegerlendirmeVerisi(toplanti) {
   const ist = toplantiUygunsuzlukIstatistikleriHesapla(toplanti);
   if (!ist) return null;
-  const oran = ist.tamamlamaOrani == null ? '-' : '%' + ist.tamamlamaOrani.toFixed(1).replace('.', ',');
+  const oran = ist.tamamlamaOrani == null ? '-' : '%' + Math.round(ist.tamamlamaOrani);
   const grafik = _aylikGrupluGrafikCiz(`${ist.yil} Yılı Aylık Açılan / Kapatılan Uygunsuzluklar`, ist.aylik.map(a => a.ay), [
     { ad: 'Açılan', renk: '#dc2626', degerler: ist.aylik.map(a => a.acilan) },
     { ad: 'Kapatılan', renk: '#16a34a', degerler: ist.aylik.map(a => a.kapatilan) }
@@ -850,7 +850,7 @@ async function kurulRaporuWordOlustur() {
   const kazaIstatistikTablosu = kazaIst ? new docx.Table({
     width: { size: 100, type: docx.WidthType.PERCENTAGE },
     rows: [
-      ['İş Kazası Sayısı (Kayıp Günlü + Kısıtlı İş + Tıbbi Tedavi)', String(kazaIst.kazaSayisi)],
+      ['İş Kazası Sayısı (Kayıp Günlü + Kısıtlı İş + Tıbbi Tedavi + İlk Yardım)', String(kazaIst.kazaSayisi)],
       ['Toplam İş Günü Kaybı', String(kazaIst.toplamKayipGun)]
     ].map(([etiket, deger]) => new docx.TableRow({ cantSplit: true, children: [
       _wordHucre(new docx.Paragraph({ keepNext: true, children: [new docx.TextRun({ text: etiket, bold: true, size: KURUL_WORD_METIN_BOYUT })] }), { width: { size: 50, type: docx.WidthType.PERCENTAGE }, shading: _wordGolge }),
@@ -914,7 +914,7 @@ async function kurulRaporuWordOlustur() {
     if (!kd) return [];
     const [y2, y1, y0] = kd.yillar;
     const resim = (g) => new docx.Paragraph({ alignment: docx.AlignmentType.CENTER, spacing: { after: 160 }, children: [new docx.ImageRun({ data: g.veri, transformation: { width: g.genislik, height: g.yukseklik } })] });
-    const donemNotu = `Yıllar, toplantı dönemine uygun olarak aynı aralık (Ocak–${kd.sonAyAdi}) için karşılaştırılmıştır. İş kazası = kayıp günlü kaza + kısıtlı iş / görev değişikliği + tıbbi tedavi.`;
+    const donemNotu = `Yıllar, toplantı dönemine uygun olarak aynı aralık (Ocak–${kd.sonAyAdi}) için karşılaştırılmıştır. İş kazası = kayıp günlü kaza + kısıtlı iş / görev değişikliği + tıbbi tedavi + ilk yardım.`;
     const kazasiz = kd.kazasizGun == null ? 'Kayıtlı iş kazası bulunmamaktadır.' : `Son iş kazası: ${gunAyYil(kd.sonKazaTarihi)} — kazasız geçen gün: ${kd.kazasizGun}`;
     const yilEtiketleri = kd.besYil.map(y => String(y.yil));
     const grafikKaza = _yillikTrendGrafikCiz(`Yıllara Göre İş Kazası Sayısı (Ocak–${kd.sonAyAdi})`, yilEtiketleri, kd.besYil.map(y => y.kazaSayisi), '#1d4ed8', '#c7d2e5');
@@ -939,11 +939,9 @@ async function kurulRaporuWordOlustur() {
         kd.yaralanmaBelirtilmemis ? `${kd.yaralanmaBelirtilmemis} kazada yaralanma türü` : '',
         kd.uzuvBelirtilmemis ? `${kd.uzuvBelirtilmemis} kazada yaralanan uzuv` : ''
       ].filter(Boolean).join(', ') + ' girilmemiştir (grafiklere dahil değildir).', { italics: true })] : []),
-      ...(kd.bolumKarsilastirma && kd.bolumKarsilastirma.satirlar.length ? [
+      ...(kd.bolumKarsilastirma && kd.bolumKarsilastirma.yerler && kd.bolumKarsilastirma.yerler.length ? [
         P('Bölüm / Birim Dağılımı', { bold: true }),
-        table(['Bölüm / Birim', 'Kaza Olan', 'Kazalının Bölümü'], kd.bolumKarsilastirma.satirlar.map(b => [b.etiket, String(b.kazaYeri), String(b.calisan)])),
-        ...(kd.bolumKarsilastirma.baskaBolumde.length ? [P('Başka bölümde kaza geçiren çalışanlar: ' + kd.bolumKarsilastirma.baskaBolumde.map(c => `${c.calisanBolum} çalışanı → ${c.kazaBolum}${c.sayi > 1 ? ` (${c.sayi})` : ''}`).join('; ') + '.')] : []),
-        ...(kd.bolumKarsilastirma.calisanBelirtilmemis ? [P(`${kd.bolumKarsilastirma.calisanBelirtilmemis} kazada kazalının bölümü girilmemiştir.`, { italics: true })] : [])
+        table(['Kazanın Olduğu Bölüm', 'Adet', 'Kazalı Kimin Çalışanı'], kd.bolumKarsilastirma.yerler.map(b => [b.etiket, String(b.sayi), b.kazalilarMetni]))
       ] : kd.bolumler.length ? [
         P('Bölüm / Birim Dağılımı', { bold: true }),
         table(['Bölüm / Birim', 'Adet'], kd.bolumler.map(b => [b.etiket, String(b.sayi)]))
@@ -961,7 +959,7 @@ async function kurulRaporuWordOlustur() {
   const kararIstatistikElemanlari = (() => {
     const ki = toplantiKararIstatistikleriHesapla(toplanti);
     if (!ki) return [];
-    const oran = ki.oran == null ? '-' : '%' + ki.oran.toFixed(1).replace('.', ',');
+    const oran = ki.oran == null ? '-' : '%' + Math.round(ki.oran);
     return [
       H(`Karar Çalışma İstatistikleri (${ki.yil} Yılı)`),
       table(['Gösterge', 'Sayı'], [
@@ -1256,7 +1254,7 @@ async function konuBasliklariWordOlustur(notFormu = false) {
   const usIstKb = toplantiUygunsuzlukIstatistikleriHesapla(toplanti);
   if (usIstKb) {
     bolumBasligi('UYGUNSUZLUKLARIN DEĞERLENDİRMESİ');
-    const oranKb = usIstKb.tamamlamaOrani == null ? '-' : '%' + usIstKb.tamamlamaOrani.toFixed(1).replace('.', ',');
+    const oranKb = usIstKb.tamamlamaOrani == null ? '-' : '%' + Math.round(usIstKb.tamamlamaOrani);
     [
       `${usIstKb.yil} yılında açılan uygunsuzluk: ${usIstKb.acilan}`,
       `Kapatılan uygunsuzluk: ${usIstKb.kapatilan}`,
@@ -1941,7 +1939,7 @@ async function pptxOlustur() {
   if (kiPptx) {
     const sl = yeniSlayt();
     kartBasligi(sl, 'ÇALIŞMA İSTATİSTİKLERİ', `${kiPptx.yil} Yılı Karar İstatistikleri`);
-    const oranKi = kiPptx.oran == null ? '-' : '%' + kiPptx.oran.toFixed(1).replace('.', ',');
+    const oranKi = kiPptx.oran == null ? '-' : '%' + Math.round(kiPptx.oran);
     const kutularKi = [
       { etiket: `${kiPptx.yil} Yılında Alınan Karar`, deger: String(kiPptx.alinan), renk: R.birincil },
       { etiket: 'Tamamlanan', deger: String(kiPptx.tamamlanan), renk: '15803D' },
@@ -2019,7 +2017,7 @@ async function pptxOlustur() {
   // Kaza mı değil mi ve kazazede/bölüm, bağlı Olay/Kaza kaydından (varsa) okunur;
   // elle girilen olaylarda tür metni ve formdaki Kazazede alanı kullanılır.
   const _kazaKayitlari = oku(tenantAnahtar('olay_kaza_kayitlari'), []);
-  const _KAZA_OLAY_TIPLERI = ['Kayıp Gün (LTI)', 'Kısıtlı İş / Transfer (DART)', 'Tıbbi Tedavi', 'Ölüm'];
+  const _KAZA_OLAY_TIPLERI = ['Kayıp Gün (LTI)', 'Kısıtlı İş / Transfer (DART)', 'Tıbbi Tedavi', 'İlk Yardım', 'Ölüm'];
   const olayBasligi = o => {
     const kazaId = o.kaynakKazaId || (o.otomatik ? String(o.id || '').replace(/^oto-/, '') : '');
     const kaynak = kazaId ? _kazaKayitlari.find(k => k.id === kazaId) : null;
@@ -2194,26 +2192,18 @@ async function pptxOlustur() {
       // Kullanıcı isteği (2026-12-10): kazanın olduğu bölümün yanında kazalının
       // hangi bölümün çalışanı olduğu da görünsün.
       const bk = kdPptx.bolumKarsilastirma;
-      if (bk && bk.satirlar.length) {
-        const satirlar = bk.satirlar.slice(0, 11);
-        const hucre = (t, i, ek) => ({ text: t, options: Object.assign({ color: R.baslik, fill: { color: i % 2 ? R.bg : 'FFFFFF' } }, ek || {}) });
-        const sayiHucre = (n, i) => hucre(n ? String(n) : '–', i, { color: n ? R.birincil : R.soluk, bold: !!n, align: 'center' });
-        const rowH = satirlar.length > 8 ? 0.3 : 0.34;
+      // Kullanıcı (2026-12-10): "tablo tutarsız — limandaki kaza iş makinaları
+      // çalışanı yaptı mesela". Satır = kazanın olduğu bölüm; yanında oradaki
+      // kazalıların kendi bölümü ("Kendi çalışanı" / "X çalışanı").
+      if (bk && bk.yerler && bk.yerler.length) {
+        const satirlar = bk.yerler.slice(0, 11);
+        const hucre = (t, i, ek) => ({ text: t, options: Object.assign({ color: R.baslik, fill: { color: i % 2 ? R.bg : 'FFFFFF' }, valign: 'middle' }, ek || {}) });
+        const kazaliHucre = (b, i) => ({ text: b.kazalilar.flatMap((x, j) => [{ text: b.kazalilar.length > 1 ? `${x.etiket} (${x.sayi})` : x.etiket, options: { color: x.kendi ? R.soluk : x.bos ? R.soluk : 'B45309', bold: !x.kendi && !x.bos, italic: x.bos, breakLine: j < b.kazalilar.length - 1 } }]), options: { fill: { color: i % 2 ? R.bg : 'FFFFFF' }, valign: 'middle' } });
+        const fs = satirlar.length > 8 ? 9.5 : 10.5;
         sl.addTable([
-          [baslikHucre('Bölüm / Birim', 'left'), baslikHucre('Kaza Olan'), baslikHucre('Kazalının Bölümü')],
-          ...satirlar.map((b, i) => [hucre(b.etiket, i), sayiHucre(b.kazaYeri, i), sayiHucre(b.calisan, i)])
-        ], { x: xBolum, y: 1.75, w: kolonW, colW: [kolonW * 0.5, kolonW * 0.22, kolonW * 0.28], fontSize: satirlar.length > 8 ? 9.5 : 10.5, rowH, border: { type: 'solid', color: R.cizgi, pt: 0.75 }, autoPage: false });
-        const notlar = [];
-        if (bk.baskaBolumde.length) {
-          const toplam = bk.baskaBolumde.reduce((t, c) => t + c.sayi, 0);
-          notlar.push({ text: `Başka bölümde kaza geçiren çalışan: ${toplam}`, options: { bold: true, color: R.baslik, breakLine: true } });
-          bk.baskaBolumde.slice(0, 5).forEach(c => notlar.push({ text: `${c.calisanBolum} çalışanı → ${c.kazaBolum}${c.sayi > 1 ? ` (${c.sayi})` : ''}`, options: { color: R.baslik, breakLine: true } }));
-        }
-        if (bk.calisanBelirtilmemis) notlar.push({ text: `${bk.calisanBelirtilmemis} kazada kazalının bölümü girilmemiş.`, options: { italic: true, color: R.soluk } });
-        if (notlar.length) {
-          const yNot = 1.75 + (satirlar.length + 1) * rowH + 0.15;
-          sl.addText(notlar, { x: xBolum, y: yNot, w: kolonW, h: Math.max(0.4, 6.9 - yNot), fontSize: 10, valign: 'top', margin: 0, fit: 'shrink' });
-        }
+          [baslikHucre('Kazanın Olduğu Bölüm', 'left'), baslikHucre('Adet'), baslikHucre('Kazalı Kimin Çalışanı', 'left')],
+          ...satirlar.map((b, i) => [hucre(b.etiket, i), hucre(String(b.sayi), i, { color: R.birincil, bold: true, align: 'center' }), kazaliHucre(b, i)])
+        ], { x: xBolum, y: 1.75, w: kolonW, colW: [kolonW * 0.42, kolonW * 0.14, kolonW * 0.44], fontSize: fs, rowH: satirlar.length > 8 ? 0.3 : 0.34, border: { type: 'solid', color: R.cizgi, pt: 0.75 }, autoPage: false });
       } else if (kdPptx.bolumler.length) {
         sl.addTable([
           [baslikHucre('Bölüm / Birim', 'left'), baslikHucre('Adet')],
@@ -2423,7 +2413,7 @@ async function pptxOlustur() {
   if (usIstPptx) {
     const sl = yeniSlayt();
     kartBasligi(sl, 'UYGUNSUZLUKLAR', `${usIstPptx.yil} Yılı Uygunsuzlukların Değerlendirmesi`);
-    const oranPptx = usIstPptx.tamamlamaOrani == null ? '-' : '%' + usIstPptx.tamamlamaOrani.toFixed(1).replace('.', ',');
+    const oranPptx = usIstPptx.tamamlamaOrani == null ? '-' : '%' + Math.round(usIstPptx.tamamlamaOrani);
     const kutularUs = [
       { etiket: `${usIstPptx.yil} Yılında Açılan`, deger: String(usIstPptx.acilan) },
       { etiket: 'Kapatılan Uygunsuzluklar', deger: String(usIstPptx.kapatilan) },

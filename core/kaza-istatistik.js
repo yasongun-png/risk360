@@ -68,10 +68,40 @@ function kazaBolumOneriListesi(yazimlar) {
 }
 
 // Kullanıcı isteği: raporlarda İngilizce ifade (LTI, DART) görünmesin — olay tipinin Türkçe gösterimi.
+// Kullanıcı bildirdi (2026-12-10): "knee İngilizce olmuş, Türkçe olsun" — bazı
+// kayıtlarda yaralanan uzuv vücut haritası kodu olarak gelmiş ("front|right|knee").
+// Bu biçim Türkçe'ye çevrilir: "Diz (sağ, ön)". Normal Türkçe metin aynen döner.
+const _UZUV_SOZLUK = {
+  head: 'Baş', skull: 'Kafa', face: 'Yüz', forehead: 'Alın', eye: 'Göz', eyes: 'Göz', ear: 'Kulak', nose: 'Burun', mouth: 'Ağız', lip: 'Dudak', teeth: 'Diş', tooth: 'Diş', jaw: 'Çene', chin: 'Çene', cheek: 'Elmacık bölgesi',
+  neck: 'Boyun', throat: 'Boğaz', shoulder: 'Omuz', arm: 'Kol', upperarm: 'Üst kol', 'upper_arm': 'Üst kol', elbow: 'Dirsek', forearm: 'Ön kol', wrist: 'El bileği', hand: 'El', palm: 'Avuç içi',
+  finger: 'Parmak', fingers: 'Parmaklar', thumb: 'Başparmak', chest: 'Göğüs', breast: 'Göğüs', abdomen: 'Karın', stomach: 'Karın', back: 'Sırt', upperback: 'Sırt', lowerback: 'Bel', 'lower_back': 'Bel', waist: 'Bel', spine: 'Omurga',
+  hip: 'Kalça', pelvis: 'Leğen kemiği', groin: 'Kasık', buttock: 'Kalça', thigh: 'Uyluk', leg: 'Bacak', upperleg: 'Üst bacak', lowerleg: 'Alt bacak', knee: 'Diz', shin: 'Kaval kemiği', calf: 'Baldır',
+  ankle: 'Ayak bileği', foot: 'Ayak', feet: 'Ayak', heel: 'Topuk', toe: 'Ayak parmağı', toes: 'Ayak parmakları', skin: 'Cilt', lung: 'Akciğer', lungs: 'Akciğer', body: 'Vücut', whole: 'Tüm vücut'
+};
+const _UZUV_YON = { right: 'sağ', left: 'sol', front: 'ön', back: 'arka', rear: 'arka', anterior: 'ön', posterior: 'arka', both: 'her iki' };
+function kazaUzuvTurkce(deger) {
+  const s = String(deger || '').trim();
+  if (!s || !/[|]|^[a-z_ ]+$/i.test(s) || /[çğıöşüÇĞİÖŞÜ]/.test(s)) return s;
+  const parcalar = s.split(/[|,;/]+/).map(p => p.trim().toLowerCase().replace(/\s+/g, '')).filter(Boolean);
+  if (!parcalar.length) return s;
+  // Son parça uzuv, öncekiler yön; "back" tek başına/sonda ise uzuv (sırt), başta ise yön (arka).
+  const uzuvKod = parcalar[parcalar.length - 1];
+  const uzuv = _UZUV_SOZLUK[uzuvKod];
+  if (!uzuv) return s;
+  const yonler = parcalar.slice(0, -1).map(p => _UZUV_YON[p] || _UZUV_SOZLUK[p] || p);
+  const sirali = yonler.filter(y => y === 'sağ' || y === 'sol' || y === 'her iki').concat(yonler.filter(y => !(y === 'sağ' || y === 'sol' || y === 'her iki')));
+  return sirali.length ? `${uzuv} (${sirali.join(', ')})` : uzuv;
+}
+
+// Kullanıcı isteği (2026-12-10): "tıbbi tedavi yazıyor veya ilk yardım ama iş
+// kazası ise mutlaka iş kazası yazmalı" — yaralanmalı tiplerin hepsi (Olay/Kaza
+// modülündeki "İş Kazası" grubu) "İş Kazası — <alt tür>" olarak gösterilir.
 function kazaTipiGorunen(tip) {
   const t = String(tip || '');
-  if (t === 'Kayıp Gün (LTI)') return 'Kayıp Günlü Kaza';
-  if (t === 'Kısıtlı İş / Transfer (DART)') return 'Kısıtlı İş / Görev Değişikliği';
+  if (t === 'Kayıp Gün (LTI)') return 'İş Kazası — Kayıp Günlü';
+  if (t === 'Kısıtlı İş / Transfer (DART)') return 'İş Kazası — Kısıtlı İş / Görev Değişikliği';
+  if (t === 'Tıbbi Tedavi') return 'İş Kazası — Tıbbi Tedavi';
+  if (t === 'İlk Yardım') return 'İş Kazası — İlk Yardım';
   if (t === 'Ölüm') return 'İş Kazası';
   return t || '-';
 }
@@ -93,7 +123,9 @@ function kazaKayipGunluMu(k) {
 function kazaIstatistikleriHesapla(yil, sonAy, sinirTarih) {
   if (!yil) return null;
   const AY_ADLARI = ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'];
-  const KAZA_TIPLERI = ['Kayıp Gün (LTI)', 'Kısıtlı İş / Transfer (DART)', 'Tıbbi Tedavi', 'Ölüm'];
+  // Kullanıcı (2026-12-10): "iş kazaları 13 adet aslında olay kaza modülünde, burada niye 12" —
+  // İlk Yardım da iş kazasıdır; Olay/Kaza modülündeki İş Kazaları sekmesiyle aynı küme.
+  const KAZA_TIPLERI = ['Kayıp Gün (LTI)', 'Kısıtlı İş / Transfer (DART)', 'Tıbbi Tedavi', 'İlk Yardım', 'Ölüm'];
   const tumKayitlar = oku(tenantAnahtar('olay_kaza_kayitlari'), []);
   const ayarlar = oku(tenantAnahtar('olay_kaza_ayarlari'), {});
 
@@ -204,6 +236,10 @@ function kazaIstatistikleriHesapla(yil, sonAy, sinirTarih) {
       return anahtar;
     };
     const ciftler = new Map();
+    // Kullanıcı (2026-12-10): "yandaki tablo tutarsız — limandaki kaza iş
+    // makinaları çalışanı yaptı mesela" — satır = kazanın olduğu bölüm, yanında
+    // o bölümdeki kazalıların kendi bölümleri (yerKazalilari).
+    const yerKazalilari = new Map();
     let calisanBelirtilmemis = 0;
     kayitlar.forEach(k => {
       const yer = bolumAdi(k);
@@ -212,6 +248,12 @@ function kazaIstatistikleriHesapla(yil, sonAy, sinirTarih) {
       const a2 = ekle(calisan, 'calisan');
       if (!a2) calisanBelirtilmemis++;
       if (a1 && a2 && a1 !== a2) ciftler.set(a2 + '|' + a1, (ciftler.get(a2 + '|' + a1) || 0) + 1);
+      if (a1) {
+        const m = yerKazalilari.get(a1) || new Map();
+        const anahtar = a2 || '';
+        m.set(anahtar, (m.get(anahtar) || 0) + 1);
+        yerKazalilari.set(a1, m);
+      }
     });
     const etiket = anahtar => {
       const g = gruplar.get(anahtar);
@@ -224,7 +266,14 @@ function kazaIstatistikleriHesapla(yil, sonAy, sinirTarih) {
       const [cal, yer] = c.split('|');
       return { calisanBolum: etiket(cal), kazaBolum: etiket(yer), sayi };
     }).sort((a, b) => b.sayi - a.sayi);
-    return { satirlar, baskaBolumde, calisanBelirtilmemis };
+    const yerler = Array.from(yerKazalilari.entries()).map(([a1, m]) => {
+      const kazalilar = Array.from(m.entries())
+        .map(([a2, sayi]) => ({ etiket: !a2 ? 'Bölümü girilmemiş' : a2 === a1 ? 'Kendi çalışanı' : etiket(a2) + ' çalışanı', sayi, kendi: a2 === a1, bos: !a2 }))
+        .sort((x, y) => (y.kendi - x.kendi) || (x.bos - y.bos) || y.sayi - x.sayi);
+      const sayi = kazalilar.reduce((t, x) => t + x.sayi, 0);
+      return { etiket: etiket(a1), sayi, kazalilar, kazalilarMetni: kazalilar.map(x => kazalilar.length > 1 ? `${x.etiket} (${x.sayi})` : x.etiket).join(', ') };
+    }).sort((x, y) => y.sayi - x.sayi || x.etiket.localeCompare(y.etiket, 'tr'));
+    return { satirlar, yerler, baskaBolumde, calisanBelirtilmemis };
   };
 
   // Kullanıcı isteği: tüm kazaların açıklaması da olsun — bu yılın (Ocak–sonAy) TÜM iş kazaları,
@@ -247,7 +296,7 @@ function kazaIstatistikleriHesapla(yil, sonAy, sinirTarih) {
       gorev: k.gorev || '',
       bolum: k.bolum || k.kazaBolumu || '',
       yaralanma: k.yaralanmaTuru || '',
-      uzuv: k.yaralananUzuv || '',
+      uzuv: kazaUzuvTurkce(k.yaralananUzuv) || '',
       kokNeden: k.analizNeden || '',
       onlemler: (k.aksiyonlar || []).map(a => a.duzelticiFaaliyet || a.baslik).filter(Boolean)
     }));
@@ -274,7 +323,7 @@ function kazaIstatistikleriHesapla(yil, sonAy, sinirTarih) {
     // fazla" — dağılımlar ilk yardım / maddi hasar / tehlike bildirimi kayıtlarını
     // da sayıyordu; artık yalnızca iş kazaları (İş Kazası Sayısı ile aynı küme).
     yaralanmaTurleri: dagilim(k => (/ölüm/i.test(k.yaralanmaTuru || '') ? '' : k.yaralanmaTuru), bu.kayitlar.filter(kazaMi), 100),
-    yaralananUzuvlar: dagilim(k => k.yaralananUzuv, bu.kayitlar.filter(kazaMi), 100),
+    yaralananUzuvlar: dagilim(k => kazaUzuvTurkce(k.yaralananUzuv),bu.kayitlar.filter(kazaMi), 100),
     yaralanmaBelirtilmemis: bu.kayitlar.filter(k => kazaMi(k) && !String(k.yaralanmaTuru || '').trim()).length,
     uzuvBelirtilmemis: bu.kayitlar.filter(k => kazaMi(k) && !String(k.yaralananUzuv || '').trim()).length,
     bolumler: bolumDagilimi(bu.kayitlar.filter(kazaMi), 12),

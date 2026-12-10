@@ -124,7 +124,7 @@ function toplantiDetaySayfasiniBaslat() {
     const ist = toplantiUygunsuzlukIstatistikleriHesapla(toplanti);
     const kutu = document.getElementById('uygunsuzlukDegerlendirmeKutusu');
     if (!ist) { kutu.innerHTML = '<div class="bos-durum gorunur">Toplantı tarihi/dönemi olmadığından hesaplanamadı.</div>'; return; }
-    const oran = ist.tamamlamaOrani == null ? '-' : '%' + ist.tamamlamaOrani.toFixed(1).replace('.', ',');
+    const oran = ist.tamamlamaOrani == null ? '-' : '%' + Math.round(ist.tamamlamaOrani);
     const kart = (etiket, deger) => `<div class="istatistik-kutu"><span>${etiket}</span><b style="font-size:20px;">${deger}</b></div>`;
     kutu.innerHTML = `<div class="istatistik-grid" style="grid-template-columns: repeat(4, minmax(140px,1fr));">
       ${kart(ist.yil + ' Yılında Açılan', ist.acilan)}${kart('Kapatılan Uygunsuzluklar', ist.kapatilan)}${kart('Hâlen Açık', ist.acik)}${kart('Tamamlama Oranı', oran)}
@@ -612,7 +612,7 @@ function kararIstatistikleriniCiz() {
   if (!kutu) return;
   const ist = toplantiKararIstatistikleriHesapla(toplantiIdIleGetirRepo(_toplantiId));
   if (!ist) { kutu.innerHTML = '<div class="bos-durum gorunur">Toplantı tarihi/dönemi olmadığından hesaplanamadı.</div>'; return; }
-  const oran = ist.oran == null ? '-' : '%' + ist.oran.toFixed(1).replace('.', ',');
+  const oran = ist.oran == null ? '-' : '%' + Math.round(ist.oran);
   const kart = (etiket, deger) => `<div class="istatistik-kutu"><span>${etiket}</span><b style="font-size:20px;">${deger}</b></div>`;
   const satirlar = ist.toplantilar.map(t => `<tr><td>${_ktKacir(t.toplantiNo)}</td><td>${t.alinan}</td><td>${t.tamamlanan}</td><td>${t.acik}</td></tr>`).join('');
   kutu.innerHTML = `<div class="istatistik-grid" style="grid-template-columns: repeat(5, minmax(120px,1fr));">

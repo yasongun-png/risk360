@@ -1187,7 +1187,7 @@ function kazaIstatistikleriniCiz() {
   const kazasiz = kd.kazasizGun == null ? 'Kayıtlı iş kazası bulunmamaktadır.' : `Son iş kazası: ${gunAyYil(kd.sonKazaTarihi)} — kazasız geçen gün: ${kd.kazasizGun}`;
 
   kutu.innerHTML = `
-    <p style="font-size:12px; color:var(--metin-soluk); margin:4px 0 10px;">Yıllar aynı aralık (Ocak–${kd.sonAyAdi}) için karşılaştırılmıştır. İş kazası = kayıp günlü kaza + kısıtlı iş / görev değişikliği + tıbbi tedavi. Bölümler standart bölüm listesine göre gruplanır (🏷️ Bölümleri Standartlaştır).</p>
+    <p style="font-size:12px; color:var(--metin-soluk); margin:4px 0 10px;">Yıllar aynı aralık (Ocak–${kd.sonAyAdi}) için karşılaştırılmıştır. İş kazası = kayıp günlü kaza + kısıtlı iş / görev değişikliği + tıbbi tedavi + ilk yardım. Bölümler standart bölüm listesine göre gruplanır (🏷️ Bölümleri Standartlaştır).</p>
     ${tablo(['Gösterge', ...yilEtiketleri], [
       ['İş Kazası Sayısı', ...kd.besYil.map(y => String(y.kazaSayisi))],
       ['Kayıp Günlü Kaza', ...kd.besYil.map(y => String(y.lti))],
@@ -1197,9 +1197,8 @@ function kazaIstatistikleriniCiz() {
     ${resim(trend)}
     ${resim(pasta)}
     <h4 style="margin:6px 0 8px;">Bölüm / Birim Dağılımı</h4>
-    ${kd.bolumKarsilastirma && kd.bolumKarsilastirma.satirlar.length
-      ? tablo(['Bölüm / Birim', 'Kaza Olan', 'Kazalının Bölümü'], kd.bolumKarsilastirma.satirlar.map(b => [b.etiket, String(b.kazaYeri), String(b.calisan)]))
-        + (kd.bolumKarsilastirma.baskaBolumde.length ? `<p style="font-size:13px; margin:0 0 12px;"><b>Başka bölümde kaza geçiren çalışanlar:</b> ${_okKacir(kd.bolumKarsilastirma.baskaBolumde.map(c => `${c.calisanBolum} çalışanı → ${c.kazaBolum}${c.sayi > 1 ? ` (${c.sayi})` : ''}`).join('; '))}</p>` : '')
+    ${kd.bolumKarsilastirma && kd.bolumKarsilastirma.yerler && kd.bolumKarsilastirma.yerler.length
+      ? tablo(['Kazanın Olduğu Bölüm', 'Adet', 'Kazalı Kimin Çalışanı'], kd.bolumKarsilastirma.yerler.map(b => [b.etiket, String(b.sayi), b.kazalilarMetni]))
       : kd.bolumler.length ? tablo(['Bölüm / Birim', 'Adet'], kd.bolumler.map(b => [b.etiket, String(b.sayi)])) : '<div class="bos-durum gorunur">Kayıt yok.</div>'}
     <h4 style="margin:6px 0 8px;">${kd.yil} Yılı İş Kazaları ve Açıklamaları (Ocak–${kd.sonAyAdi})</h4>
     ${kd.kazalarTumu.length

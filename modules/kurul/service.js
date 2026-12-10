@@ -804,10 +804,11 @@ function toplantiKazaIstatistikleriHesapla(toplanti) {
   const dart = sayac('Kısıtlı İş / Transfer (DART)');
   const tibbi = sayac('Tıbbi Tedavi');
   const olum = sayac('Ölüm');
-  const kazaSayisi = sayac('Kayıp Gün (LTI)') + dart + tibbi + olum;
+  // İlk Yardım da iş kazası sayılır (Olay/Kaza modülündeki İş Kazaları ile aynı küme).
+  const kazaSayisi = sayac('Kayıp Gün (LTI)') + dart + tibbi + sayac('İlk Yardım') + olum;
   // Kayıp günlü kaza = tipi LTI YA DA kayıp günü > 0 olan kaza (bkz. core/kaza-istatistik.js
   // kazaKayipGunluMu) — kullanıcı bildirdi: kayıp günlü kaza sayısı gün kaybıyla çelişiyordu.
-  const KAZA_TIPLERI = ['Kayıp Gün (LTI)', 'Kısıtlı İş / Transfer (DART)', 'Tıbbi Tedavi', 'Ölüm'];
+  const KAZA_TIPLERI = ['Kayıp Gün (LTI)', 'Kısıtlı İş / Transfer (DART)', 'Tıbbi Tedavi', 'İlk Yardım', 'Ölüm'];
   const lti = kayitlar.filter(k => KAZA_TIPLERI.includes(k.olayTipi) && k.olayTipi !== 'Ölüm' && (k.olayTipi === 'Kayıp Gün (LTI)' || Number(k.kayipGun) > 0)).length;
   const toplamKayipGun = kayitlar.reduce((t, k) => t + (Number(k.kayipGun) || 0), 0);
 
@@ -833,10 +834,10 @@ function toplantiKazaIstatistikleriHesapla(toplanti) {
     const ayNo = String(i + 1).padStart(2, '0');
     const ayKayitlari = kayitlar.filter(k => String(k.kazaTarihi || '').slice(5, 7) === ayNo);
     // Aylık kaza sayısı, yıllık "İş Kazası Sayısı" ile AYNI kurala uyar: sadece
-    // LTI + DART + Tıbbi Tedavi + Ölüm (ramak kala/ilk yardım vb. olaylar kaza
-    // sayılmaz) — aksi halde grafik, kaza olmayan aylarda da değer gösteriyordu.
+    // LTI + DART + Tıbbi Tedavi + İlk Yardım + Ölüm (ramak kala/tehlike bildirimi
+    // vb. olaylar kaza sayılmaz) — aksi halde grafik, kaza olmayan aylarda da değer gösteriyordu.
     const ayKazalari = ayKayitlari.filter(k =>
-      ['Kayıp Gün (LTI)', 'Kısıtlı İş / Transfer (DART)', 'Tıbbi Tedavi', 'Ölüm'].includes(k.olayTipi));
+      ['Kayıp Gün (LTI)', 'Kısıtlı İş / Transfer (DART)', 'Tıbbi Tedavi', 'İlk Yardım', 'Ölüm'].includes(k.olayTipi));
     return {
       ay: ad,
       kazaSayisi: ayKazalari.length,
@@ -876,7 +877,7 @@ function toplantiKazaIstatistikleriHesapla(toplanti) {
       kazaBolumu: k.kazaBolumu || '',
       isTanimi: k.isTanimi || '',
       yaralanma: k.yaralanmaTuru || '',
-      uzuv: k.yaralananUzuv || '',
+      uzuv: (typeof kazaUzuvTurkce === 'function' ? kazaUzuvTurkce(k.yaralananUzuv) : k.yaralananUzuv) || '',
       kokNeden: k.analizNeden || '',
       onlemler: (k.aksiyonlar || []).map(a => a.duzelticiFaaliyet || a.baslik).filter(Boolean)
     }));
