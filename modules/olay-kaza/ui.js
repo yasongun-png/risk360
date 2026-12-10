@@ -619,14 +619,18 @@ function _mudurlukEslesmeleriniCiz() {
   const elleA = new Map(Object.keys(elle).map(b => [kazaBolumAnahtari(b), elle[b]]));
   const otomatik = kazaMudurlukBulucu();
   const bolumler = Array.from(adlar.values()).sort((a, b) => a.localeCompare(b, 'tr'));
-  // Yazılabilir alan + öneri listesi: müdürlük Firma Yönetimi listesinde yoksa da
-  // yazılabilir (ör. "Yardımcı İşletmeler"). Daha önce yazılanlar da öneriye girer.
-  const oneriler = Array.from(new Set(mudurlukler.concat(Object.values(elle).filter(Boolean)))).sort((a, b) => a.localeCompare(b, 'tr'));
-  govde.innerHTML = bolumler.length ? `<datalist id="mudurlukOneriListesi">${oneriler.map(m => `<option value="${_okKacir(m)}">`).join('')}</datalist>` + bolumler.map(b => {
+  // Kullanıcı: "firma yönetimi altında bölümler var, müdürlükler bunlar" —
+  // seçenekler yalnızca Firma Yönetimi > Bölümler listesi (+ Risk'te tesise seçilmiş
+  // müdürlükler); listede olmayan eski bir kayıt varsa o da seçenek olarak kalır.
+  if (!mudurlukler.length) { govde.innerHTML = '<tr><td colspan="2">Firma Yönetimi\'nde bölüm (müdürlük) listesi tanımlı değil.</td></tr>'; return; }
+  govde.innerHTML = bolumler.length ? bolumler.map(b => {
     const secili = elleA.get(kazaBolumAnahtari(b)) || '';
-    const oto = otomatik(b);
-    return `<tr><td>${_okKacir(b)}</td><td><input type="text" list="mudurlukOneriListesi" data-mud-bolum="${_okKacir(b)}" value="${_okKacir(secili)}"
-      placeholder="${oto && !secili ? 'Otomatik: ' + _okKacir(oto) : 'Müdürlük yazın veya seçin'}" style="margin:0; width:100%;"></td></tr>`;
+    const oto = secili ? '' : otomatik(b);
+    const secenekler = mudurlukler.concat(secili && !mudurlukler.includes(secili) ? [secili] : []);
+    return `<tr><td>${_okKacir(b)}</td><td><select data-mud-bolum="${_okKacir(b)}" style="margin:0;">
+      <option value="">${oto ? 'Otomatik: ' + _okKacir(oto) : '— Seçin —'}</option>
+      ${secenekler.map(m => `<option value="${_okKacir(m)}" ${secili === m ? 'selected' : ''}>${_okKacir(m)}</option>`).join('')}
+    </select></td></tr>`;
   }).join('') : '<tr><td colspan="2">Henüz bölüm yok.</td></tr>';
 }
 
