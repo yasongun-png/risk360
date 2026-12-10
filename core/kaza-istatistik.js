@@ -454,7 +454,7 @@ function kazaMudurlukDegerlendirmesi(yil, sonAy, sinirTarih) {
   });
   const satirlar = Array.from(gruplar.values())
     .filter(s => s.kaza || s.calisan)
-    .map(s => Object.assign(s, { oran: s.calisan ? s.kaza * 100 / s.calisan : null }))
+    .map(s => Object.assign(s, { oran: s.calisan ? s.kaza * 100 / s.calisan : null, gunOran: s.calisan ? s.kayipGun * 100 / s.calisan : null }))
     .sort((a, b) => (b.oran == null ? -1 : b.oran) - (a.oran == null ? -1 : a.oran) || b.kaza - a.kaza || b.calisan - a.calisan);
   const toplamCalisan = calisanlar.length;
   return {
@@ -462,6 +462,9 @@ function kazaMudurlukDegerlendirmesi(yil, sonAy, sinirTarih) {
     mudurlukVarMi: satirlar.some(s => s.mudurlukMu),
     toplamCalisan, toplamKaza: kazalar.length,
     genelOran: toplamCalisan ? kazalar.length * 100 / toplamCalisan : null,
+    // Kullanıcı: "iş günü kaybına göre de yapsak" — 100 çalışan başına iş günü kaybı.
+    toplamKayipGun: kazalar.reduce((t, k) => t + (Number(k.kayipGun) || 0), 0),
+    genelGunOran: toplamCalisan ? kazalar.reduce((t, k) => t + (Number(k.kayipGun) || 0), 0) * 100 / toplamCalisan : null,
     belirsizKaza, personelsiz
   };
 }

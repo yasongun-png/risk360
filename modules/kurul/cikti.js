@@ -2267,40 +2267,52 @@ async function pptxOlustur() {
     if (md && md.satirlar.length && md.toplamCalisan) {
       const sl = yeniSlayt();
       const grupAd = md.mudurlukVarMi ? 'Müdürlük' : 'Bölüm';
-      kartBasligi(sl, 'İSG İSTATİSTİKLERİ', `${kdPptx.yil} Yılı ${grupAd} Bazında Kaza Oranı (Ocak–${kdPptx.sonAyAdi})`);
-      const satirlar = md.satirlar.slice(0, 12);
-      const tabloW = 7.4;
+      kartBasligi(sl, 'İSG İSTATİSTİKLERİ', `${kdPptx.yil} Yılı ${grupAd} Bazında Kaza ve İş Günü Kaybı Oranı (Ocak–${kdPptx.sonAyAdi})`);
+      // Kullanıcı: "fabrikalar müdürlüğü ve belirtilmemişleri çıkar" — kazası olmayan
+      // ve 3'ten az çalışanlı ya da müdürlüğü belirsiz satırlar gösterilmez (firma genelinde sayılır).
+      const gizlenecek = s => !s.kaza && (s.calisan < 3 || (md.mudurlukVarMi && !s.mudurlukMu));
+      const gizli = md.satirlar.filter(gizlenecek);
+      const satirlar = md.satirlar.filter(s => !gizlenecek(s)).slice(0, 12);
+      const tabloW = 7.6;
       const oranMetni = o => (o == null ? '—' : o.toLocaleString('tr-TR', { minimumFractionDigits: 1, maximumFractionDigits: 1 }));
       const hucre = (t, i, ek) => ({ text: t, options: Object.assign({ color: R.baslik, fill: { color: i % 2 ? R.bg : 'FFFFFF' }, valign: 'middle' }, ek || {}) });
+      const oranRengi = (o, genel, koyu) => (o != null && genel != null && o > genel ? koyu : R.birincil);
       const rowH = satirlar.length > 9 ? 0.34 : 0.4;
+      const toplamHucre = t => hucre(t, 0, { align: 'center', bold: true, fill: { color: 'E8EEFB' } });
       sl.addTable([
-        [baslikHucre(grupAd, 'left'), baslikHucre('Çalışan'), baslikHucre('İş Kazası'), baslikHucre('İş Günü Kaybı'), baslikHucre('100 Çalışan Başına Kaza')],
+        [baslikHucre(grupAd, 'left'), baslikHucre('Çalışan'), baslikHucre('İş Kazası'), baslikHucre('İş Günü Kaybı'), baslikHucre('Kaza / 100 Çalışan'), baslikHucre('Gün Kaybı / 100 Çalışan')],
         ...satirlar.map((s, i) => [
           hucre(s.etiket + (md.mudurlukVarMi && !s.mudurlukMu ? ' *' : ''), i),
           hucre(s.calisan ? String(s.calisan) : '—', i, { align: 'center' }),
           hucre(String(s.kaza), i, { align: 'center', bold: true }),
           hucre(String(s.kayipGun), i, { align: 'center' }),
-          hucre(oranMetni(s.oran), i, { align: 'center', bold: true, color: s.oran != null && md.genelOran != null && s.oran > md.genelOran ? 'C2410C' : R.birincil })
+          hucre(oranMetni(s.oran), i, { align: 'center', bold: true, color: oranRengi(s.oran, md.genelOran, 'C2410C') }),
+          hucre(oranMetni(s.gunOran), i, { align: 'center', bold: true, color: oranRengi(s.gunOran, md.genelGunOran, 'C2410C') })
         ]),
-        [hucre('Firma geneli', 0, { bold: true, fill: { color: 'E8EEFB' } }), hucre(String(md.toplamCalisan), 0, { align: 'center', bold: true, fill: { color: 'E8EEFB' } }),
-          hucre(String(md.toplamKaza), 0, { align: 'center', bold: true, fill: { color: 'E8EEFB' } }), hucre(String(satirlar.reduce((t, s) => t + s.kayipGun, 0)), 0, { align: 'center', bold: true, fill: { color: 'E8EEFB' } }),
-          hucre(oranMetni(md.genelOran), 0, { align: 'center', bold: true, fill: { color: 'E8EEFB' } })]
-      ], { x: M, y: 1.35, w: tabloW, colW: [2.9, 0.95, 0.95, 1.1, 1.5], fontSize: satirlar.length > 9 ? 10 : 11, rowH, border: { type: 'solid', color: R.cizgi, pt: 0.75 }, autoPage: false });
-      const oranli = satirlar.filter(s => s.oran != null);
-      if (oranli.length) {
-        const gx = M + tabloW + 0.35;
-        sl.addText('100 çalışan başına iş kazası', { x: gx, y: 1.3, w: SW - gx - M, h: 0.3, fontSize: 12, bold: true, color: R.baslik, margin: 0 });
-        sl.addChart(pptx.charts.BAR, [{ name: 'Oran', labels: oranli.map(s => s.etiket), values: oranli.map(s => Math.round(s.oran * 10) / 10) }], {
-          x: gx, y: 1.65, w: SW - gx - M, h: Math.min(4.9, 0.5 + oranli.length * 0.4),
-          barDir: 'bar', chartColors: [R.birincil], barGapWidthPct: 45,
-          catAxisOrientation: 'maxMin', catAxisLabelFontSize: 9, catAxisLabelColor: R.baslik,
-          valAxisHidden: true, valAxisMinVal: 0, valGridLine: { style: 'none' }, catGridLine: { style: 'none' },
-          showValue: true, dataLabelPosition: 'outEnd', dataLabelFontSize: 10, dataLabelFontBold: true, dataLabelColor: R.birincil, dataLabelFormatCode: '0.0',
+        [hucre('Firma geneli', 0, { bold: true, fill: { color: 'E8EEFB' } }), toplamHucre(String(md.toplamCalisan)), toplamHucre(String(md.toplamKaza)),
+          toplamHucre(String(md.toplamKayipGun)), toplamHucre(oranMetni(md.genelOran)), toplamHucre(oranMetni(md.genelGunOran))]
+      ], { x: M, y: 1.35, w: tabloW, colW: [2.55, 0.8, 0.8, 0.95, 1.2, 1.3], fontSize: satirlar.length > 9 ? 10 : 11, rowH, border: { type: 'solid', color: R.cizgi, pt: 0.75 }, autoPage: false });
+      // Sağda iki grafik: üstte kaza oranı, altta iş günü kaybı oranı; her biri kendi
+      // değerine göre sıralı ve yalnız sıfırdan büyük olanlar (sıfırlar tabloda).
+      const gx = M + tabloW + 0.3, gw = SW - gx - M;
+      const oranGrafik = (baslik, alan, renk, y, h) => {
+        const liste = satirlar.filter(s => s[alan] > 0).sort((a, b) => b[alan] - a[alan]);
+        sl.addText(baslik, { x: gx, y, w: gw, h: 0.28, fontSize: 11, bold: true, color: R.baslik, margin: 0 });
+        if (!liste.length) { sl.addText('Yok', { x: gx, y: y + 0.35, w: gw, h: 0.3, fontSize: 10, italic: true, color: R.soluk, margin: 0 }); return; }
+        sl.addChart(pptx.charts.BAR, [{ name: baslik, labels: liste.map(s => s.etiket), values: liste.map(s => Math.round(s[alan] * 10) / 10) }], {
+          x: gx, y: y + 0.28, w: gw, h: Math.min(h - 0.3, 0.35 + liste.length * 0.3),
+          barDir: 'bar', chartColors: [renk], barGapWidthPct: 40,
+          catAxisOrientation: 'maxMin', catAxisLabelFontSize: 8, catAxisLabelColor: R.baslik,
+          valAxisHidden: true, valAxisMinVal: 0, valAxisMaxVal: Math.max(1, Math.ceil(Math.max(...liste.map(s => s[alan])) * 1.3)), valGridLine: { style: 'none' }, catGridLine: { style: 'none' },
+          showValue: true, dataLabelPosition: 'outEnd', dataLabelFontSize: 9, dataLabelFontBold: true, dataLabelColor: renk, dataLabelFormatCode: '0.0',
           showLegend: false
         });
-      }
-      const notlar = [`Oran = iş kazası × 100 / çalışan. Çalışan: Personel modülünde ${md.calisanTarihi.split('-').reverse().join('.')} tarihinde aktif personel. İş kazası: yalnızca ${kdPptx.yil} yılı (Ocak–${kdPptx.sonAyAdi}). Kaza, Olay/Kaza kaydındaki "Çalıştığı Bölüm"e göre sayılır. Firma ortalamasının üstündeki oranlar turuncu.`];
+      };
+      oranGrafik('100 çalışan başına iş kazası', 'oran', R.birincil, 1.3, 2.5);
+      oranGrafik('100 çalışan başına iş günü kaybı (gün)', 'gunOran', 'C2410C', 3.85, 2.5);
+      const notlar = [`Kaza / 100 çalışan = iş kazası × 100 / çalışan; Gün kaybı / 100 çalışan = iş günü kaybı × 100 / çalışan. Çalışan: Personel modülünde ${md.calisanTarihi.split('-').reverse().join('.')} tarihinde aktif personel. İş kazası: yalnızca ${kdPptx.yil} yılı (Ocak–${kdPptx.sonAyAdi}). Kaza, Olay/Kaza kaydındaki "Çalıştığı Bölüm"e göre sayılır. Firma ortalamasının üstündeki oranlar turuncu.`];
       if (md.mudurlukVarMi && satirlar.some(s => !s.mudurlukMu)) notlar.push('* Müdürlüğü belirlenmemiş bölüm (Olay/Kaza > Bölümleri Standartlaştır > 4. Bölüm hangi müdürlüğe bağlı? bölümünden atanır).');
+      if (gizli.length) notlar.push(`Kazası olmayan küçük/belirsiz grup gösterilmedi (${gizli.map(s => s.etiket).join(', ')}; ${gizli.reduce((x, s) => x + s.calisan, 0)} çalışan firma genelinde sayıldı).`);
       if (md.belirsizKaza) notlar.push(`${md.belirsizKaza} kazada kazalının bölümü bulunamadı (tabloya dahil değil).`);
       sl.addText(notlar.join(' '), { x: M, y: 6.45, w: SW - 2 * M, h: 0.65, fontSize: 9, italic: true, color: R.soluk, valign: 'top', fit: 'shrink' });
     }
