@@ -609,12 +609,25 @@ function _mudurlukEslesmeleriniCiz() {
   const mudurlukler = kazaMudurlukListesi();
   const mudurlukAnahtar = new Set(mudurlukler.map(kazaBolumAnahtari));
   const personel = oku(tenantAnahtar('personel'), []) || [];
-  const adlar = new Map();
-  std.concat(personel.map(p => p.bolum), olayKayitlariTumunuGetir().flatMap(k => [k.bolum, k.kazaBolumu])).forEach(ham => {
+  // Kullanıcı: "vardiya amiri bölüm değil" — bölüm adının nereden geldiği
+  // (standart liste / aktif personel sayısı / kaza kaydı sayısı) satırda yazılır.
+  const adlar = new Map(), kaynak = new Map();
+  const say = (ham, alan) => {
     const ad = kazaBolumStandartla(ham, std);
     const a = kazaBolumAnahtari(ad);
-    if (a && !adlar.has(a) && !mudurlukAnahtar.has(a)) adlar.set(a, ad);
-  });
+    if (!a || mudurlukAnahtar.has(a)) return;
+    if (!adlar.has(a)) adlar.set(a, ad);
+    const k = kaynak.get(a) || { std: false, personel: 0, kaza: 0 };
+    if (alan === 'std') k.std = true; else k[alan]++;
+    kaynak.set(a, k);
+  };
+  std.forEach(b => say(b, 'std'));
+  personel.filter(p => !p.istenCikisTarihi).forEach(p => say(p.bolum, 'personel'));
+  olayKayitlariTumunuGetir().forEach(k => say(k.bolum, 'kaza'));
+  const kaynakMetni = b => {
+    const k = kaynak.get(kazaBolumAnahtari(b)) || {};
+    return [k.std ? 'standart liste' : '', k.personel ? `${k.personel} aktif personel` : '', k.kaza ? `${k.kaza} olay/kaza kaydı` : ''].filter(Boolean).join(' · ');
+  };
   const elle = (olayAyarlariGetirRepo().mudurlukEslesmeleri) || {};
   const elleA = new Map(Object.keys(elle).map(b => [kazaBolumAnahtari(b), elle[b]]));
   const otomatik = kazaMudurlukBulucu();
@@ -627,7 +640,7 @@ function _mudurlukEslesmeleriniCiz() {
     const secili = elleA.get(kazaBolumAnahtari(b)) || '';
     const oto = secili ? '' : otomatik(b);
     const secenekler = mudurlukler.concat(secili && !mudurlukler.includes(secili) ? [secili] : []);
-    return `<tr><td>${_okKacir(b)}</td><td><select data-mud-bolum="${_okKacir(b)}" style="margin:0;">
+    return `<tr><td>${_okKacir(b)}<div style="font-size:11px; color:var(--metin-soluk);">${_okKacir(kaynakMetni(b))}</div></td><td><select data-mud-bolum="${_okKacir(b)}" style="margin:0;">
       <option value="">${oto ? 'Otomatik: ' + _okKacir(oto) : '— Seçin —'}</option>
       ${secenekler.map(m => `<option value="${_okKacir(m)}" ${secili === m ? 'selected' : ''}>${_okKacir(m)}</option>`).join('')}
     </select></td></tr>`;
