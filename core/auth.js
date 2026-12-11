@@ -543,11 +543,18 @@ function _oturumAktiviteGuncelle() {
     // "canlandırmaz". Başka bir kullanıcının kalp atışıyla ASLA çakışmaz
     // (her biri kendi farklı belgesini transact eder).
     const ref = _girisKayitlariKoleksiyonu().doc(oturum.oturumKayitId);
-    _bulutDb.runTransaction(async tx => {
+    // Anonim oturum açılmadan çalışırsa kural reddediyordu (bkz. data.js
+    // bulutKimlikHazirOlduğunda). Bağlantı yoksa (çevrimdışı) bu kalp atışı
+    // önemsizdir — sonrakinde tekrar denenir, konsolu kirletmez.
+    const calistir = () => _bulutDb.runTransaction(async tx => {
       const belge = await tx.get(ref);
       if (!belge.exists || belge.data().cikisZamani) return;
       tx.update(ref, { sonAktivite: new Date().toISOString() });
-    }).catch(e => console.error('Aktivite güncellenemedi:', e));
+    }).catch(e => {
+      if (e && e.code === 'unavailable') return;
+      console.error('Aktivite güncellenemedi:', e);
+    });
+    if (typeof bulutKimlikHazirOlduğunda === 'function') bulutKimlikHazirOlduğunda(calistir); else calistir();
     return;
   }
   const gecmis = oku('isg_oturum_gecmisi', []);

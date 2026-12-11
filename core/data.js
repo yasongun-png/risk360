@@ -869,6 +869,21 @@ function _firebaseAuthSdkHazirOlduğunda(callback) {
   document.head.appendChild(script);
 }
 
+// Anonim Firebase oturumu açılınca callback çalışır. Kurallar "request.auth !=
+// null" istediğinden, oturum açılmadan yapılan tek seferlik get/transaction
+// "Missing or insufficient permissions" ile reddediliyordu (2026-12-11, yavaş
+// bağlantıda giris_kayitlari aktivite güncellemesi). onSnapshot dinleyicileri
+// kendiliğinden yeniden bağlandığı için onların bunu beklemesi gerekmez.
+function bulutKimlikHazirOlduğunda(callback) {
+  if (typeof firebase === 'undefined') { callback(); return; }
+  _firebaseAuthSdkHazirOlduğunda(() => {
+    let auth;
+    try { auth = firebase.auth(); } catch (e) { callback(); return; }
+    if (auth.currentUser) { callback(); return; }
+    const durdur = auth.onAuthStateChanged(u => { if (u) { durdur(); callback(); } });
+  });
+}
+
 function _bulutBaslat() {
   if (typeof firebase === 'undefined') return; // SDK script'leri eklenmemis
   const config = firebaseConfigGetir();

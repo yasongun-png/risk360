@@ -306,7 +306,7 @@
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
   <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
-  <script src="core/data.js?v=7"></script>
+  <script src="core/data.js?v=8"></script>
   <script src="modules/acil-durum/model.js?v=21"></script>
   <script>
     function _ekKacir(v) {
@@ -440,7 +440,7 @@
     // fotoğraf da çekip ekleyebilsin" — modules/acil-durum/ui.js
     // _ekipmanFotoSecildi/_ekipmanFotoOnizlemeCiz ile AYNI desen; doğrudan
     // fotoSikistir + fotoBuyukKaydet kullanılır (Storage/CORS'a hiç
-    // uğranmaz, core/data.js'te zaten yüklü).
+    // uğranmaz, core/data.js?v=8'te zaten yüklü).
     async function _ekFotoSecildi(e, index) {
       const dosya = e.target.files[0];
       e.target.value = '';
