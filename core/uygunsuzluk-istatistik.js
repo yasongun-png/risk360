@@ -57,17 +57,58 @@ function _uiAcikKapaliTablo(kayitlar, grupFn, secenek) {
   return { yillar, satirlar, toplam };
 }
 
-function uygunsuzlukSorumlulari(k) {
-  const parca = String((k && k.sorumlu) || '').split(/[,;\n]+/).map(x => x.trim()).filter(Boolean);
-  return parca.length ? parca : ['Sorumlu belirtilmemiş'];
+// ---- Sorumlu adı standartlaştırma (kullanıcı isteği 2026-12-11: aynı müdürlük
+// farklı yazımlarla ayrı satır çıkıyordu). Kayıtlara dokunulmaz; eşleme yalnız
+// istatistikte uygulanır. Saklama: { normalAnahtar: hedefAd }; hedef '' = olduğu
+// gibi, UYG_SORUMLU_YOKSAY = "Sorumlu belirtilmemiş" say.
+const UYG_SORUMLU_YOKSAY = '__yoksay__';
+
+function uygunsuzlukSorumluAnahtari(ad) {
+  return String(ad || '').toLocaleLowerCase('tr-TR').replace(/\s+/g, ' ').trim();
+}
+
+// Benzerlik için kaba normal biçim: Türkçe harfler sadeleşir, "ve", "müdürlüğü"
+// (ve yaygın yazım hataları), noktalama atılır.
+function _uygSorumluKok(ad) {
+  const harf = { ç: 'c', ğ: 'g', ı: 'i', ö: 'o', ş: 's', ü: 'u', â: 'a', î: 'i', û: 'u' };
+  return String(ad || '').toLocaleLowerCase('tr-TR').replace(/[çğıöşüâîû]/g, c => harf[c])
+    .replace(/m[uü]d[uü]r[uü]?l[uü]g[uü]|mudurlugu|mudurulugu|mud\.?(?=\s|$)|mudurluk/g, ' ')
+    .replace(/\bve\b/g, ' ').replace(/[^a-z0-9]+/g, ' ').replace(/\s+/g, ' ').trim();
+}
+
+// Ham sorumlu adı için firma müdürlük listesinden öneri (yoksa '').
+function uygunsuzlukSorumluOnerisi(ham, liste) {
+  const k = _uygSorumluKok(ham);
+  if (!k) return '';
+  const adaylar = (liste || []).map(b => ({ b, k: _uygSorumluKok(b) })).filter(x => x.k);
+  const tam = adaylar.find(x => x.k === k);
+  if (tam) return tam.b;
+  const icerir = adaylar.filter(x => (` ${k} `).includes(` ${x.k} `) || (` ${x.k} `).includes(` ${k} `));
+  return icerir.length === 1 ? icerir[0].b : '';
+}
+
+function uygunsuzlukSorumlulari(k, eslesme) {
+  const es = eslesme || {};
+  const sonuc = [];
+  String((k && k.sorumlu) || '').split(/[,;\n]+/).map(x => x.trim()).filter(Boolean).forEach(ham => {
+    const hedef = es[uygunsuzlukSorumluAnahtari(ham)];
+    const ad = hedef === UYG_SORUMLU_YOKSAY ? '' : (hedef || ham);
+    if (ad && !sonuc.some(x => uygunsuzlukSorumluAnahtari(x) === uygunsuzlukSorumluAnahtari(ad))) sonuc.push(ad);
+  });
+  return sonuc.length ? sonuc : ['Sorumlu belirtilmemiş'];
 }
 
 // kayitlar: uygunsuzluk kayıtları; konular: [{id, ad}].
+// secenek.sorumluEslesme verilmezse kayıtlı eşleme (İSG uygunsuzlukları) okunur.
 function uygunsuzlukAcikKapaliIstatistigi(kayitlar, konular, secenek) {
   const kl = konular || [];
+  const s = secenek || {};
+  const eslesme = s.sorumluEslesme || (typeof oku === 'function' && typeof tenantAnahtar === 'function'
+    ? oku(typeof uygunsuzlukAnahtari === 'function' ? uygunsuzlukAnahtari('uygunsuzluk_sorumlu_eslesmeleri') : tenantAnahtar('uygunsuzluk_sorumlu_eslesmeleri'), {}) || {}
+    : {});
   const konuAdi = k => [String(k.konuAdi || (kl.find(x => x.id === k.konuId) || {}).ad || 'Konusuz kayıtlar').trim()];
   return {
-    sorumlu: _uiAcikKapaliTablo(kayitlar || [], uygunsuzlukSorumlulari, secenek),
-    konu: _uiAcikKapaliTablo(kayitlar || [], konuAdi, secenek)
+    sorumlu: _uiAcikKapaliTablo(kayitlar || [], k => uygunsuzlukSorumlulari(k, eslesme), s),
+    konu: _uiAcikKapaliTablo(kayitlar || [], konuAdi, s)
   };
 }

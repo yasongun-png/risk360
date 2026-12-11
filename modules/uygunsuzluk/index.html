@@ -125,6 +125,30 @@
     </div>
   </div>
 
+  <!-- Sorumluları Standartlaştır: istatistikte farklı yazılmış sorumlu adlarını tek ada toplar -->
+  <div class="modal-katman" id="sorumluEsKatmani">
+    <div class="modal-kutu" style="max-width:900px;">
+      <h3>🏷️ Sorumluları Standartlaştır</h3>
+      <p style="font-size:13px; color:var(--metin-soluk); margin:0 0 10px;">Kayıtlarda farklı yazılmış sorumlu adlarını tek bir bölüme/müdürlüğe toplar (ör. "Bakım Onarım Müdürlüğü" → "Bakım ve Onarım Müdürlüğü"). Kayıtların kendisi değişmez; yalnız istatistik tabloları, Word raporu, Özet Excel ve İSG Kurulu sunumu bu eşlemeyle sayar. Öneriler Firma Yönetimi'ndeki bölüm listesinden gelir (sarı satırlar) — kontrol edip kaydedin.</p>
+      <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-bottom:8px;">
+        <button type="button" class="ikincil" id="sorumluEsOneriBtn" title="Boş satırları öneriyle doldurur">✨ Önerileri Uygula</button>
+        <span id="sorumluEsDurum" style="font-size:13px; color:var(--metin-soluk);"></span>
+      </div>
+      <datalist id="sorumluEsListe"></datalist>
+      <div class="tablo-scroll" style="max-height:58vh;">
+        <table class="veri-tablosu">
+          <thead><tr><th>Kayıtlarda Yazılan Sorumlu</th><th style="width:70px; text-align:center;">Kayıt</th><th style="width:44%;">Sayılacağı Bölüm</th></tr></thead>
+          <tbody id="sorumluEsGovde"></tbody>
+        </table>
+      </div>
+      <div class="modal-eylemler">
+        <button type="button" class="ikincil" id="sorumluEsKapatBtn">Kapat</button>
+        <button type="button" class="birincil" id="sorumluEsKaydetBtn">Kaydet</button>
+      </div>
+      <button type="button" class="tablo-buton" id="sorumluEsXBtn" style="position:absolute; top:20px; right:24px;">✕</button>
+    </div>
+  </div>
+
   <div id="yazdirmaAlani"></div>
 
   <div class="modal-katman" id="raporMetniKatmani">
@@ -484,14 +508,14 @@
   <script src="../../core/metin-istem.js"></script>
   <script src="../../core/risk-aktar.js?v=20261120d"></script>
   <script src="../../core/eposta.js"></script>
-  <script src="../../core/uygunsuzluk-istatistik.js?v=1"></script>
+  <script src="../../core/uygunsuzluk-istatistik.js?v=2"></script>
   <!-- Uygunsuzluk Formu'nun sonundaki konum krokisi için (bkz. cikti.js) -->
   <script src="../harita/repository.js"></script>
   <script src="model.js?v=20261112c"></script>
   <script src="validation.js"></script>
   <script src="repository.js?v=20261024a"></script>
   <script src="service.js?v=20261208a"></script>
-  <script src="ui.js?v=20261211b"></script>
+  <script src="ui.js?v=20261211c"></script>
   <script src="cikti.js?v=20261211b"></script>
   <script>
     // İSG / Çevre ana sekmesi ve Çevre'ye özgü başlıklar.

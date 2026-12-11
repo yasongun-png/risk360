@@ -228,6 +228,7 @@ function uygunsuzlukSayfasiniBaslat() {
     try { await uygunsuzlukRaporuWordOlustur(); } catch (hata) { console.error(hata); alert('Word raporu üretilemedi: ' + (hata.message || hata)); }
     finally { btn.disabled = false; btn.textContent = 'Uygunsuzluklar Listesi (Word)'; }
   });
+  _sorumluEsBagla();
   document.getElementById('ozetExcelBtn').addEventListener('click', () => {
     try { uygunsuzlukOzetExcelOlustur(); } catch (hata) { console.error(hata); alert('Excel üretilemedi: ' + (hata.message || hata)); }
   });
@@ -1262,11 +1263,101 @@ function _uygYillikKapanisHtml() {
   const konuT = uygunsuzlukAcikKapaliIstatistigi(hepsi, konular).konu;
   const konuEtiketi = _secilenKonuId ? (konular.find(x => x.id === _secilenKonuId) || {}).ad : '';
   return `
-    <div class="card-title" style="margin:20px 0 4px;"><h3 style="margin:0; font-size:14px;">Sorumlu Bölüme Göre Kapatılan / Açık — Yıl Yıl${konuEtiketi ? ` (${_usKacir(konuEtiketi)})` : ''}</h3></div>
+    <div class="card-title" style="margin:20px 0 4px; display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;"><h3 style="margin:0; font-size:14px;">Sorumlu Bölüme Göre Kapatılan / Açık — Yıl Yıl${konuEtiketi ? ` (${_usKacir(konuEtiketi)})` : ''}</h3><button type="button" class="ikincil" onclick="sorumluEslesmeAc()" title="Farklı yazılmış sorumlu adlarını tek bölüme toplar">🏷️ Sorumluları Standartlaştır</button></div>
     <p style="font-size:12px; color:var(--metin-soluk); margin:0 0 8px;">Yıl = bildirim tarihi. İptal edilenler sayılmaz. Birden fazla sorumlu yazılmışsa kayıt her birine sayılır (Toplam satırı kayıt sayısıdır).${_secilenKonuId ? ' Yalnız seçili konudaki kayıtlar.' : ''}</p>
     ${_uygAcikKapaliTablosu(sorumluT, 'Sorumlu Bölüm')}
     <div class="card-title" style="margin:20px 0 8px;"><h3 style="margin:0; font-size:14px;">Konuya Göre Kapatılan / Açık — Yıl Yıl</h3></div>
     ${_uygAcikKapaliTablosu(konuT, 'Konu')}`;
+}
+
+// ---- Sorumluları Standartlaştır penceresi (eşleme: core/uygunsuzluk-istatistik.js)
+function _sorumluEsAnahtari() { return uygunsuzlukAnahtari('uygunsuzluk_sorumlu_eslesmeleri'); }
+let _sorumluEsSatirlari = [];
+
+function sorumluEslesmeAc() {
+  const kayitli = oku(_sorumluEsAnahtari(), {}) || {};
+  const firma = aktifFirmaGetir();
+  const bolumler = (firma && firma.bolumler) || [];
+  // Ham adlar (virgülle ayrılmış her parça) ve kayıt sayıları.
+  const sayac = new Map();
+  uygunsuzluklariGetir('', {}).filter(k => k.durum !== 'İptal').forEach(k => {
+    String(k.sorumlu || '').split(/[,;\n]+/).map(x => x.trim()).filter(Boolean).forEach(ham => {
+      const a = uygunsuzlukSorumluAnahtari(ham);
+      const s = sayac.get(a) || { ham, sayi: 0 };
+      s.sayi++;
+      sayac.set(a, s);
+    });
+  });
+  _sorumluEsSatirlari = Array.from(sayac.entries()).map(([a, s]) => ({
+    anahtar: a, ham: s.ham, sayi: s.sayi,
+    hedef: kayitli[a] || '',
+    oneri: bolumler.some(b => uygunsuzlukSorumluAnahtari(b) === a) ? '' : uygunsuzlukSorumluOnerisi(s.ham, bolumler)
+  })).sort((x, y) => y.sayi - x.sayi || x.ham.localeCompare(y.ham, 'tr'));
+  // Hedef önerileri: firma bölümleri + daha önce kullanılan hedefler.
+  const hedefler = Array.from(new Set(bolumler.concat(Object.values(kayitli).filter(v => v && v !== UYG_SORUMLU_YOKSAY))));
+  document.getElementById('sorumluEsListe').innerHTML = hedefler.map(h => `<option value="${_usKacir(h)}">`).join('');
+  _sorumluEsCiz();
+  const oneriSay = _sorumluEsSatirlari.filter(s => !s.hedef && s.oneri).length;
+  document.getElementById('sorumluEsDurum').textContent = `${_sorumluEsSatirlari.length} farklı yazım, ${Object.keys(kayitli).length} eşleme kayıtlı` + (oneriSay ? `, ${oneriSay} öneri var.` : '.');
+  document.getElementById('sorumluEsKatmani').classList.add('acik');
+}
+
+function _sorumluEsCiz() {
+  document.getElementById('sorumluEsGovde').innerHTML = _sorumluEsSatirlari.map((s, i) => {
+    const yoksay = s.hedef === UYG_SORUMLU_YOKSAY;
+    const deger = yoksay ? '' : s.hedef;
+    const oneriVar = !s.hedef && s.oneri;
+    return `<tr style="${oneriVar ? 'background:#fefce8;' : ''}">
+      <td>${_usKacir(s.ham)}${oneriVar ? `<div style="font-size:11px; color:#a16207;">Öneri: ${_usKacir(s.oneri)}</div>` : ''}</td>
+      <td style="text-align:center;">${s.sayi}</td>
+      <td><div style="display:flex; gap:6px; align-items:center;">
+        <input type="text" list="sorumluEsListe" data-sorumlu-es="${i}" value="${_usKacir(deger)}" placeholder="${yoksay ? 'Sorumlu belirtilmemiş sayılır' : '(olduğu gibi say)'}" style="margin:0; flex:1;"${yoksay ? ' disabled' : ''}>
+        <label style="font-size:11px; white-space:nowrap; margin:0;" title="Test/hatalı giriş: sorumlu belirtilmemiş say"><input type="checkbox" data-sorumlu-yoksay="${i}"${yoksay ? ' checked' : ''} style="width:auto; margin:0 3px 0 0;">Geçersiz</label>
+      </div></td>
+    </tr>`;
+  }).join('') || '<tr><td colspan="3">Sorumlu yazılmış kayıt yok.</td></tr>';
+}
+
+function _sorumluEsFormdan() {
+  document.querySelectorAll('#sorumluEsGovde [data-sorumlu-es]').forEach(g => { const s = _sorumluEsSatirlari[Number(g.getAttribute('data-sorumlu-es'))]; if (s && s.hedef !== UYG_SORUMLU_YOKSAY) s.hedef = g.value.trim(); });
+}
+
+function _sorumluEsBagla() {
+  const katman = document.getElementById('sorumluEsKatmani');
+  if (!katman) return;
+  const kapat = () => katman.classList.remove('acik');
+  document.getElementById('sorumluEsKapatBtn').addEventListener('click', kapat);
+  document.getElementById('sorumluEsXBtn').addEventListener('click', kapat);
+  document.getElementById('sorumluEsGovde').addEventListener('change', e => {
+    const cb = e.target.closest('[data-sorumlu-yoksay]');
+    if (!cb) return;
+    _sorumluEsFormdan();
+    const s = _sorumluEsSatirlari[Number(cb.getAttribute('data-sorumlu-yoksay'))];
+    s.hedef = cb.checked ? UYG_SORUMLU_YOKSAY : '';
+    _sorumluEsCiz();
+  });
+  document.getElementById('sorumluEsOneriBtn').addEventListener('click', () => {
+    _sorumluEsFormdan();
+    let n = 0;
+    _sorumluEsSatirlari.forEach(s => { if (!s.hedef && s.oneri) { s.hedef = s.oneri; n++; } });
+    _sorumluEsCiz();
+    document.getElementById('sorumluEsDurum').textContent = `${n} öneri uygulandı. Kontrol edip "Kaydet"e basın.`;
+  });
+  document.getElementById('sorumluEsKaydetBtn').addEventListener('click', () => {
+    if (typeof kullaniciEklemeYapabilirMi === 'function' && typeof oturumdakiKullanici === 'function' && !kullaniciEklemeYapabilirMi(oturumdakiKullanici(), 'uygunsuzluk')) {
+      alert('Bu işlem için yetkiniz yok.'); return;
+    }
+    _sorumluEsFormdan();
+    const yeni = Object.assign({}, oku(_sorumluEsAnahtari(), {}) || {});
+    _sorumluEsSatirlari.forEach(s => {
+      if (s.hedef && uygunsuzlukSorumluAnahtari(s.hedef) !== s.anahtar) yeni[s.anahtar] = s.hedef;
+      else delete yeni[s.anahtar];
+    });
+    yaz(_sorumluEsAnahtari(), yeni);
+    kapat();
+    if (document.getElementById('bolum-ozet').style.display !== 'none') ozetiCiz();
+    alert(`Kaydedildi: ${Object.keys(yeni).length} eşleme. İstatistik tabloları, Word raporu, Özet Excel ve kurul sunumu bu eşlemeyle sayar.`);
+  });
 }
 
 let _modalKonuId = '';
