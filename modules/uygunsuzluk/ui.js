@@ -228,6 +228,9 @@ function uygunsuzlukSayfasiniBaslat() {
     try { await uygunsuzlukRaporuWordOlustur(); } catch (hata) { console.error(hata); alert('Word raporu üretilemedi: ' + (hata.message || hata)); }
     finally { btn.disabled = false; btn.textContent = 'Uygunsuzluklar Listesi (Word)'; }
   });
+  document.getElementById('ozetExcelBtn').addEventListener('click', () => {
+    try { uygunsuzlukOzetExcelOlustur(); } catch (hata) { console.error(hata); alert('Excel üretilemedi: ' + (hata.message || hata)); }
+  });
   // Kullanıcı isteği: seçilen uygunsuzlukları İSG Kurulu PPTX'iyle uyumlu sunuma çevir.
   // Kutucuk işaretlenmemişse o an listelenen (arama/filtre uygulanmış) kayıtlar kullanılır.
   document.getElementById('kurulPptxBtn').addEventListener('click', async () => {
@@ -1229,7 +1232,41 @@ function ozetiCiz() {
         </tbody>
       </table>
     </div>
+    ${_uygYillikKapanisHtml()}
   `;
+}
+
+// Kullanıcı isteği (2026-12-11): konu konu ve sorumlu bölüme göre kapatılan /
+// açık, yıl yıl. Hesap core/uygunsuzluk-istatistik.js (Word raporu ve kurul
+// PPTX'i de aynısını kullanır).
+function _uygAcikKapaliTablosu(t, grupBaslik) {
+  if (!t || !t.satirlar.length) return '<div class="bos-durum gorunur">Kayıt yok.</div>';
+  const yillar = t.yillar;
+  const cizgi = 'border-left:2px solid var(--kenarlik, #cbd5e1);';
+  const sayi = (v, renk, sol) => `<td style="text-align:center;${sol ? cizgi : ''}${v ? `color:${renk}; font-weight:700;` : 'color:#94a3b8;'}">${v || 0}</td>`;
+  const satir = (g, kalin) => `<tr${kalin ? ' style="background:#f1f5f9; font-weight:700;"' : ''}><td>${_usKacir(g.ad)}</td>${yillar.map(y => { const h = g.yil[y] || {}; return sayi(h.kapali, '#15803d', true) + sayi(h.acik, '#b91c1c'); }).join('')}${sayi(g.kapali, '#15803d', true)}${sayi(g.acik, '#b91c1c')}<td style="text-align:center;">${g.oran == null ? '-' : g.oran + '%'}</td></tr>`;
+  return `<div class="tablo-scroll"><table class="veri-tablosu">
+    <thead>
+      <tr><th rowspan="2">${grupBaslik}</th>${yillar.map(y => `<th colspan="2" style="text-align:center;${cizgi}">${y}</th>`).join('')}<th colspan="2" style="text-align:center;${cizgi}">Toplam</th><th rowspan="2" style="text-align:center;">Kapanma Oranı</th></tr>
+      <tr>${yillar.concat(['T']).map(() => `<th style="text-align:center;${cizgi}">Kapatılan</th><th style="text-align:center;">Açık</th>`).join('')}</tr>
+    </thead>
+    <tbody>${t.satirlar.map(g => satir(g)).join('')}${satir(t.toplam, true)}</tbody>
+  </table></div>`;
+}
+
+function _uygYillikKapanisHtml() {
+  const konular = typeof uygunsuzlukKonulariniGetir === 'function' ? uygunsuzlukKonulariniGetir() : [];
+  const hepsi = uygunsuzluklariGetir('', {});
+  const seciliKonu = _secilenKonuId ? uygunsuzluklariGetir('', { konuId: _secilenKonuId }) : hepsi;
+  const sorumluT = uygunsuzlukAcikKapaliIstatistigi(seciliKonu, konular).sorumlu;
+  const konuT = uygunsuzlukAcikKapaliIstatistigi(hepsi, konular).konu;
+  const konuEtiketi = _secilenKonuId ? (konular.find(x => x.id === _secilenKonuId) || {}).ad : '';
+  return `
+    <div class="card-title" style="margin:20px 0 4px;"><h3 style="margin:0; font-size:14px;">Sorumlu Bölüme Göre Kapatılan / Açık — Yıl Yıl${konuEtiketi ? ` (${_usKacir(konuEtiketi)})` : ''}</h3></div>
+    <p style="font-size:12px; color:var(--metin-soluk); margin:0 0 8px;">Yıl = bildirim tarihi. İptal edilenler sayılmaz. Birden fazla sorumlu yazılmışsa kayıt her birine sayılır (Toplam satırı kayıt sayısıdır).${_secilenKonuId ? ' Yalnız seçili konudaki kayıtlar.' : ''}</p>
+    ${_uygAcikKapaliTablosu(sorumluT, 'Sorumlu Bölüm')}
+    <div class="card-title" style="margin:20px 0 8px;"><h3 style="margin:0; font-size:14px;">Konuya Göre Kapatılan / Açık — Yıl Yıl</h3></div>
+    ${_uygAcikKapaliTablosu(konuT, 'Konu')}`;
 }
 
 let _modalKonuId = '';

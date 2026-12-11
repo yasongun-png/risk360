@@ -2691,6 +2691,60 @@ async function pptxOlustur(secenek = {}) {
     });
   }
 
+  // Kullanıcı isteği (2026-12-11): sorumlu bölüme ve konuya göre kapatılan / açık,
+  // yıl yıl — "aynı zamanda İSG kuruluna koyalım". Toplantı tarihine göre:
+  // sonra bildirilenler sayılmaz, sonra kapatılanlar açık sayılır.
+  if (typeof uygunsuzlukAcikKapaliIstatistigi === 'function') {
+    const ukIst = uygunsuzlukAcikKapaliIstatistigi(
+      oku(tenantAnahtar('uygunsuzluk_kayitlari'), []) || [],
+      oku(tenantAnahtar('uygunsuzluk_konulari'), []) || [],
+      { sinirTarih: toplanti.tarih, enFazlaYil: 5 });
+    const ukSlayt = (t, grupBaslik, baslik) => {
+      if (!t.satirlar.length) return;
+      const sl = yeniSlayt();
+      kartBasligi(sl, 'UYGUNSUZLUKLAR', baslik);
+      const ENCOK = 13;
+      let satirlar = t.satirlar;
+      if (satirlar.length > ENCOK) {
+        const kalan = satirlar.slice(ENCOK - 1);
+        const diger = { ad: `Diğer (${kalan.length})`, yil: {}, kapali: 0, acik: 0 };
+        kalan.forEach(g => { diger.kapali += g.kapali; diger.acik += g.acik; Object.keys(g.yil).forEach(y => { const d = diger.yil[y] = diger.yil[y] || { kapali: 0, acik: 0 }; d.kapali += g.yil[y].kapali; d.acik += g.yil[y].acik; }); });
+        diger.oran = (diger.kapali + diger.acik) ? Math.round(diger.kapali * 100 / (diger.kapali + diger.acik)) : null;
+        satirlar = satirlar.slice(0, ENCOK - 1).concat([diger]);
+      }
+      const yillar = t.yillar;
+      const tabloW = SW - 2 * M;
+      const ilkW = 3.2, oranW = 1.0;
+      const hW = (tabloW - ilkW - oranW) / ((yillar.length + 1) * 2);
+      const fs = satirlar.length > 9 ? 9.5 : 11;
+      const rowH = satirlar.length > 9 ? 0.3 : 0.36;
+      const zemin = R.bg;
+      const baslikHucre = (t, hiza) => ({ text: t, options: { bold: true, color: 'FFFFFF', fill: { color: R.birincil }, align: hiza || 'center', valign: 'middle' } });
+      const sayiH = (v, renk, kalin, z) => ({ text: String(v || 0), options: { align: 'center', valign: 'middle', bold: kalin || !!v, color: v ? renk : '94A3B8', fill: z ? { color: z } : undefined } });
+      const satir = (g, kalin) => [
+        { text: g.ad, options: { color: R.baslik, bold: kalin, valign: 'middle', fill: kalin ? { color: zemin } : undefined } },
+        ...yillar.flatMap(y => { const x = g.yil[y] || {}; return [sayiH(x.kapali, '15803D', kalin, kalin ? zemin : null), sayiH(x.acik, 'B91C1C', kalin, kalin ? zemin : null)]; }),
+        sayiH(g.kapali, '15803D', true, zemin), sayiH(g.acik, 'B91C1C', true, zemin),
+        { text: g.oran == null ? '-' : '%' + g.oran, options: { align: 'center', valign: 'middle', bold: true, color: R.birincil, fill: { color: zemin } } }
+      ];
+      const ust = [
+        Object.assign(baslikHucre(grupBaslik, 'left'), {}), ...yillar.map(y => Object.assign(baslikHucre(y), { options: Object.assign({}, baslikHucre(y).options, { colspan: 2 }) })),
+        Object.assign(baslikHucre('Toplam'), { options: Object.assign({}, baslikHucre('Toplam').options, { colspan: 2 }) }),
+        baslikHucre('Kapanma')
+      ];
+      const alt = [baslikHucre(''), ...yillar.concat(['T']).flatMap(() => [baslikHucre('Kapatılan'), baslikHucre('Açık')]), baslikHucre('Oranı')];
+      sl.addTable([ust, alt, ...satirlar.map(g => satir(g)), satir(t.toplam, true)], {
+        x: M, y: 1.3, w: tabloW, colW: [ilkW, ...Array((yillar.length + 1) * 2).fill(hW), oranW],
+        fontSize: fs, rowH, border: { type: 'solid', color: R.cizgi, pt: 0.75 }, autoPage: false
+      });
+      const notY = Math.min(6.6, 1.3 + rowH * (satirlar.length + 3) + 0.15);
+      sl.addText(`Yıl = bildirim tarihi; durum ${gunAyYil(toplanti.tarih)} itibarıyla. İptal edilenler sayılmaz.${grupBaslik === 'Sorumlu Bölüm' ? ' Birden fazla sorumlu yazılan kayıt her birine sayılır; Toplam satırı kayıt sayısıdır.' : ''}`,
+        { x: M, y: notY, w: tabloW, h: 0.35, fontSize: 9, italic: true, color: R.soluk });
+    };
+    ukSlayt(ukIst.sorumlu, 'Sorumlu Bölüm', 'Sorumlu Bölüme Göre Kapatılan / Açık Uygunsuzluklar — Yıl Yıl');
+    if (ukIst.konu.satirlar.length > 1) ukSlayt(ukIst.konu, 'Konu', 'Konuya Göre Kapatılan / Açık Uygunsuzluklar — Yıl Yıl');
+  }
+
   // "İSG Kurulları İle İlgili Yasal Düzenleme" — kullanıcı isteği: "yasal
   // düzenleme referansı raporlarda olmalı"; her madde (bkz. model.js
   // YONETMELIK_MADDELERI) kendi slaydında, küçük yazı tipiyle tam metin.

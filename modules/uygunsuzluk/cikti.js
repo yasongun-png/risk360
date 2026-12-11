@@ -227,6 +227,63 @@ async function uygunsuzlukRaporuWordOlustur(indir = true) {
     ] })]
   });
 
+  // Kullanıcı isteği (2026-12-11): "uygunsuzluk raporlarının başına koyalım" —
+  // kapaktan sonra sorumlu bölüme ve konuya göre kapatılan / açık, yıl yıl.
+  // Rapordaki (filtreli) kayıtlarla hesaplanır; tek konu varsa konu tablosu konmaz.
+  const istatistikSayfasi = (() => {
+    if (typeof uygunsuzlukAcikKapaliIstatistigi !== 'function') return [];
+    const konular = typeof uygunsuzlukKonulariniGetir === 'function' ? uygunsuzlukKonulariniGetir() : [];
+    const ist = uygunsuzlukAcikKapaliIstatistigi(kayitlarHam, konular, { enFazlaYil: 6 });
+    const docxTablo = (t, grupBaslik) => {
+      const yillar = t.yillar;
+      const ilkW = Math.round(SAYFA_GEN * 0.26), oranW = Math.round(SAYFA_GEN * 0.08);
+      const hucreW = Math.floor((SAYFA_GEN - ilkW - oranW) / ((yillar.length + 1) * 2));
+      const kenar = { top: hucreKenar, bottom: hucreKenar, left: hucreKenar, right: hucreKenar };
+      const h = (text, w, o = {}) => new docx.TableCell({
+        width: { size: w, type: docx.WidthType.DXA }, margins: hucreBosluk, verticalAlign: docx.VerticalAlign.CENTER, borders: kenar,
+        columnSpan: o.span, rowSpan: o.rowSpan,
+        shading: o.zemin ? { fill: o.zemin, color: 'auto', type: docx.ShadingType.CLEAR } : undefined,
+        children: [new docx.Paragraph({ alignment: o.sol ? docx.AlignmentType.LEFT : docx.AlignmentType.CENTER, children: [metin(text, { size: 16, bold: !!o.kalin, color: o.renk || '111827' })] })]
+      });
+      const sayiH = (v, renk, zemin, kalin) => h(String(v || 0), hucreW, { renk: v ? renk : '94A3B8', kalin: kalin || !!v, zemin });
+      const satir = (g, kalin) => new docx.TableRow({ cantSplit: true, children: [
+        h(g.ad, ilkW, { sol: true, kalin, zemin: kalin ? 'F1F5F9' : undefined }),
+        ...yillar.flatMap(y => { const x = g.yil[y] || {}; return [sayiH(x.kapali, '15803D', kalin ? 'F1F5F9' : undefined, kalin), sayiH(x.acik, 'B91C1C', kalin ? 'F1F5F9' : undefined, kalin)]; }),
+        sayiH(g.kapali, '15803D', 'F1F5F9', true), sayiH(g.acik, 'B91C1C', 'F1F5F9', true),
+        h(g.oran == null ? '-' : g.oran + '%', oranW, { kalin: true, zemin: 'F1F5F9' })
+      ] });
+      const bz = 'E5E7EB';
+      return new docx.Table({
+        width: { size: SAYFA_GEN, type: docx.WidthType.DXA },
+        columnWidths: [ilkW, ...Array((yillar.length + 1) * 2).fill(hucreW), oranW],
+        layout: docx.TableLayoutType.FIXED,
+        rows: [
+          new docx.TableRow({ tableHeader: true, children: [
+            h(grupBaslik, ilkW, { rowSpan: 2, kalin: true, zemin: bz, sol: true }),
+            ...yillar.map(y => h(y, hucreW * 2, { span: 2, kalin: true, zemin: bz })),
+            h('Toplam', hucreW * 2, { span: 2, kalin: true, zemin: bz }),
+            h('Kapanma Oranı', oranW, { rowSpan: 2, kalin: true, zemin: bz })
+          ] }),
+          new docx.TableRow({ tableHeader: true, children: yillar.concat(['T']).flatMap(() => [h('Kapatılan', hucreW, { kalin: true, zemin: bz }), h('Açık', hucreW, { kalin: true, zemin: bz })]) }),
+          ...t.satirlar.map(g => satir(g)),
+          satir(t.toplam, true)
+        ]
+      });
+    };
+    const parcalar = [
+      bolumBasligi('UYGUNSUZLUK KAPANIŞ İSTATİSTİĞİ — YIL YIL'),
+      new docx.Paragraph({ spacing: { after: mm(3) }, children: [metin('Yıl = bildirim tarihi. İptal edilenler sayılmaz. Birden fazla sorumlu yazılmış kayıt her birine sayılır; Toplam satırı kayıt sayısıdır.', { size: 16, color: '64748B', italics: true })] }),
+      new docx.Paragraph({ spacing: { before: mm(2), after: mm(2) }, children: [metin('Sorumlu Bölüme Göre', { bold: true, size: 20 })] }),
+      docxTablo(ist.sorumlu, 'Sorumlu Bölüm')
+    ];
+    if (ist.konu.satirlar.length > 1) {
+      parcalar.push(
+        new docx.Paragraph({ spacing: { before: mm(6), after: mm(2) }, children: [metin('Konuya Göre', { bold: true, size: 20 })] }),
+        docxTablo(ist.konu, 'Konu'));
+    }
+    return parcalar;
+  })();
+
   const altBilgi = new docx.Footer({ children: [new docx.Paragraph({
     alignment: docx.AlignmentType.CENTER,
     children: [new docx.TextRun({ children: ['Sayfa ', docx.PageNumber.CURRENT, ' / ', docx.PageNumber.TOTAL_PAGES], size: 16, color: '646464', font: 'Arial' })]
@@ -242,6 +299,7 @@ async function uygunsuzlukRaporuWordOlustur(indir = true) {
     styles: { default: { document: { run: { font: 'Arial', size: 16 } } } },
     sections: [
       bolum([kapak], true),
+      ...(istatistikSayfasi.length ? [bolum(istatistikSayfasi)] : []),
       bolum(listeSayfalari(acikKayitlar, [
         listeUstBilgi,
         new docx.Paragraph({ spacing: { after: mm(5) }, children: [] }),
@@ -255,6 +313,113 @@ async function uygunsuzlukRaporuWordOlustur(indir = true) {
   const dosyaAdi = `${UYG_CEVRE_MODU ? 'Cevre_' : ''}Uygunsuzluklar_Listesi_${bugun.replace(/\./g, '-')}.docx`;
   if (indir) saveAs(blob, dosyaAdi);
   return { blob, dosyaAdi };
+}
+
+// ==================== ÖZET LİSTE (EXCEL, FOTOĞRAFSIZ) ====================
+// Kullanıcı isteği (2026-12-11): "uygunsuzluklarda fotoğrafsız bir özet excel
+// liste de olsun indirebileyim: uygunsuzluk no, açıklama, sorumlu, termin,
+// kapalı/açık, kapanma tarihi, kapanış açıklaması gibi". O anki arama/filtre
+// (Word raporuyla aynı kayıtlar). 2. sayfada kapatılan/açık istatistiği yıl yıl.
+function uygunsuzlukOzetExcelOlustur() {
+  const filtreler = _usAktifFiltreleriGetir();
+  const kayitlar = uygunsuzluklariGetir(document.getElementById('aramaKutusu').value, filtreler);
+  if (!kayitlar.length) { alert('Seçili filtreler için kayıt yok.'); return; }
+  exceljsHazirOlduğunda(async () => {
+    const konular = typeof uygunsuzlukKonulariniGetir === 'function' ? uygunsuzlukKonulariniGetir() : [];
+    const konuAdi = k => String(k.konuAdi || (konular.find(x => x.id === k.konuId) || {}).ad || '').trim();
+    const firma = aktifFirmaGetir();
+    const tarih = s => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(s || '')); return m ? new Date(Date.UTC(+m[1], +m[2] - 1, +m[3])) : null; };
+    const wb = new ExcelJS.Workbook();
+    const ince = { style: 'thin', color: { argb: 'FFCBD5E1' } };
+    const kenar = { top: ince, bottom: ince, left: ince, right: ince };
+    const baslikStil = c => { c.font = { bold: true, color: { argb: 'FFFFFFFF' } }; c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1D4ED8' } }; c.alignment = { vertical: 'middle', horizontal: 'center', wrapText: true }; c.border = kenar; };
+
+    // --- 1. sayfa: liste
+    const ws = wb.addWorksheet('Uygunsuzluk Listesi', { views: [{ state: 'frozen', ySplit: 3 }], pageSetup: { orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0, paperSize: 9 } });
+    const kolonlar = [
+      { b: 'Uygunsuzluk No', w: 14 }, { b: 'Konu', w: 18 }, { b: 'Tesis / Birim', w: 18 }, { b: 'Bildirim Tarihi', w: 12, t: 1 },
+      { b: 'Uygunsuzluk Açıklaması', w: 60 }, { b: 'Risk Seviyesi', w: 12 }, { b: 'Sorumlu', w: 24 }, { b: 'Termin', w: 12, t: 1 },
+      { b: 'Durum', w: 10 }, { b: 'Kapanış Tarihi', w: 12, t: 1 }, { b: 'Kapanış Açıklaması', w: 45 }
+    ];
+    ws.columns = kolonlar.map(k => ({ width: k.w }));
+    ws.mergeCells(1, 1, 1, kolonlar.length);
+    const acikSay = kayitlar.filter(k => k.durum !== 'Kapalı' && k.durum !== 'İptal').length;
+    const kapaliSay = kayitlar.filter(k => k.durum === 'Kapalı').length;
+    ws.getCell(1, 1).value = `${firma ? firma.ad + ' — ' : ''}${UYG_CEVRE_MODU ? 'Çevre ' : ''}Uygunsuzluk Özet Listesi (${gunAyYil(bugunIso())}) — Toplam ${kayitlar.length}, Açık ${acikSay}, Kapalı ${kapaliSay}`;
+    ws.getCell(1, 1).font = { bold: true, size: 13 };
+    ws.getRow(1).height = 22;
+    const bas = ws.getRow(3);
+    kolonlar.forEach((k, i) => { const c = bas.getCell(i + 1); c.value = k.b; baslikStil(c); });
+    bas.height = 30;
+    kayitlar.forEach(k => {
+      const durum = k.durum === 'Kapalı' ? 'Kapalı' : (k.durum === 'İptal' ? 'İptal' : 'Açık');
+      const r = ws.addRow([
+        k.aksiyonNo || '', konuAdi(k), k.bolum || '', tarih(k.bildirimTarihi),
+        [k.baslik, k.aciklama].filter(Boolean).join(' — '), k.riskSeviyesi || '', k.sorumlu || '', tarih(k.termin),
+        durum, tarih(k.kapanisTarihi), k.kanitAciklamasi || ''
+      ]);
+      r.eachCell({ includeEmpty: true }, (c, i) => {
+        c.border = kenar;
+        c.alignment = { vertical: 'top', wrapText: true, horizontal: kolonlar[i - 1].t || i === 9 ? 'center' : 'left' };
+        if (kolonlar[i - 1].t) c.numFmt = 'dd.mm.yyyy';
+      });
+      const d = r.getCell(9);
+      d.font = { bold: true, color: { argb: durum === 'Kapalı' ? 'FF15803D' : durum === 'İptal' ? 'FF64748B' : 'FFB91C1C' } };
+      if (durum === 'Açık' && uygunsuzlukGecikmisMi(k)) r.getCell(8).font = { bold: true, color: { argb: 'FFB91C1C' } };
+    });
+    ws.autoFilter = { from: { row: 3, column: 1 }, to: { row: 3 + kayitlar.length, column: kolonlar.length } };
+
+    // --- 2. sayfa: kapatılan / açık istatistiği
+    if (typeof uygunsuzlukAcikKapaliIstatistigi === 'function') {
+      const ist = uygunsuzlukAcikKapaliIstatistigi(kayitlar, konular);
+      const ws2 = wb.addWorksheet('Kapatılan-Açık İstatistiği');
+      let satirNo = 1;
+      ws2.getCell(1, 1).value = 'Kapatılan / Açık Uygunsuzluklar — Yıl Yıl (yıl = bildirim tarihi; iptal edilenler sayılmaz)';
+      ws2.getCell(1, 1).font = { bold: true, size: 13 };
+      satirNo = 3;
+      const tabloYaz = (t, grupBaslik) => {
+        const y = t.yillar;
+        const r1 = ws2.getRow(satirNo), r2 = ws2.getRow(satirNo + 1);
+        r1.getCell(1).value = grupBaslik; ws2.mergeCells(satirNo, 1, satirNo + 1, 1);
+        y.concat(['Toplam']).forEach((yil, i) => {
+          const c = 2 + i * 2;
+          r1.getCell(c).value = yil; ws2.mergeCells(satirNo, c, satirNo, c + 1);
+          r2.getCell(c).value = 'Kapatılan'; r2.getCell(c + 1).value = 'Açık';
+        });
+        const oc = 2 + (y.length + 1) * 2;
+        r1.getCell(oc).value = 'Kapanma Oranı'; ws2.mergeCells(satirNo, oc, satirNo + 1, oc);
+        for (let c = 1; c <= oc; c++) { baslikStil(r1.getCell(c)); baslikStil(r2.getCell(c)); }
+        satirNo += 2;
+        t.satirlar.concat([t.toplam]).forEach((g, gi, arr) => {
+          const r = ws2.getRow(satirNo++);
+          r.getCell(1).value = g.ad;
+          y.concat(['__T']).forEach((yil, i) => {
+            const h = yil === '__T' ? g : (g.yil[yil] || {});
+            r.getCell(2 + i * 2).value = h.kapali || 0;
+            r.getCell(3 + i * 2).value = h.acik || 0;
+          });
+          r.getCell(oc).value = g.oran == null ? '-' : g.oran / 100;
+          if (g.oran != null) r.getCell(oc).numFmt = '0%';
+          for (let c = 1; c <= oc; c++) {
+            const cell = r.getCell(c);
+            cell.border = kenar;
+            cell.alignment = { horizontal: c === 1 ? 'left' : 'center', vertical: 'middle' };
+            if (c > 1 && c < oc && cell.value) cell.font = { bold: true, color: { argb: (c % 2 === 0) ? 'FF15803D' : 'FFB91C1C' } };
+            if (gi === arr.length - 1) { cell.font = Object.assign({}, cell.font, { bold: true }); cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF1F5F9' } }; }
+          }
+        });
+        satirNo += 2;
+      };
+      tabloYaz(ist.sorumlu, 'Sorumlu Bölüm');
+      if (ist.konu.satirlar.length > 1) tabloYaz(ist.konu, 'Konu');
+      ws2.getColumn(1).width = 34;
+      for (let c = 2; c <= 2 + (Math.max(ist.sorumlu.yillar.length, ist.konu.yillar.length) + 1) * 2; c++) ws2.getColumn(c).width = 11;
+    }
+
+    const buf = await wb.xlsx.writeBuffer();
+    saveAs(new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }),
+      `${UYG_CEVRE_MODU ? 'Cevre_' : ''}Uygunsuzluk_Ozet_Listesi_${gunAyYil(bugunIso()).replace(/\./g, '-')}.xlsx`);
+  });
 }
 
 // Mail Gönder'in EmailJS'e ikinci bir link olarak eklediği "Uygunsuzluk
