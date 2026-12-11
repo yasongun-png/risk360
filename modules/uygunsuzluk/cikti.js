@@ -272,7 +272,7 @@ async function uygunsuzlukRaporuWordOlustur(indir = true) {
       });
     };
     const parcalar = [
-      bolumBasligi('UYGUNSUZLUK KAPANIŞ İSTATİSTİĞİ — YIL YIL'),
+      bolumBasligi('UYGUNSUZLUK KAPANIŞ İSTATİSTİĞİ'),
       new docx.Paragraph({ spacing: { after: mm(3) }, children: [metin('Yıl = bildirim tarihi. İptal edilenler sayılmaz. Birden fazla sorumlu yazılmış kayıt her birine sayılır; Toplam satırı kayıt sayısıdır.', { size: 16, color: '64748B', italics: true })] }),
       new docx.Paragraph({ spacing: { before: mm(2), after: mm(2) }, children: [metin('Sorumlu Bölüme Göre', { bold: true, size: 20 })] }),
       docxTablo(ist.sorumlu, 'Sorumlu Bölüm')
