@@ -1734,6 +1734,24 @@ function _sunumSlaytImzasi(metinler) {
   return (metinler || []).filter(m => String(m || '').trim()).slice(0, 2).map(m => String(m).replace(/\s+/g, ' ').trim()).join(' | ');
 }
 
+// Kayıtlı sıraya göre diz: sırada olanlar o sırayla; sırada olmayan (sonradan
+// eklenen) slayt, üretimde kendinden önce gelen slaydın hemen arkasına konur.
+function _sunumDuzeniUygula(kayitlar, sira) {
+  if (!sira || !sira.length) return kayitlar.slice();
+  const anahtarla = new Map(kayitlar.map(k => [k.anahtar, k]));
+  const sonuc = sira.filter(a => anahtarla.has(a)).map(a => anahtarla.get(a));
+  const yerlesik = new Set(sonuc);
+  kayitlar.forEach((k, i) => {
+    if (yerlesik.has(k)) return;
+    let j = i - 1;
+    while (j >= 0 && !yerlesik.has(kayitlar[j])) j--;
+    const konum = j < 0 ? 0 : sonuc.indexOf(kayitlar[j]) + 1;
+    sonuc.splice(konum, 0, k);
+    yerlesik.add(k);
+  });
+  return sonuc;
+}
+
 // pptxgenjs slayt nesnesinden yaklaşık görünüm (HTML, 1280×720 px = 13.33×7.5 inç).
 // Sunum Notları penceresinde slaydın küçük resmi için; yazı tipi/kırpma birebir değildir.
 function _sunumSlaytOnizlemeHtml(sl) {
@@ -2667,13 +2685,33 @@ async function pptxOlustur(secenek = {}) {
     if (_anahtarSayaci[a] > 1) a += '#' + _anahtarSayaci[a];
     k.anahtar = a;
   });
+  // Kullanıcının Sunum Notları penceresinde belirlediği sıra ve silinen slaytlar.
+  const duzen = toplanti.sunumDuzeni || {};
+  const siraliKayitlar = _sunumDuzeniUygula(_slaytKayitlari, duzen.sira);
+  const silinen = new Set(duzen.silinen || []);
   if (slaytListesiModu) {
-    return _slaytKayitlari.map((k, i) => ({
+    return siraliKayitlar.map((k, i) => ({
       no: i + 1, anahtar: k.anahtar, imza: _sunumSlaytImzasi(k.metinler),
       baslik: k.metinler.slice(0, 2).map(m => String(m).replace(/\s+/g, ' ').trim()).join(' — '),
       otoNot: k.notlar.join('\n\n').trim(),
+      silindi: silinen.has(k.anahtar),
       onizleme: _sunumSlaytOnizlemeHtml(k.slayt)
     }));
+  }
+  // Yeni dosya sırası (pptx._slides içindeki asıl indekslerle). Takip edilmeyen
+  // (otomatik sayfalanan) slaytlar önlerindeki slaytla birlikte taşınır.
+  // pptx._slides'a dokunulmaz (dokununca dosya bozuluyor); sıra, yazılan
+  // dosyanın presentation.xml slayt listesinde değiştirilir.
+  let _dosyaSirasi = null;
+  if ((duzen.sira && duzen.sira.length) || silinen.size) {
+    const gruplar = new Map(); let son = null; const basta = [];
+    pptx._slides.forEach((s, i) => {
+      if (s.__sunumKaydi) { son = s.__sunumKaydi; gruplar.set(son, [i]); }
+      else if (son) gruplar.get(son).push(i); else basta.push(i);
+    });
+    _dosyaSirasi = basta.slice();
+    siraliKayitlar.forEach(k => { if (!silinen.has(k.anahtar)) _dosyaSirasi.push(...(gruplar.get(k) || [])); });
+    if (!_dosyaSirasi.length) _dosyaSirasi = null;
   }
   const kullaniciNotlari = toplanti.sunumNotlari || {};
   _slaytKayitlari.forEach(k => {
@@ -2683,7 +2721,49 @@ async function pptxOlustur(secenek = {}) {
     if (metin) k.asilNot(metin);
   });
 
-  await pptx.writeFile({ fileName: `Kurul_Toplantisi_${toplanti.toplantiNo}.pptx` });
+  const dosyaAdi = `Kurul_Toplantisi_${toplanti.toplantiNo}.pptx`;
+  if (!_dosyaSirasi) { await pptx.writeFile({ fileName: dosyaAdi }); return; }
+  const blob = await _sunumSlaytSirasiniUygula(await pptx.write({ outputType: 'blob' }), _dosyaSirasi);
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = dosyaAdi;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+}
+
+// Yazılmış PPTX'te slayt sırasını değiştirir / slayt çıkarır. sira: tutulacak
+// slaytların asıl indeksleri (0 tabanlı, pptxgenjs'in slideN.xml = indeks+1),
+// yeni sırasıyla. Çıkarılan slaydın parçaları (slayt, notu, ilişkileri) silinir.
+async function _sunumSlaytSirasiniUygula(blob, sira) {
+  const zip = await JSZip.loadAsync(blob);
+  const sunumYol = 'ppt/presentation.xml', ilisikYol = 'ppt/_rels/presentation.xml.rels', turYol = '[Content_Types].xml';
+  let sunum = await zip.file(sunumYol).async('string');
+  let ilisik = await zip.file(ilisikYol).async('string');
+  let turler = await zip.file(turYol).async('string');
+  const ridNo = {};
+  (ilisik.match(/<Relationship\b[^>]*>/g) || []).forEach(r => {
+    const id = (r.match(/Id="([^"]+)"/) || [])[1], hedef = (r.match(/Target="slides\/slide(\d+)\.xml"/) || [])[1];
+    if (id && hedef) ridNo[id] = Number(hedef);
+  });
+  const liste = sunum.match(/<p:sldIdLst>([\s\S]*?)<\/p:sldIdLst>/);
+  const ogeler = (liste[1].match(/<p:sldId\b[^>]*\/>/g) || []).map(o => ({ xml: o, rid: (o.match(/r:id="([^"]+)"/) || [])[1] }));
+  const noIle = new Map(ogeler.map(o => [ridNo[o.rid], o]));
+  const tutulan = new Set(sira.map(i => i + 1));
+  sunum = sunum.replace(liste[0], '<p:sldIdLst>' + sira.map(i => (noIle.get(i + 1) || {}).xml || '').join('') + '</p:sldIdLst>');
+  for (const o of ogeler) {
+    const n = ridNo[o.rid];
+    if (tutulan.has(n)) continue;
+    ilisik = ilisik.replace(new RegExp(`<Relationship\\b[^>]*Id="${o.rid}"[^>]*/>`), '');
+    const sRel = zip.file(`ppt/slides/_rels/slide${n}.xml.rels`);
+    const notNo = sRel ? ((await sRel.async('string')).match(/notesSlide(\d+)\.xml/) || [])[1] : null;
+    [`ppt/slides/slide${n}.xml`, `ppt/slides/_rels/slide${n}.xml.rels`].concat(notNo ? [`ppt/notesSlides/notesSlide${notNo}.xml`, `ppt/notesSlides/_rels/notesSlide${notNo}.xml.rels`] : []).forEach(y => zip.remove(y));
+    turler = turler.replace(new RegExp(`<Override PartName="/ppt/slides/slide${n}\\.xml"[^>]*/>`), '');
+    if (notNo) turler = turler.replace(new RegExp(`<Override PartName="/ppt/notesSlides/notesSlide${notNo}\\.xml"[^>]*/>`), '');
+  }
+  zip.file(sunumYol, sunum); zip.file(ilisikYol, ilisik); zip.file(turYol, turler);
+  return zip.generateAsync({ type: 'blob', mimeType: 'application/vnd.openxmlformats-officedocument.presentationml.presentation', compression: 'DEFLATE' });
 }
 
 // Notlu PPTX'ten (PowerPoint'te konuşmacı notları yazılmış sunum) notları okur
@@ -2747,6 +2827,7 @@ async function sunumNotlariniPptxtenOku(dosya) {
 
 // ---- Sunum Notları penceresi
 let _sunumNotListesi = [];
+let _sunumDuzenDegisti = false;
 
 function _sunumNotKacir(s) {
   return String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -2754,9 +2835,19 @@ function _sunumNotKacir(s) {
 
 function _sunumNotlariCiz(notlar) {
   const govde = document.getElementById('sunumNotGovde');
-  govde.innerHTML = _sunumNotListesi.map(s => `<tr>
-    <td style="vertical-align:top;">${s.no}</td>
-    <td style="vertical-align:top; font-size:13px;">${s.onizleme ? `<div class="sunum-onizleme" data-sunum-onizle="${s.no}" title="Büyütmek için tıklayın" style="width:256px;height:144px;overflow:hidden;border:1px solid #cbd5e1;border-radius:4px;cursor:zoom-in;margin-bottom:4px;"><div style="transform:scale(0.2);transform-origin:0 0;pointer-events:none;">${s.onizleme}</div></div>` : ''}${_sunumNotKacir(s.baslik || s.anahtar)}${s.otoNot ? `<div style="font-size:11px; color:var(--metin-soluk); margin-top:4px;" title="${_sunumNotKacir(s.otoNot.slice(0, 600))}">+ otomatik veri notu var</div>` : ''}</td>
+  const dugme = 'style="padding:2px 6px; font-size:13px; line-height:1.2; min-width:30px; margin:0;"';
+  let sira = 0;
+  govde.innerHTML = _sunumNotListesi.map((s, i) => `<tr style="${s.silindi ? 'opacity:.45; background:#fef2f2;' : ''}">
+    <td style="vertical-align:top; white-space:nowrap;">
+      <div style="font-weight:700; margin-bottom:6px;">${s.silindi ? '—' : ++sira}</div>
+      <div style="display:flex; flex-direction:column; gap:4px;">
+        <button type="button" class="tablo-buton" ${dugme} data-sunum-islem="yukari" data-i="${i}" title="Bir yukarı taşı"${i === 0 ? ' disabled' : ''}>▲</button>
+        <button type="button" class="tablo-buton" ${dugme} data-sunum-islem="asagi" data-i="${i}" title="Bir aşağı taşı"${i === _sunumNotListesi.length - 1 ? ' disabled' : ''}>▼</button>
+        <button type="button" class="tablo-buton" ${dugme} data-sunum-islem="git" data-i="${i}" title="Belirli bir sıraya taşı">↕</button>
+        <button type="button" class="tablo-buton" ${dugme} data-sunum-islem="sil" data-i="${i}" title="${s.silindi ? 'Sunuma geri al' : 'Sunumdan çıkar'}">${s.silindi ? '↩' : '🗑'}</button>
+      </div>
+    </td>
+    <td style="vertical-align:top; font-size:13px;">${s.silindi ? '<div style="color:#b91c1c; font-weight:600; margin-bottom:4px;">Sunumdan çıkarıldı</div>' : ''}${s.onizleme ? `<div class="sunum-onizleme" data-sunum-onizle="${i}" title="Büyütmek için tıklayın" style="width:256px;height:144px;overflow:hidden;border:1px solid #cbd5e1;border-radius:4px;cursor:zoom-in;margin-bottom:4px;"><div style="transform:scale(0.2);transform-origin:0 0;pointer-events:none;">${s.onizleme}</div></div>` : ''}${_sunumNotKacir(s.baslik || s.anahtar)}${s.otoNot ? `<div style="font-size:11px; color:var(--metin-soluk); margin-top:4px;" title="${_sunumNotKacir(s.otoNot.slice(0, 600))}">+ otomatik veri notu var</div>` : ''}</td>
     <td style="vertical-align:top;"><textarea data-sunum-not="${_sunumNotKacir(s.anahtar)}" rows="7" style="width:100%; margin:0; min-height:144px;">${_sunumNotKacir(notlar[s.anahtar] || '')}</textarea></td>
   </tr>`).join('');
 }
@@ -2772,6 +2863,7 @@ async function sunumNotlariAc() {
   const durum = document.getElementById('sunumNotDurum');
   document.getElementById('sunumNotGovde').innerHTML = '<tr><td colspan="3">Slaytlar hazırlanıyor…</td></tr>';
   durum.textContent = '';
+  _sunumDuzenDegisti = false;
   katman.classList.add('acik');
   try {
     _sunumNotListesi = await pptxOlustur({ slaytListesi: true }) || [];
@@ -2794,9 +2886,29 @@ function _sunumNotlariBagla() {
   document.getElementById('btnSunumNotlari').addEventListener('click', sunumNotlariAc);
   // Küçük resme tıklayınca slayt büyük açılır; büyük görünüme tıklayınca kapanır.
   document.getElementById('sunumNotGovde').addEventListener('click', e => {
+    const islemBtn = e.target.closest('[data-sunum-islem]');
+    if (islemBtn) {
+      const i = Number(islemBtn.getAttribute('data-i'));
+      const islem = islemBtn.getAttribute('data-sunum-islem');
+      const liste = _sunumNotListesi;
+      const notlar = _sunumNotlariFormdan();
+      const tasi = (k, h) => { if (h < 0 || h >= liste.length || h === k) return; const [x] = liste.splice(k, 1); liste.splice(h, 0, x); };
+      if (islem === 'yukari') tasi(i, i - 1);
+      else if (islem === 'asagi') tasi(i, i + 1);
+      else if (islem === 'git') {
+        const c = prompt(`Bu slayt kaçıncı sıraya taşınsın? (1–${liste.length})`, String(i + 1));
+        const h = parseInt(c, 10);
+        if (!h) return;
+        tasi(i, Math.min(Math.max(h, 1), liste.length) - 1);
+      } else if (islem === 'sil') liste[i].silindi = !liste[i].silindi;
+      _sunumNotlariCiz(notlar);
+      _sunumDuzenDegisti = true;
+      document.getElementById('sunumNotDurum').textContent = 'Sıra/silme değişti — "Kaydet"e basınca PPTX\'e uygulanır.';
+      return;
+    }
     const kucuk = e.target.closest('[data-sunum-onizle]');
     if (!kucuk) return;
-    const s = _sunumNotListesi.find(x => String(x.no) === kucuk.getAttribute('data-sunum-onizle'));
+    const s = _sunumNotListesi[Number(kucuk.getAttribute('data-sunum-onizle'))];
     if (!s) return;
     const olcek = Math.min(window.innerWidth * 0.9 / 1280, window.innerHeight * 0.85 / 720);
     const buyuk = document.createElement('div');
@@ -2804,6 +2916,15 @@ function _sunumNotlariBagla() {
     buyuk.innerHTML = `<div style="width:${1280 * olcek}px;height:${720 * olcek}px;overflow:hidden;box-shadow:0 10px 40px rgba(0,0,0,.5);"><div style="transform:scale(${olcek});transform-origin:0 0;">${s.onizleme}</div></div>`;
     buyuk.addEventListener('click', () => buyuk.remove());
     document.body.appendChild(buyuk);
+  });
+  document.getElementById('sunumNotSiraSifirBtn').addEventListener('click', async () => {
+    if (!confirm('Slayt sırası programın varsayılan sırasına dönsün ve çıkarılan slaytlar geri gelsin mi? (Notlar korunur)')) return;
+    const notlar = _sunumNotlariFormdan();
+    toplantiGuncelleRepo(_toplantiId, { sunumDuzeni: null });
+    _sunumNotListesi = await pptxOlustur({ slaytListesi: true }) || [];
+    _sunumNotlariCiz(notlar);
+    _sunumDuzenDegisti = false;
+    document.getElementById('sunumNotDurum').textContent = 'Varsayılan sıraya dönüldü. Notlarda değişiklik yaptıysanız "Kaydet"e basın.';
   });
   document.getElementById('sunumNotKapatBtn').addEventListener('click', kapat);
   document.getElementById('sunumNotXBtn').addEventListener('click', kapat);
@@ -2817,8 +2938,17 @@ function _sunumNotlariBagla() {
     const korunan = {};
     Object.keys(mevcut).forEach(a => { if (!_sunumNotListesi.some(s => s.anahtar === a)) korunan[a] = mevcut[a]; });
     const yeni = Object.assign(korunan, _sunumNotlariFormdan());
-    toplantiGuncelleRepo(_toplantiId, { sunumNotlari: yeni });
-    document.getElementById('sunumNotDurum').textContent = `Kaydedildi: ${Object.keys(yeni).length} not. PPTX Oluştur ile sunuma konuşmacı notu olarak girer.`;
+    const guncel = { sunumNotlari: yeni };
+    if (_sunumDuzenDegisti) {
+      guncel.sunumDuzeni = {
+        sira: _sunumNotListesi.map(s => s.anahtar),
+        silinen: _sunumNotListesi.filter(s => s.silindi).map(s => s.anahtar)
+      };
+    }
+    toplantiGuncelleRepo(_toplantiId, guncel);
+    _sunumDuzenDegisti = false;
+    const silSay = _sunumNotListesi.filter(s => s.silindi).length;
+    document.getElementById('sunumNotDurum').textContent = `Kaydedildi: ${Object.keys(yeni).length} not` + (silSay ? `, ${silSay} slayt sunumdan çıkarıldı` : '') + '. PPTX Oluştur ile sunuma uygulanır.';
   });
   document.getElementById('sunumNotPptxDosya').addEventListener('change', async e => {
     const dosya = e.target.files && e.target.files[0];

@@ -568,9 +568,10 @@
   <div class="modal-katman" id="sunumNotlariKatmani">
     <div class="modal-kutu" style="max-width:980px;">
       <h3>📝 Sunum Notları</h3>
-      <p style="font-size:13px; color:var(--metin-soluk); margin:0 0 10px;">Buraya yazdıklarınız "PPTX Oluştur" ile üretilen sunumda ilgili slaydın <b>konuşmacı notu</b> olur (sunucu görünümünde yalnız siz görürsünüz). Programın kendi eklediği notlar (kaza ayrıntısı, karar metni vb.) sizin notunuzun altına "— Veri notu —" başlığıyla eklenir. PowerPoint'te not yazdığınız bir sunumu da içe aktarabilirsiniz; notlar slayt başlıklarına göre eşlenir.</p>
+      <p style="font-size:13px; color:var(--metin-soluk); margin:0 0 10px;">Slaytları ▲▼ ile taşıyabilir, 🗑 ile sunumdan çıkarabilirsiniz (↩ geri alır). Buraya yazdıklarınız "PPTX Oluştur" ile üretilen sunumda ilgili slaydın <b>konuşmacı notu</b> olur (sunucu görünümünde yalnız siz görürsünüz). Programın kendi eklediği notlar (kaza ayrıntısı, karar metni vb.) sizin notunuzun altına "— Veri notu —" başlığıyla eklenir. PowerPoint'te not yazdığınız bir sunumu da içe aktarabilirsiniz; notlar slayt başlıklarına göre eşlenir.</p>
       <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-bottom:10px;">
         <label class="ikincil" style="display:inline-block; padding:6px 12px; border:1px solid var(--cizgi, #cbd5e1); border-radius:6px; cursor:pointer; margin:0;">📥 Notlu PPTX'ten Al<input type="file" id="sunumNotPptxDosya" accept=".pptx" style="display:none;"></label>
+        <button type="button" class="ikincil" id="sunumNotSiraSifirBtn" title="Taşıma ve silmeleri geri alır">↺ Varsayılan Sıra</button>
         <span id="sunumNotDurum" style="font-size:13px; color:var(--metin-soluk);"></span>
       </div>
       <div class="tablo-scroll" style="max-height:60vh;">
@@ -611,7 +612,7 @@
   <script src="../../core/xlsx-bicimli.js?v=1"></script>
   <script src="../../core/kaza-istatistik.js?v=15"></script>
   <script src="model.js?v=20261113c"></script>
-  <script src="cikti.js?v=87"></script>
+  <script src="cikti.js?v=89"></script>
   <script src="karar-formu.js?v=3"></script>
   <script src="validation.js"></script>
   <script src="repository.js?v=2"></script>
