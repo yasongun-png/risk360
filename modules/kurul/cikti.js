@@ -1734,6 +1734,79 @@ function _sunumSlaytImzasi(metinler) {
   return (metinler || []).filter(m => String(m || '').trim()).slice(0, 2).map(m => String(m).replace(/\s+/g, ' ').trim()).join(' | ');
 }
 
+// pptxgenjs slayt nesnesinden yaklaşık görünüm (HTML, 1280×720 px = 13.33×7.5 inç).
+// Sunum Notları penceresinde slaydın küçük resmi için; yazı tipi/kırpma birebir değildir.
+function _sunumSlaytOnizlemeHtml(sl) {
+  if (!sl) return '';
+  const PX = 96, SWI = 13.333, SHI = 7.5;
+  const k = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const olcu = (v, tam) => {
+    if (v == null) return 0;
+    if (typeof v === 'string' && v.trim().endsWith('%')) return parseFloat(v) / 100 * tam * PX;
+    const n = Number(v) || 0;
+    return (Math.abs(n) > 500 ? n / 914400 : n) * PX;
+  };
+  const kutu = o => `left:${olcu(o.x, SWI)}px;top:${olcu(o.y, SHI)}px;width:${olcu(o.w, SWI)}px;height:${o.h == null ? 'auto' : olcu(o.h, SHI) + 'px'};`;
+  const renk = c => (c && typeof c === 'object' ? c.color : c) || '';
+  const yaziStil = (op, varsayilan = {}) => {
+    const o = Object.assign({}, varsayilan, op || {});
+    let s = '';
+    if (o.fontSize) s += `font-size:${o.fontSize * PX / 72}px;`;
+    if (o.color) s += `color:#${renk(o.color)};`;
+    if (o.bold) s += 'font-weight:700;';
+    if (o.italic) s += 'font-style:italic;';
+    return s;
+  };
+  const metinHtml = (metin, op) => {
+    if (metin == null) return '';
+    if (!Array.isArray(metin)) return k(metin);
+    return metin.map(r => `<span style="${yaziStil(r && r.options)}">${k(r && r.text)}</span>${r && r.options && r.options.breakLine ? '\n' : ''}`).join('');
+  };
+  const nesne = o => {
+    const op = o.options || {};
+    if (o._type === 'image') {
+      const m = (sl._relsMedia || []).find(r => r.rId === o.imageRid) || {};
+      const src = m.data && /^(data:)?image\//.test(m.data) ? (m.data.startsWith('data:') ? m.data : 'data:' + m.data) : (m.path || o.image || '');
+      const sigdir = op.sizing && op.sizing.type === 'cover' ? 'cover' : 'contain';
+      return src ? `<img src="${k(src)}" style="position:absolute;${kutu(op)}object-fit:${sigdir};" loading="lazy">` : '';
+    }
+    if (o._type === 'table') {
+      const colW = (op.colW || []).map(w => olcu(w, SWI));
+      const satirlar = (o.arrTabRows || []).map(row => '<tr>' + row.filter(c => !(c && (c._hmerge || c._vmerge))).map(c => {
+        const co = (c && c.options) || {};
+        const dolgu = renk(co.fill);
+        const yazi = c && typeof c === 'object' && 'text' in c ? c.text : c;
+        return `<td${co.colspan ? ` colspan="${co.colspan}"` : ''}${co.rowspan ? ` rowspan="${co.rowspan}"` : ''} style="border:1px solid #cbd5e1;padding:2px 4px;vertical-align:middle;${dolgu ? `background:#${dolgu};` : ''}${yaziStil(co, { fontSize: op.fontSize, color: op.color })}${co.align ? `text-align:${co.align};` : ''}">${metinHtml(yazi)}</td>`;
+      }).join('') + '</tr>').join('');
+      return `<table style="position:absolute;${kutu(Object.assign({}, op, { h: null }))}border-collapse:collapse;table-layout:fixed;font-size:${(op.fontSize || 12) * PX / 72}px;white-space:pre-wrap;">${colW.length ? '<colgroup>' + colW.map(w => `<col style="width:${w}px">`).join('') + '</colgroup>' : ''}${satirlar}</table>`;
+    }
+    if (o._type === 'chart') {
+      const g = (sl._relsChart || []).find(r => r.rId === o.chartRid) || {};
+      const seri = (g.data && g.data[0]) || {};
+      const degerler = (seri.values || []).map(Number);
+      const enb = Math.max(1, ...degerler);
+      const yatay = (g.opts || op).barDir === 'bar';
+      const renkler = ((g.opts || op).chartColors || ['1D4ED8']);
+      const cubuk = degerler.map((v, i) => yatay
+        ? `<div style="display:flex;align-items:center;gap:4px;flex:1;font-size:13px;"><span style="width:28%;text-align:right;overflow:hidden;white-space:nowrap;">${k((seri.labels || [])[i])}</span><span style="height:60%;width:${v / enb * 60}%;background:#${renkler[0]};"></span><span>${v}</span></div>`
+        : `<div style="flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;font-size:12px;"><span>${v}</span><span style="width:70%;height:${v / enb * 80}%;background:#${renkler[i % renkler.length] || renkler[0]};"></span><span style="white-space:nowrap;overflow:hidden;max-width:100%;">${k((seri.labels || [])[i])}</span></div>`).join('');
+      return `<div style="position:absolute;${kutu(op)}display:flex;${yatay ? 'flex-direction:column;' : 'align-items:stretch;'}gap:2px;padding:6px;box-sizing:border-box;background:rgba(255,255,255,.6);">${cubuk}</div>`;
+    }
+    // metin / şekil
+    const dolgu = renk(op.fill);
+    const cizgi = op.line && op.line.type !== 'none' && renk(op.line) ? `border:${Math.max(1, (op.line.width || 1) * PX / 72)}px solid #${renk(op.line)};` : '';
+    const sekil = o.shape === 'ellipse' ? 'border-radius:50%;' : (o.shape === 'roundRect' ? `border-radius:${(op.rectRadius || 0.1) * PX}px;` : '');
+    const dikey = { top: 'flex-start', bottom: 'flex-end' }[op.valign] || 'center';
+    const yatayH = { center: 'center', right: 'right', ctr: 'center' }[op.align] || 'left';
+    const saydam = op.fill && op.fill.transparency ? `opacity:${1 - op.fill.transparency / 100};` : '';
+    return `<div style="position:absolute;${kutu(op)}box-sizing:border-box;overflow:hidden;display:flex;flex-direction:column;justify-content:${dikey};text-align:${yatayH};white-space:pre-wrap;line-height:1.15;padding:${o.text ? '4px 7px' : 0};${dolgu ? `background:#${dolgu};` : ''}${saydam}${cizgi}${sekil}${yaziStil(op, { fontSize: 18, color: '000000' })}"><div>${metinHtml(o.text)}</div></div>`;
+  };
+  const yer = sl._slideLayout || {};
+  const arka = renk(sl._background) || renk(yer._background) || 'FFFFFF';
+  const icerik = [].concat(yer._slideObjects || [], sl._slideObjects || []).map(o => { try { return nesne(o); } catch (e) { return ''; } }).join('');
+  return `<div style="position:relative;width:${SWI * PX}px;height:${SHI * PX}px;overflow:hidden;background:#${arka};font-family:Calibri,Arial,sans-serif;">${icerik}</div>`;
+}
+
 async function pptxOlustur(secenek = {}) {
   const slaytListesiModu = !!secenek.slaytListesi;
   const toplanti = toplantiIdIleGetirRepo(_toplantiId);
@@ -1771,7 +1844,7 @@ async function pptxOlustur(secenek = {}) {
   const _asilAddSlide = pptx.addSlide.bind(pptx);
   pptx.addSlide = (...argumanlar) => {
     const sl = _asilAddSlide(...argumanlar);
-    const kayit = { anahtar: '', metinler: [], notlar: [], asilNot: sl.addNotes.bind(sl) };
+    const kayit = { anahtar: '', metinler: [], notlar: [], asilNot: sl.addNotes.bind(sl), slayt: sl };
     _slaytKayitlari.push(kayit);
     const asilMetin = sl.addText.bind(sl);
     sl.addText = (metin, ayar) => {
@@ -2598,7 +2671,8 @@ async function pptxOlustur(secenek = {}) {
     return _slaytKayitlari.map((k, i) => ({
       no: i + 1, anahtar: k.anahtar, imza: _sunumSlaytImzasi(k.metinler),
       baslik: k.metinler.slice(0, 2).map(m => String(m).replace(/\s+/g, ' ').trim()).join(' — '),
-      otoNot: k.notlar.join('\n\n').trim()
+      otoNot: k.notlar.join('\n\n').trim(),
+      onizleme: _sunumSlaytOnizlemeHtml(k.slayt)
     }));
   }
   const kullaniciNotlari = toplanti.sunumNotlari || {};
@@ -2682,8 +2756,8 @@ function _sunumNotlariCiz(notlar) {
   const govde = document.getElementById('sunumNotGovde');
   govde.innerHTML = _sunumNotListesi.map(s => `<tr>
     <td style="vertical-align:top;">${s.no}</td>
-    <td style="vertical-align:top; font-size:13px;">${_sunumNotKacir(s.baslik || s.anahtar)}${s.otoNot ? `<div style="font-size:11px; color:var(--metin-soluk); margin-top:4px;" title="${_sunumNotKacir(s.otoNot.slice(0, 600))}">+ otomatik veri notu var</div>` : ''}</td>
-    <td><textarea data-sunum-not="${_sunumNotKacir(s.anahtar)}" rows="2" style="width:100%; margin:0; min-height:44px;">${_sunumNotKacir(notlar[s.anahtar] || '')}</textarea></td>
+    <td style="vertical-align:top; font-size:13px;">${s.onizleme ? `<div class="sunum-onizleme" data-sunum-onizle="${s.no}" title="Büyütmek için tıklayın" style="width:256px;height:144px;overflow:hidden;border:1px solid #cbd5e1;border-radius:4px;cursor:zoom-in;margin-bottom:4px;"><div style="transform:scale(0.2);transform-origin:0 0;pointer-events:none;">${s.onizleme}</div></div>` : ''}${_sunumNotKacir(s.baslik || s.anahtar)}${s.otoNot ? `<div style="font-size:11px; color:var(--metin-soluk); margin-top:4px;" title="${_sunumNotKacir(s.otoNot.slice(0, 600))}">+ otomatik veri notu var</div>` : ''}</td>
+    <td style="vertical-align:top;"><textarea data-sunum-not="${_sunumNotKacir(s.anahtar)}" rows="7" style="width:100%; margin:0; min-height:144px;">${_sunumNotKacir(notlar[s.anahtar] || '')}</textarea></td>
   </tr>`).join('');
 }
 
@@ -2718,6 +2792,19 @@ function _sunumNotlariBagla() {
   if (!katman) return;
   const kapat = () => katman.classList.remove('acik');
   document.getElementById('btnSunumNotlari').addEventListener('click', sunumNotlariAc);
+  // Küçük resme tıklayınca slayt büyük açılır; büyük görünüme tıklayınca kapanır.
+  document.getElementById('sunumNotGovde').addEventListener('click', e => {
+    const kucuk = e.target.closest('[data-sunum-onizle]');
+    if (!kucuk) return;
+    const s = _sunumNotListesi.find(x => String(x.no) === kucuk.getAttribute('data-sunum-onizle'));
+    if (!s) return;
+    const olcek = Math.min(window.innerWidth * 0.9 / 1280, window.innerHeight * 0.85 / 720);
+    const buyuk = document.createElement('div');
+    buyuk.style.cssText = 'position:fixed;inset:0;background:rgba(15,23,42,.75);z-index:10000;display:flex;align-items:center;justify-content:center;cursor:zoom-out;';
+    buyuk.innerHTML = `<div style="width:${1280 * olcek}px;height:${720 * olcek}px;overflow:hidden;box-shadow:0 10px 40px rgba(0,0,0,.5);"><div style="transform:scale(${olcek});transform-origin:0 0;">${s.onizleme}</div></div>`;
+    buyuk.addEventListener('click', () => buyuk.remove());
+    document.body.appendChild(buyuk);
+  });
   document.getElementById('sunumNotKapatBtn').addEventListener('click', kapat);
   document.getElementById('sunumNotXBtn').addEventListener('click', kapat);
   document.getElementById('sunumNotKaydetBtn').addEventListener('click', () => {
