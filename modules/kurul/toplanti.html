@@ -43,6 +43,7 @@
       <button type="button" class="ikincil" id="btnKararNotFormu" title="Toplantıda karar not almak için boş alanlı Word formu">📝 Karar Not Formu (Word)</button>
       <button type="button" class="ikincil" id="btnReportPDF">Kurul Raporu PDF</button>
       <button type="button" class="ikincil" id="btnPPTX">PPTX Oluştur</button>
+      <button type="button" class="ikincil" id="btnSunumNotlari" title="PPTX'te her slaydın konuşmacı notuna yazılacak kendi notlarınız">📝 Sunum Notları</button>
       <button type="button" class="ikincil" id="btnFotoPPTX" title="Karar fotoğrafları ve karar numaraları, sırasıyla">🖼️ PPTX Foto Sunumu</button>
       <button type="button" class="ikincil" id="btnImzaListesiWord">İmza Listesi Word</button>
       <button type="button" class="ikincil" id="btnFormAyarlari">Form Ayarları</button>
@@ -563,6 +564,29 @@
     </div>
   </div>
 
+  <!-- Sunum Notları: PPTX'te her slaydın konuşmacı notuna yazılır -->
+  <div class="modal-katman" id="sunumNotlariKatmani">
+    <div class="modal-kutu" style="max-width:980px;">
+      <h3>📝 Sunum Notları</h3>
+      <p style="font-size:13px; color:var(--metin-soluk); margin:0 0 10px;">Buraya yazdıklarınız "PPTX Oluştur" ile üretilen sunumda ilgili slaydın <b>konuşmacı notu</b> olur (sunucu görünümünde yalnız siz görürsünüz). Programın kendi eklediği notlar (kaza ayrıntısı, karar metni vb.) sizin notunuzun altına "— Veri notu —" başlığıyla eklenir. PowerPoint'te not yazdığınız bir sunumu da içe aktarabilirsiniz; notlar slayt başlıklarına göre eşlenir.</p>
+      <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-bottom:10px;">
+        <label class="ikincil" style="display:inline-block; padding:6px 12px; border:1px solid var(--cizgi, #cbd5e1); border-radius:6px; cursor:pointer; margin:0;">📥 Notlu PPTX'ten Al<input type="file" id="sunumNotPptxDosya" accept=".pptx" style="display:none;"></label>
+        <span id="sunumNotDurum" style="font-size:13px; color:var(--metin-soluk);"></span>
+      </div>
+      <div class="tablo-scroll" style="max-height:60vh;">
+        <table class="veri-tablosu">
+          <thead><tr><th style="width:44px;">No</th><th style="width:34%;">Slayt</th><th>Notunuz</th></tr></thead>
+          <tbody id="sunumNotGovde"></tbody>
+        </table>
+      </div>
+      <div class="modal-eylemler">
+        <button type="button" class="ikincil" id="sunumNotKapatBtn">Kapat</button>
+        <button type="button" class="birincil" id="sunumNotKaydetBtn">Notları Kaydet</button>
+      </div>
+      <button type="button" class="tablo-buton" id="sunumNotXBtn" style="position:absolute; top:20px; right:24px;">✕</button>
+    </div>
+  </div>
+
   <div id="yazdirmaAlani"></div>
 
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
@@ -587,7 +611,7 @@
   <script src="../../core/xlsx-bicimli.js?v=1"></script>
   <script src="../../core/kaza-istatistik.js?v=15"></script>
   <script src="model.js?v=20261113c"></script>
-  <script src="cikti.js?v=85"></script>
+  <script src="cikti.js?v=86"></script>
   <script src="karar-formu.js?v=3"></script>
   <script src="validation.js"></script>
   <script src="repository.js?v=2"></script>

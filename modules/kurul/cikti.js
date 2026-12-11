@@ -1716,14 +1716,33 @@ function fotoSigdirNesnesi(url, x, y, w, h) {
   const iw = o.w * oran, ih = o.h * oran;
   return Object.assign(kaynak, { x: x + (w - iw) / 2, y: y + (h - ih) / 2, w: iw, h: ih });
 }
-async function pptxOlustur() {
+// ==================== SUNUM NOTLARI (kullanıcı notu → konuşmacı notu) ====================
+// Kullanıcı isteği (2026-12-11): "isg kurulu pptx'de kullanıcı notlarını
+// ekleyebileceğim bir altyapı; oraya yazdıklarım sunumda kullanıcı notu olsun".
+// Her slayt üretilirken başlığından kararlı bir anahtar alır (sıra sayaçları
+// "· 1 / 17" atılır; aynı anahtar tekrar ederse "#2"). Notlar toplantı kaydında
+// sunumNotlari = { anahtar: metin } olarak durur; PPTX'te konuşmacı notu =
+// kullanıcı notu + (otomatik not varsa) "— Veri notu —" + otomatik not.
+const _SUNUM_VERI_NOTU_AYRACI = '— Veri notu —';
+
+function _sunumNotuNormal(metin) {
+  return String(metin || '').replace(/\s+·\s+\d+\s*\/\s*\d+/g, '').replace(/\s+/g, ' ').trim();
+}
+
+// Slaydın ilk iki metninden imza — notlu PPTX içe aktarılırken slaytları eşlemek için.
+function _sunumSlaytImzasi(metinler) {
+  return (metinler || []).filter(m => String(m || '').trim()).slice(0, 2).map(m => String(m).replace(/\s+/g, ' ').trim()).join(' | ');
+}
+
+async function pptxOlustur(secenek = {}) {
+  const slaytListesiModu = !!secenek.slaytListesi;
   const toplanti = toplantiIdIleGetirRepo(_toplantiId);
   if (!toplanti) return;
 
   const gundem = kurulGundemSirala(toplanti.gundem || []);
   const olaylarHam = toplantiOlaylariniGetir(_toplantiId);
   const { devreden: devredenHam, yeni: yeniHam } = _ciktiKararVerisi(_toplantiId);
-  if (!(await _oyEksikKontrolVeUyar(yeniHam, devredenHam))) return;
+  if (!slaytListesiModu && !(await _oyEksikKontrolVeUyar(yeniHam, devredenHam))) return;
   const tespitEdilenUygunsuzluklarHam = toplantiTespitEdilenUygunsuzluklariGetir(toplanti);
   const kapananUygunsuzluklarHam = toplantiKapananUygunsuzluklariGetir(toplanti);
   const aylikEgitimler = toplantiAylikEgitimleriGetir(toplanti);
@@ -1741,10 +1760,30 @@ async function pptxOlustur() {
     _pdfUygunsuzluklariFotoCoz(kapananUygunsuzluklarHam),
     fotoBuyukCoz(firma ? firmaLogoGetir(firma.id) : '')
   ]);
-  await fotoOlculeriniHazirla(devreden, yeni, olaylar, tespitEdilenUygunsuzluklar, kapananUygunsuzluklar, logoUrl);
+  if (!slaytListesiModu) await fotoOlculeriniHazirla(devreden, yeni, olaylar, tespitEdilenUygunsuzluklar, kapananUygunsuzluklar, logoUrl);
 
   const pptx = new PptxGenJS();
   pptx.layout = 'LAYOUT_WIDE';
+
+  // Her slayt kaydedilir: ilk metinleri (anahtar/imza), otomatik notları.
+  // addNotes burada toplanır, en sonda kullanıcı notuyla birlikte bir kez yazılır.
+  const _slaytKayitlari = [];
+  const _asilAddSlide = pptx.addSlide.bind(pptx);
+  pptx.addSlide = (...argumanlar) => {
+    const sl = _asilAddSlide(...argumanlar);
+    const kayit = { anahtar: '', metinler: [], notlar: [], asilNot: sl.addNotes.bind(sl) };
+    _slaytKayitlari.push(kayit);
+    const asilMetin = sl.addText.bind(sl);
+    sl.addText = (metin, ayar) => {
+      const duz = Array.isArray(metin) ? metin.map(p => (p && p.text) || '').join('') : String(metin == null ? '' : metin);
+      if (duz.trim() && kayit.metinler.length < 3) kayit.metinler.push(duz);
+      return asilMetin(metin, ayar);
+    };
+    sl.addNotes = not => { if (String(not || '').trim()) kayit.notlar.push(String(not)); return sl; };
+    sl.__sunumKaydi = kayit;
+    return sl;
+  };
+  const _slaytAnahtariVer = (sl, anahtar) => { if (sl && sl.__sunumKaydi && !sl.__sunumKaydi.anahtar) sl.__sunumKaydi.anahtar = anahtar; };
 
   // ---- Kurumsal tasarım sistemi (kullanıcı isteği: "daha modern ve etkin",
   // "bütün müdürlerin olduğu toplantıda kullanıyorum" -- yönetim kurulu
@@ -1820,6 +1859,7 @@ async function pptxOlustur() {
   const bolumAraSlaydi = (baslik, altBaslik) => {
     _bolumNo++;
     const sl = pptx.addSlide();
+    _slaytAnahtariVer(sl, 'BÖLÜM|' + _sunumNotuNormal(baslik));
     sl.background = { color: R.birincilKoyu };
     sl.addShape(pptx.ShapeType.rect, { x: 0, y: 0, w: SW, h: 0.16, fill: { color: R.birincil } });
     sl.addShape(pptx.ShapeType.rect, { x: 0, y: SH - 0.16, w: SW, h: 0.16, fill: { color: R.birincil } });
@@ -1879,6 +1919,7 @@ async function pptxOlustur() {
   // Başlık şeridi: sol renkli çubuk + üst bilgi satırı (sıra/toplam) — tüm
   // "kart" slaytlarında (olay/karar/uygunsuzluk) ortak.
   const kartBasligi = (sl, ustEtiket, baslik) => {
+    _slaytAnahtariVer(sl, 'KART|' + _sunumNotuNormal(ustEtiket) + '|' + _sunumNotuNormal(baslik));
     sl.addShape(pptx.ShapeType.rect, { x: 0.22, y: 0.5, w: 0.07, h: 0.62, fill: { color: R.birincil } });
     sl.addText(ustEtiket, { x: M, y: 0.42, w: 11.8, h: 0.28, fontSize: 11, bold: true, color: R.birincil, charSpacing: 1 });
     // Uzun başlık (ör. uygunsuzluk konusu cümle uzunluğunda) üst etiketin ve kutunun üstüne taşmasın: tek satıra sığacak şekilde küçült/kısalt.
@@ -2544,7 +2585,171 @@ async function pptxOlustur() {
     sl.addText(metin, { x: M + 0.3, y: 1.55, w: SW - 2 * M - 0.6, h: 4.9, fontSize: 10.5, color: R.baslik, valign: 'top' });
   });
 
+  // Anahtarı olmayan slayt (kapak, foto slaytları) ilk metninden anahtar alır;
+  // tekrar eden anahtarlara sıra eklenir (ör. aynı karar no iki kararda).
+  const _anahtarSayaci = {};
+  _slaytKayitlari.forEach(k => {
+    let a = k.anahtar || ('METİN|' + _sunumNotuNormal(k.metinler[0] || 'Slayt'));
+    _anahtarSayaci[a] = (_anahtarSayaci[a] || 0) + 1;
+    if (_anahtarSayaci[a] > 1) a += '#' + _anahtarSayaci[a];
+    k.anahtar = a;
+  });
+  if (slaytListesiModu) {
+    return _slaytKayitlari.map((k, i) => ({
+      no: i + 1, anahtar: k.anahtar, imza: _sunumSlaytImzasi(k.metinler),
+      baslik: k.metinler.slice(0, 2).map(m => String(m).replace(/\s+/g, ' ').trim()).join(' — '),
+      otoNot: k.notlar.join('\n\n').trim()
+    }));
+  }
+  const kullaniciNotlari = toplanti.sunumNotlari || {};
+  _slaytKayitlari.forEach(k => {
+    const kul = String(kullaniciNotlari[k.anahtar] || '').trim();
+    const oto = k.notlar.join('\n\n').trim();
+    const metin = kul && oto ? `${kul}\n\n${_SUNUM_VERI_NOTU_AYRACI}\n${oto}` : (kul || oto);
+    if (metin) k.asilNot(metin);
+  });
+
   await pptx.writeFile({ fileName: `Kurul_Toplantisi_${toplanti.toplantiNo}.pptx` });
+}
+
+// Notlu PPTX'ten (PowerPoint'te konuşmacı notları yazılmış sunum) notları okur
+// ve bu toplantının slaytlarıyla eşler. Eşleme: slaydın ilk iki metni (üst
+// etiket + başlık); sıra korunarak ileriye doğru aranır. "— Veri notu —"
+// ayracından sonrası (programın kendi yazdığı otomatik not) alınmaz.
+async function sunumNotlariniPptxtenOku(dosya) {
+  if (typeof JSZip === 'undefined') throw new Error('ZIP kütüphanesi yüklenemedi.');
+  const zip = await JSZip.loadAsync(dosya);
+  const xml = async yol => { const f = zip.file(yol); return f ? new DOMParser().parseFromString(await f.async('string'), 'application/xml') : null; };
+  const yolCoz = (taban, hedef) => {
+    const parca = taban.split('/').slice(0, -1);
+    hedef.split('/').forEach(p => { if (p === '..') parca.pop(); else if (p && p !== '.') parca.push(p); });
+    return parca.join('/');
+  };
+  const ilisikler = async yol => {
+    const d = await xml(yol.replace(/([^/]+)$/, '_rels/$1.rels'));
+    return d ? Array.from(d.getElementsByTagName('Relationship')).map(r => ({ id: r.getAttribute('Id'), tur: r.getAttribute('Type') || '', hedef: yolCoz(yol, r.getAttribute('Target') || '') })) : [];
+  };
+  const paragrafMetni = el => Array.from(el.getElementsByTagNameNS('*', 'p')).map(p =>
+    Array.from(p.childNodes).map(c => c.localName === 'r' || c.localName === 'fld' ? (c.getElementsByTagNameNS('*', 't')[0] || {}).textContent || '' : (c.localName === 'br' ? '\n' : '')).join('')).join('\n');
+
+  const sunum = await xml('ppt/presentation.xml');
+  const sunumIlisik = await ilisikler('ppt/presentation.xml');
+  const slaytYollari = Array.from(sunum.getElementsByTagNameNS('*', 'sldId')).map(s => {
+    const rid = s.getAttribute('r:id') || s.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships', 'id');
+    return (sunumIlisik.find(r => r.id === rid) || {}).hedef;
+  }).filter(Boolean);
+
+  const yuklenen = [];
+  for (const yol of slaytYollari) {
+    const d = await xml(yol);
+    const metinler = d ? Array.from(d.getElementsByTagNameNS('*', 'sp')).map(sp => { const tx = sp.getElementsByTagNameNS('*', 'txBody')[0]; return tx ? paragrafMetni(tx) : ''; }).filter(m => m.trim()) : [];
+    const notIlisik = (await ilisikler(yol)).find(r => /\/notesSlide$/.test(r.tur));
+    let not = '';
+    if (notIlisik) {
+      const n = await xml(notIlisik.hedef);
+      const govde = n && Array.from(n.getElementsByTagNameNS('*', 'sp')).find(sp => { const ph = sp.getElementsByTagNameNS('*', 'ph')[0]; return ph && ph.getAttribute('type') === 'body'; });
+      if (govde) not = paragrafMetni(govde.getElementsByTagNameNS('*', 'txBody')[0]);
+    }
+    yuklenen.push({ imza: _sunumSlaytImzasi(metinler), baslik: metinler.slice(0, 2).join(' — ').replace(/\s+/g, ' '), not });
+  }
+
+  const liste = await pptxOlustur({ slaytListesi: true });
+  const kullanilan = new Set();
+  let imlec = 0;
+  const sonuc = { notlar: {}, eslesen: 0, notsuz: 0, eslesmeyen: [] };
+  yuklenen.forEach(y => {
+    let j = -1;
+    for (let i = imlec; i < liste.length; i++) if (!kullanilan.has(i) && liste[i].imza === y.imza) { j = i; break; }
+    if (j < 0) j = liste.findIndex((s, i) => !kullanilan.has(i) && s.imza === y.imza);
+    const kullaniciKismi = String(y.not || '').split(_SUNUM_VERI_NOTU_AYRACI)[0].trim();
+    if (j < 0) { if (kullaniciKismi) sonuc.eslesmeyen.push(y.baslik || '(başlıksız slayt)'); return; }
+    kullanilan.add(j); imlec = j + 1;
+    if (!kullaniciKismi || kullaniciKismi === liste[j].otoNot) { sonuc.notsuz++; return; }
+    sonuc.notlar[liste[j].anahtar] = kullaniciKismi;
+    sonuc.eslesen++;
+  });
+  return sonuc;
+}
+
+// ---- Sunum Notları penceresi
+let _sunumNotListesi = [];
+
+function _sunumNotKacir(s) {
+  return String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+}
+
+function _sunumNotlariCiz(notlar) {
+  const govde = document.getElementById('sunumNotGovde');
+  govde.innerHTML = _sunumNotListesi.map(s => `<tr>
+    <td style="vertical-align:top;">${s.no}</td>
+    <td style="vertical-align:top; font-size:13px;">${_sunumNotKacir(s.baslik || s.anahtar)}${s.otoNot ? `<div style="font-size:11px; color:var(--metin-soluk); margin-top:4px;" title="${_sunumNotKacir(s.otoNot.slice(0, 600))}">+ otomatik veri notu var</div>` : ''}</td>
+    <td><textarea data-sunum-not="${_sunumNotKacir(s.anahtar)}" rows="2" style="width:100%; margin:0; min-height:44px;">${_sunumNotKacir(notlar[s.anahtar] || '')}</textarea></td>
+  </tr>`).join('');
+}
+
+function _sunumNotlariFormdan() {
+  const notlar = {};
+  document.querySelectorAll('#sunumNotGovde [data-sunum-not]').forEach(t => { const v = t.value.trim(); if (v) notlar[t.getAttribute('data-sunum-not')] = v; });
+  return notlar;
+}
+
+async function sunumNotlariAc() {
+  const katman = document.getElementById('sunumNotlariKatmani');
+  const durum = document.getElementById('sunumNotDurum');
+  document.getElementById('sunumNotGovde').innerHTML = '<tr><td colspan="3">Slaytlar hazırlanıyor…</td></tr>';
+  durum.textContent = '';
+  katman.classList.add('acik');
+  try {
+    _sunumNotListesi = await pptxOlustur({ slaytListesi: true }) || [];
+  } catch (e) {
+    console.error(e);
+    document.getElementById('sunumNotGovde').innerHTML = `<tr><td colspan="3">Slaytlar hazırlanamadı: ${_sunumNotKacir(e.message || e)}</td></tr>`;
+    return;
+  }
+  const toplanti = toplantiIdIleGetirRepo(_toplantiId) || {};
+  const kayitli = toplanti.sunumNotlari || {};
+  _sunumNotlariCiz(kayitli);
+  const eski = Object.keys(kayitli).filter(a => !_sunumNotListesi.some(s => s.anahtar === a));
+  durum.textContent = `${_sunumNotListesi.length} slayt, ${Object.keys(kayitli).length - eski.length} notlu.` + (eski.length ? ` ${eski.length} not artık olmayan bir slayda ait (kaydedince silinmez).` : '');
+}
+
+function _sunumNotlariBagla() {
+  const katman = document.getElementById('sunumNotlariKatmani');
+  if (!katman) return;
+  const kapat = () => katman.classList.remove('acik');
+  document.getElementById('btnSunumNotlari').addEventListener('click', sunumNotlariAc);
+  document.getElementById('sunumNotKapatBtn').addEventListener('click', kapat);
+  document.getElementById('sunumNotXBtn').addEventListener('click', kapat);
+  document.getElementById('sunumNotKaydetBtn').addEventListener('click', () => {
+    if (typeof kullaniciEklemeYapabilirMi === 'function' && typeof oturumdakiKullanici === 'function' && !kullaniciEklemeYapabilirMi(oturumdakiKullanici(), 'kurul')) {
+      alert('Bu işlem için yetkiniz yok.'); return;
+    }
+    const toplanti = toplantiIdIleGetirRepo(_toplantiId) || {};
+    const mevcut = toplanti.sunumNotlari || {};
+    // Listede olmayan (artık üretilmeyen) slaytların notları korunur; listedekiler formdan.
+    const korunan = {};
+    Object.keys(mevcut).forEach(a => { if (!_sunumNotListesi.some(s => s.anahtar === a)) korunan[a] = mevcut[a]; });
+    const yeni = Object.assign(korunan, _sunumNotlariFormdan());
+    toplantiGuncelleRepo(_toplantiId, { sunumNotlari: yeni });
+    document.getElementById('sunumNotDurum').textContent = `Kaydedildi: ${Object.keys(yeni).length} not. PPTX Oluştur ile sunuma konuşmacı notu olarak girer.`;
+  });
+  document.getElementById('sunumNotPptxDosya').addEventListener('change', async e => {
+    const dosya = e.target.files && e.target.files[0];
+    e.target.value = '';
+    if (!dosya) return;
+    const durum = document.getElementById('sunumNotDurum');
+    durum.textContent = 'Sunum okunuyor…';
+    try {
+      const s = await sunumNotlariniPptxtenOku(dosya);
+      if (!_sunumNotListesi.length) _sunumNotListesi = await pptxOlustur({ slaytListesi: true }) || [];
+      const formdaki = _sunumNotlariFormdan();
+      _sunumNotlariCiz(Object.assign(formdaki, s.notlar));
+      durum.textContent = `${s.eslesen} slaydın notu alındı` + (s.eslesmeyen.length ? `; ${s.eslesmeyen.length} notlu slayt eşleşmedi (${s.eslesmeyen.slice(0, 3).join(' · ')}${s.eslesmeyen.length > 3 ? ' …' : ''})` : '') + '. Kontrol edip "Notları Kaydet"e basın.';
+    } catch (err) {
+      console.error(err);
+      durum.textContent = 'Sunum okunamadı: ' + (err.message || err);
+    }
+  });
 }
 
 // ==================== FOTOĞRAF SUNUMU (PPTX) ====================
@@ -2686,6 +2891,7 @@ function ciktiButonlariniBagla() {
       alert('PPTX üretilemedi: ' + (e.message || e));
     }
   });
+  _sunumNotlariBagla();
   document.getElementById('btnKararNotFormu').addEventListener('click', async () => {
     try { await konuBasliklariWordOlustur(true); } catch (e) { console.error(e); alert('Not formu üretilemedi: ' + (e.message || e)); }
   });
