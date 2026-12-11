@@ -54,7 +54,9 @@ function _uiAcikKapaliTablo(kayitlar, grupFn, secenek) {
   });
   satirlar.forEach(g => { g.oran = (g.kapali + g.acik) ? Math.round(g.kapali * 100 / (g.kapali + g.acik)) : null; });
   toplam.oran = (toplam.kapali + toplam.acik) ? Math.round(toplam.kapali * 100 / (toplam.kapali + toplam.acik)) : null;
-  return { yillar, satirlar, toplam };
+  // Kullanıcı (2026-12-11): "burada toplama gerek yok" — tek yıl varken Toplam
+  // sütunları o yılın aynısı; yalnız birden fazla yıl varsa gösterilir.
+  return { yillar, satirlar, toplam, toplamSutunu: yillar.length > 1 };
 }
 
 // ---- Sorumlu adı standartlaştırma (kullanıcı isteği 2026-12-11: aynı müdürlük

@@ -1245,11 +1245,11 @@ function _uygAcikKapaliTablosu(t, grupBaslik) {
   const yillar = t.yillar;
   const cizgi = 'border-left:2px solid var(--kenarlik, #cbd5e1);';
   const sayi = (v, renk, sol) => `<td style="text-align:center;${sol ? cizgi : ''}${v ? `color:${renk}; font-weight:700;` : 'color:#94a3b8;'}">${v || 0}</td>`;
-  const satir = (g, kalin) => `<tr${kalin ? ' style="background:#f1f5f9; font-weight:700;"' : ''}><td>${_usKacir(g.ad)}</td>${yillar.map(y => { const h = g.yil[y] || {}; return sayi(h.kapali, '#15803d', true) + sayi(h.acik, '#b91c1c'); }).join('')}${sayi(g.kapali, '#15803d', true)}${sayi(g.acik, '#b91c1c')}<td style="text-align:center;">${g.oran == null ? '-' : g.oran + '%'}</td></tr>`;
+  const satir = (g, kalin) => `<tr${kalin ? ' style="background:#f1f5f9; font-weight:700;"' : ''}><td>${_usKacir(g.ad)}</td>${yillar.map(y => { const h = g.yil[y] || {}; return sayi(h.kapali, '#15803d', true) + sayi(h.acik, '#b91c1c'); }).join('')}${t.toplamSutunu ? sayi(g.kapali, '#15803d', true) + sayi(g.acik, '#b91c1c') : ''}<td style="text-align:center;">${g.oran == null ? '-' : g.oran + '%'}</td></tr>`;
   return `<div class="tablo-scroll"><table class="veri-tablosu">
     <thead>
-      <tr><th rowspan="2">${grupBaslik}</th>${yillar.map(y => `<th colspan="2" style="text-align:center;${cizgi}">${y}</th>`).join('')}<th colspan="2" style="text-align:center;${cizgi}">Toplam</th><th rowspan="2" style="text-align:center;">Kapanma Oranı</th></tr>
-      <tr>${yillar.concat(['T']).map(() => `<th style="text-align:center;${cizgi}">Kapatılan</th><th style="text-align:center;">Açık</th>`).join('')}</tr>
+      <tr><th rowspan="2">${grupBaslik}</th>${yillar.map(y => `<th colspan="2" style="text-align:center;${cizgi}">${y}</th>`).join('')}${t.toplamSutunu ? `<th colspan="2" style="text-align:center;${cizgi}">Toplam</th>` : ''}<th rowspan="2" style="text-align:center;">Kapanma Oranı</th></tr>
+      <tr>${yillar.concat(t.toplamSutunu ? ['T'] : []).map(() => `<th style="text-align:center;${cizgi}">Kapatılan</th><th style="text-align:center;">Açık</th>`).join('')}</tr>
     </thead>
     <tbody>${t.satirlar.map(g => satir(g)).join('')}${satir(t.toplam, true)}</tbody>
   </table></div>`;

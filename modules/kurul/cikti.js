@@ -2715,7 +2715,8 @@ async function pptxOlustur(secenek = {}) {
       const yillar = t.yillar;
       const tabloW = SW - 2 * M;
       const ilkW = 3.2, oranW = 1.0;
-      const hW = (tabloW - ilkW - oranW) / ((yillar.length + 1) * 2);
+      const ekT = t.toplamSutunu ? 1 : 0;
+      const hW = (tabloW - ilkW - oranW) / ((yillar.length + ekT) * 2);
       const fs = satirlar.length > 9 ? 9.5 : 11;
       const rowH = satirlar.length > 9 ? 0.3 : 0.36;
       const zemin = R.bg;
@@ -2724,17 +2725,17 @@ async function pptxOlustur(secenek = {}) {
       const satir = (g, kalin) => [
         { text: g.ad, options: { color: R.baslik, bold: kalin, valign: 'middle', fill: kalin ? { color: zemin } : undefined } },
         ...yillar.flatMap(y => { const x = g.yil[y] || {}; return [sayiH(x.kapali, '15803D', kalin, kalin ? zemin : null), sayiH(x.acik, 'B91C1C', kalin, kalin ? zemin : null)]; }),
-        sayiH(g.kapali, '15803D', true, zemin), sayiH(g.acik, 'B91C1C', true, zemin),
+        ...(ekT ? [sayiH(g.kapali, '15803D', true, zemin), sayiH(g.acik, 'B91C1C', true, zemin)] : []),
         { text: g.oran == null ? '-' : '%' + g.oran, options: { align: 'center', valign: 'middle', bold: true, color: R.birincil, fill: { color: zemin } } }
       ];
       const ust = [
         Object.assign(baslikHucre(grupBaslik, 'left'), {}), ...yillar.map(y => Object.assign(baslikHucre(y), { options: Object.assign({}, baslikHucre(y).options, { colspan: 2 }) })),
-        Object.assign(baslikHucre('Toplam'), { options: Object.assign({}, baslikHucre('Toplam').options, { colspan: 2 }) }),
+        ...(ekT ? [Object.assign(baslikHucre('Toplam'), { options: Object.assign({}, baslikHucre('Toplam').options, { colspan: 2 }) })] : []),
         baslikHucre('Kapanma')
       ];
-      const alt = [baslikHucre(''), ...yillar.concat(['T']).flatMap(() => [baslikHucre('Kapatılan'), baslikHucre('Açık')]), baslikHucre('Oranı')];
+      const alt = [baslikHucre(''), ...yillar.concat(ekT ? ['T'] : []).flatMap(() => [baslikHucre('Kapatılan'), baslikHucre('Açık')]), baslikHucre('Oranı')];
       sl.addTable([ust, alt, ...satirlar.map(g => satir(g)), satir(t.toplam, true)], {
-        x: M, y: 1.3, w: tabloW, colW: [ilkW, ...Array((yillar.length + 1) * 2).fill(hW), oranW],
+        x: M, y: 1.3, w: tabloW, colW: [ilkW, ...Array((yillar.length + ekT) * 2).fill(hW), oranW],
         fontSize: fs, rowH, border: { type: 'solid', color: R.cizgi, pt: 0.75 }, autoPage: false
       });
       const notY = Math.min(6.6, 1.3 + rowH * (satirlar.length + 3) + 0.15);

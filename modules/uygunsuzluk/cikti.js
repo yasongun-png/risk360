@@ -237,7 +237,8 @@ async function uygunsuzlukRaporuWordOlustur(indir = true) {
     const docxTablo = (t, grupBaslik) => {
       const yillar = t.yillar;
       const ilkW = Math.round(SAYFA_GEN * 0.26), oranW = Math.round(SAYFA_GEN * 0.08);
-      const hucreW = Math.floor((SAYFA_GEN - ilkW - oranW) / ((yillar.length + 1) * 2));
+      const ekT = t.toplamSutunu ? 1 : 0;
+      const hucreW = Math.floor((SAYFA_GEN - ilkW - oranW) / ((yillar.length + ekT) * 2));
       const kenar = { top: hucreKenar, bottom: hucreKenar, left: hucreKenar, right: hucreKenar };
       const h = (text, w, o = {}) => new docx.TableCell({
         width: { size: w, type: docx.WidthType.DXA }, margins: hucreBosluk, verticalAlign: docx.VerticalAlign.CENTER, borders: kenar,
@@ -249,22 +250,22 @@ async function uygunsuzlukRaporuWordOlustur(indir = true) {
       const satir = (g, kalin) => new docx.TableRow({ cantSplit: true, children: [
         h(g.ad, ilkW, { sol: true, kalin, zemin: kalin ? 'F1F5F9' : undefined }),
         ...yillar.flatMap(y => { const x = g.yil[y] || {}; return [sayiH(x.kapali, '15803D', kalin ? 'F1F5F9' : undefined, kalin), sayiH(x.acik, 'B91C1C', kalin ? 'F1F5F9' : undefined, kalin)]; }),
-        sayiH(g.kapali, '15803D', 'F1F5F9', true), sayiH(g.acik, 'B91C1C', 'F1F5F9', true),
+        ...(ekT ? [sayiH(g.kapali, '15803D', 'F1F5F9', true), sayiH(g.acik, 'B91C1C', 'F1F5F9', true)] : []),
         h(g.oran == null ? '-' : g.oran + '%', oranW, { kalin: true, zemin: 'F1F5F9' })
       ] });
       const bz = 'E5E7EB';
       return new docx.Table({
         width: { size: SAYFA_GEN, type: docx.WidthType.DXA },
-        columnWidths: [ilkW, ...Array((yillar.length + 1) * 2).fill(hucreW), oranW],
+        columnWidths: [ilkW, ...Array((yillar.length + ekT) * 2).fill(hucreW), oranW],
         layout: docx.TableLayoutType.FIXED,
         rows: [
           new docx.TableRow({ tableHeader: true, children: [
             h(grupBaslik, ilkW, { rowSpan: 2, kalin: true, zemin: bz, sol: true }),
             ...yillar.map(y => h(y, hucreW * 2, { span: 2, kalin: true, zemin: bz })),
-            h('Toplam', hucreW * 2, { span: 2, kalin: true, zemin: bz }),
+            ...(ekT ? [h('Toplam', hucreW * 2, { span: 2, kalin: true, zemin: bz })] : []),
             h('Kapanma Oranı', oranW, { rowSpan: 2, kalin: true, zemin: bz })
           ] }),
-          new docx.TableRow({ tableHeader: true, children: yillar.concat(['T']).flatMap(() => [h('Kapatılan', hucreW, { kalin: true, zemin: bz }), h('Açık', hucreW, { kalin: true, zemin: bz })]) }),
+          new docx.TableRow({ tableHeader: true, children: yillar.concat(ekT ? ['T'] : []).flatMap(() => [h('Kapatılan', hucreW, { kalin: true, zemin: bz }), h('Açık', hucreW, { kalin: true, zemin: bz })]) }),
           ...t.satirlar.map(g => satir(g)),
           satir(t.toplam, true)
         ]
@@ -381,19 +382,20 @@ function uygunsuzlukOzetExcelOlustur() {
         const y = t.yillar;
         const r1 = ws2.getRow(satirNo), r2 = ws2.getRow(satirNo + 1);
         r1.getCell(1).value = grupBaslik; ws2.mergeCells(satirNo, 1, satirNo + 1, 1);
-        y.concat(['Toplam']).forEach((yil, i) => {
+        const yT = t.toplamSutunu ? y.concat(['Toplam']) : y;
+        yT.forEach((yil, i) => {
           const c = 2 + i * 2;
           r1.getCell(c).value = yil; ws2.mergeCells(satirNo, c, satirNo, c + 1);
           r2.getCell(c).value = 'Kapatılan'; r2.getCell(c + 1).value = 'Açık';
         });
-        const oc = 2 + (y.length + 1) * 2;
+        const oc = 2 + yT.length * 2;
         r1.getCell(oc).value = 'Kapanma Oranı'; ws2.mergeCells(satirNo, oc, satirNo + 1, oc);
         for (let c = 1; c <= oc; c++) { baslikStil(r1.getCell(c)); baslikStil(r2.getCell(c)); }
         satirNo += 2;
         t.satirlar.concat([t.toplam]).forEach((g, gi, arr) => {
           const r = ws2.getRow(satirNo++);
           r.getCell(1).value = g.ad;
-          y.concat(['__T']).forEach((yil, i) => {
+          (t.toplamSutunu ? y.concat(['__T']) : y).forEach((yil, i) => {
             const h = yil === '__T' ? g : (g.yil[yil] || {});
             r.getCell(2 + i * 2).value = h.kapali || 0;
             r.getCell(3 + i * 2).value = h.acik || 0;
