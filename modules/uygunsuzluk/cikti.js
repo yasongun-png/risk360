@@ -273,6 +273,12 @@ async function uygunsuzlukRaporuWordOlustur(indir = true) {
     };
     const parcalar = [
       bolumBasligi('UYGUNSUZLUK KAPANIŞ İSTATİSTİĞİ'),
+      // Kullanıcı (2026-12-11): "toplamın oranı da yazsın yani tüm bölümlerin".
+      new docx.Paragraph({ spacing: { after: mm(2) }, children: [
+        metin('Tüm bölümlerde genel kapanma oranı: ', { bold: true, size: 22 }),
+        metin(ist.sorumlu.toplam.oran == null ? '-' : '%' + ist.sorumlu.toplam.oran, { bold: true, size: 22, color: '1D4ED8' }),
+        metin(`  (toplam ${ist.sorumlu.toplam.kapali + ist.sorumlu.toplam.acik} uygunsuzluk: ${ist.sorumlu.toplam.kapali} kapatıldı, ${ist.sorumlu.toplam.acik} açık)`, { size: 20, color: '374151' })
+      ] }),
       new docx.Paragraph({ spacing: { after: mm(3) }, children: [metin('Yıl = bildirim tarihi. İptal edilenler sayılmaz. Birden fazla sorumlu yazılmış kayıt her birine sayılır; Toplam satırı kayıt sayısıdır.', { size: 16, color: '64748B', italics: true })] }),
       new docx.Paragraph({ spacing: { before: mm(2), after: mm(2) }, children: [metin('Sorumlu Bölüme Göre', { bold: true, size: 20 })] }),
       docxTablo(ist.sorumlu, 'Sorumlu Bölüm')
