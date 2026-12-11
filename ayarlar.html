@@ -269,7 +269,7 @@
       window.location.reload();
     }
   </script>
-<script>if ('serviceWorker' in navigator) { navigator.serviceWorker.register('sw.js'); }</script>
+<script>if ('serviceWorker' in navigator) { navigator.serviceWorker.register('sw.js').catch(() => {}); }</script>
 <script src="core/rehber.js?v=20261209c"></script>
 <script src="core/rehber-yonetim.js?v=20261210a"></script>
 </body>

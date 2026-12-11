@@ -652,7 +652,7 @@
       }
     }
   </script>
-<script>if ('serviceWorker' in navigator) { navigator.serviceWorker.register('../../sw.js'); }</script>
+<script>if ('serviceWorker' in navigator) { navigator.serviceWorker.register('../../sw.js').catch(() => {}); }</script>
 <script src="../../core/rehber.js?v=20261209c"></script>
 <script src="rehber-icerik.js?v=20261209c"></script>
 </body>
