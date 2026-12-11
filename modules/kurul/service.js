@@ -467,7 +467,7 @@ function _kaynakOlayliBosKararlariTemizle(toplantiId) {
 // "11.2025.01" / "11.2025-1" gibi elle yazılmış numaraları standart AA.YYYY/SS biçimine çevirir.
 function kararNoNormallestir(no) {
   const s = String(no || '').trim();
-  const m = s.match(/^(\d{1,2})[.\/-](\d{4})[.\/-](\d{1,3})$/);
+  const m = s.match(/^(\d{1,2})[.\/-](\d{4})[.\/-](\d{1,3})\.?$/); // sondaki nokta ("09.2026/04.") da kabul
   return m ? m[1].padStart(2, '0') + '.' + m[2] + '/' + m[3].padStart(2, '0') : s;
 }
 
@@ -570,7 +570,12 @@ function kararGuncelle(id, veriler) {
 
   const mevcut = kararIdIleGetirRepo(id);
   const kararNo = kararNoNormallestir(veriler.kararNo) || (mevcut ? mevcut.kararNo : '');
-  if (kararNo && _kararNoCakisani(kararNo, id)) return { basarili: false, hatalar: { kararNo: 'Bu Karar No (' + kararNo + ') başka bir kararda kullanılıyor.' } };
+  // 2026-12-11: eskiden kalma çift numaralı bir kararın (ör. iki tane
+  // 09.2026/04) yalnız metni düzenlenirken de kayıt engelleniyordu. Numara
+  // DEĞİŞMEDİYSE izin verilir; çakışma yalnız yeni bir numara seçilince
+  // denetlenir (çiftler "Numaraları Düzelt" ile giderilir).
+  const noDegisti = !mevcut || kararNoNormallestir(mevcut.kararNo) !== kararNo;
+  if (kararNo && noDegisti && _kararNoCakisani(kararNo, id)) return { basarili: false, hatalar: { kararNo: 'Bu Karar No (' + kararNo + ') başka bir kararda kullanılıyor.' } };
   const guncellenen = kararGuncelleRepo(id, {
     kararNo,
     kararMetni: veriler.kararMetni.trim(),
