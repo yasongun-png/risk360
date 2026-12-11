@@ -2393,6 +2393,33 @@ async function pptxOlustur(secenek = {}) {
       }
     }
 
+    // 2a) Kullanıcı isteği (2026-12-11): bölüm bazında iş kazası ısı haritası (bölüm × ay).
+    const ih = kdPptx.isiHaritasi;
+    if (ih && ih.satirlar.length) {
+      const sl = yeniSlayt();
+      kartBasligi(sl, 'İSG İSTATİSTİKLERİ', `${kdPptx.yil} Yılı Bölüm Bazında İş Kazası Isı Haritası (Ocak–${kdPptx.sonAyAdi})`);
+      const satirlar = ih.satirlar.slice(0, 14);
+      const ayN = ih.aylar.length;
+      const tabloW = SW - 2 * M;
+      const bolumW = 3.1, topW = 0.85, gunW = 0.95;
+      const ayW = (tabloW - bolumW - topW - gunW) / ayN;
+      const rowH = satirlar.length > 10 ? 0.3 : 0.36;
+      const fs = satirlar.length > 10 ? 9.5 : 10.5;
+      const isiHucre = (v, gun) => {
+        const r = kazaIsiRengi(v, ih.enBuyuk);
+        return { text: v ? (gun ? [{ text: String(v), options: { bold: true, color: r.yazi, breakLine: true } }, { text: `${gun} g`, options: { fontSize: fs - 2.5, color: r.yazi } }] : String(v)) : '·', options: { fill: { color: r.zemin }, color: r.yazi, bold: !!v, align: 'center', valign: 'middle' } };
+      };
+      const duz = (t, ek) => ({ text: t, options: Object.assign({ color: R.baslik, valign: 'middle' }, ek || {}) });
+      sl.addTable([
+        [baslikHucre('Kazanın Olduğu Bölüm', 'left'), ...ih.aylar.map(a => baslikHucre(a.slice(0, 3))), baslikHucre('Toplam'), baslikHucre('Kayıp Gün')],
+        ...satirlar.map(s => [duz(s.etiket), ...s.aylar.map((v, i) => isiHucre(v, s.gunler[i])), duz(String(s.toplam), { bold: true, align: 'center', color: R.birincil }), duz(String(s.kayipGun), { align: 'center' })]),
+        [duz('Toplam', { bold: true, fill: { color: R.bg } }), ...ih.ayToplam.map(v => duz(String(v), { bold: true, align: 'center', fill: { color: R.bg } })), duz(String(ih.toplam), { bold: true, align: 'center', color: R.birincil, fill: { color: R.bg } }), duz(String(ih.satirlar.reduce((t, s) => t + s.kayipGun, 0)), { bold: true, align: 'center', fill: { color: R.bg } })]
+      ], { x: M, y: 1.3, w: tabloW, colW: [bolumW, ...Array(ayN).fill(ayW), topW, gunW], fontSize: fs, rowH, border: { type: 'solid', color: R.cizgi, pt: 0.75 }, autoPage: false });
+      const notY = Math.min(6.55, 1.3 + rowH * (satirlar.length + 2) + 0.2);
+      sl.addText(`Renk koyulaştıkça o bölümde o ay daha çok iş kazası olmuştur (sarı → turuncu → kırmızı). "g" = iş günü kaybı.${ih.satirlar.length > satirlar.length ? ` En çok kazalı ${satirlar.length} bölüm gösterilmiştir.` : ''}`,
+        { x: M, y: notY, w: tabloW, h: 0.35, fontSize: 9, italic: true, color: R.soluk });
+    }
+
     // 2b) Kullanıcı isteği (2026-12-10): müdürlük bazında çalışan sayısına oranlı
     // değerlendirme — "100 çalışan başına iş kazası". Solda tablo, sağda oran çubukları.
     const md = typeof kazaMudurlukDegerlendirmesi === 'function' ? kazaMudurlukDegerlendirmesi(kdPptx.yil, kdPptx.sonAy, toplanti.tarih) : null;

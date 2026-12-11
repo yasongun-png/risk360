@@ -1247,6 +1247,27 @@ function calismaSaatiKaydet() {
 // Kullanıcı isteği: kurul raporundaki iş kazası grafikleri ve istatistikleri
 // Olay/Kaza'da da olsun — aynı hesap ve grafikler (core/kaza-istatistik.js).
 // Seçilen yıl bu yılsa Ocak–bu ay ve bugüne kadar, geçmiş bir yılsa tüm yıl.
+// Kullanıcı isteği (2026-12-11): bölüm bazında iş kazası ısı haritası (bölüm × ay).
+function _kazaIsiHaritasiHtml(kd) {
+  const h = kd && kd.isiHaritasi;
+  if (!h || !h.satirlar.length) return '';
+  const hucre = (v, gun) => {
+    const r = kazaIsiRengi(v, h.enBuyuk);
+    return `<td style="text-align:center; background:#${r.zemin}; color:#${r.yazi}; font-weight:${v ? 700 : 400}; padding:6px 4px; border:1px solid #e2e8f0;" title="${v} kaza${gun ? `, ${gun} gün kayıp` : ''}">${v || '·'}${gun ? `<div style="font-size:10px; font-weight:400; opacity:.85;">${gun} g</div>` : ''}</td>`;
+  };
+  const kisaAy = a => a.slice(0, 3);
+  return `
+    <h4 style="margin:6px 0 8px;">${kd.yil} Yılı Bölüm Bazında İş Kazası Isı Haritası (Ocak–${kd.sonAyAdi})</h4>
+    <div class="tablo-scroll" style="margin-bottom:6px;"><table class="veri-tablosu" style="border-collapse:collapse;">
+      <thead><tr><th>Kazanın Olduğu Bölüm</th>${h.aylar.map(a => `<th style="text-align:center;">${kisaAy(a)}</th>`).join('')}<th style="text-align:center;">Toplam</th><th style="text-align:center;">Kayıp Gün</th></tr></thead>
+      <tbody>
+        ${h.satirlar.map(s => `<tr><td style="white-space:nowrap;">${_okKacir(s.etiket)}</td>${s.aylar.map((v, i) => hucre(v, s.gunler[i])).join('')}<td style="text-align:center; font-weight:700;">${s.toplam}</td><td style="text-align:center;">${s.kayipGun}</td></tr>`).join('')}
+        <tr style="font-weight:700; background:#f1f5f9;"><td>Toplam</td>${h.ayToplam.map(v => `<td style="text-align:center;">${v}</td>`).join('')}<td style="text-align:center;">${h.toplam}</td><td style="text-align:center;">${h.satirlar.reduce((t, s) => t + s.kayipGun, 0)}</td></tr>
+      </tbody>
+    </table></div>
+    <p style="font-size:12px; color:var(--metin-soluk); margin:0 0 14px;">Renk koyulaştıkça o bölümde o ay daha çok iş kazası olmuştur (sarı → turuncu → kırmızı). Hücredeki "g" iş günü kaybıdır.</p>`;
+}
+
 function kazaIstatistikleriniCiz() {
   const secim = document.getElementById('kazaIstYil');
   const kutu = document.getElementById('kazaIstatistikKutusu');
@@ -1285,6 +1306,7 @@ function kazaIstatistikleriniCiz() {
     ${kd.bolumKarsilastirma && kd.bolumKarsilastirma.yerler && kd.bolumKarsilastirma.yerler.length
       ? tablo(['Kazanın Olduğu Bölüm', 'Adet', 'Kazalı Kimin Çalışanı'], kd.bolumKarsilastirma.yerler.map(b => [b.etiket, String(b.sayi), b.kazalilarMetni]))
       : kd.bolumler.length ? tablo(['Bölüm / Birim', 'Adet'], kd.bolumler.map(b => [b.etiket, String(b.sayi)])) : '<div class="bos-durum gorunur">Kayıt yok.</div>'}
+    ${_kazaIsiHaritasiHtml(kd)}
     <h4 style="margin:6px 0 8px;">${kd.yil} Yılı İş Kazaları ve Açıklamaları (Ocak–${kd.sonAyAdi})</h4>
     ${kd.kazalarTumu.length
       ? tablo(['Tarih', 'Tür', 'Yer / Birim', 'Kayıp Gün', 'Açıklama'], kd.kazalarTumu.map(k => [gunAyYil(k.tarih) || '-', k.tur, k.yer || '-', String(k.kayipGun), k.aciklama || 'Açıklama girilmemiş.']))

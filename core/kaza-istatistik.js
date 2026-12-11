@@ -336,8 +336,36 @@ function kazaIstatistikleriHesapla(yil, sonAy, sinirTarih) {
   const referans = sinirTarih ? new Date(sinirTarih + 'T00:00:00') : new Date();
   const kazasizGun = sonKazaTarihi ? Math.max(0, Math.round((referans - new Date(sonKazaTarihi + 'T00:00:00')) / 86400000)) : null;
 
+  // Kullanıcı isteği (2026-12-11): "iş kazaları ısı haritası — bölüm bazında,
+  // 2026 yılı kazaları için". Satır = kazanın olduğu bölüm (Bölüm Dağılımı ile
+  // aynı gruplama), sütun = ay; hücre = iş kazası sayısı (+ iş günü kaybı).
+  const isiHaritasi = (() => {
+    const gruplar = new Map();
+    bu.kayitlar.filter(kazaMi).forEach(k => {
+      const ad = bolumAdi(k);
+      const anahtar = kazaBolumAnahtari(ad) || '—';
+      const g = gruplar.get(anahtar) || { yazimlar: new Map(), aylar: Array(sonAy).fill(0), gunler: Array(sonAy).fill(0), toplam: 0, kayipGun: 0 };
+      const a = ayNo(k) - 1;
+      if (a >= 0 && a < sonAy) { g.aylar[a]++; g.gunler[a] += Number(k.kayipGun) || 0; }
+      g.toplam++; g.kayipGun += Number(k.kayipGun) || 0;
+      if (ad) g.yazimlar.set(ad, (g.yazimlar.get(ad) || 0) + 1);
+      gruplar.set(anahtar, g);
+    });
+    const satirlar = Array.from(gruplar.values()).map(g => {
+      const yazim = g.yazimlar.size ? Array.from(g.yazimlar.entries()).sort((a, b) => b[1] - a[1])[0][0] : 'Bölüm belirtilmemiş';
+      const etiket = standartBolumler.includes(yazim) ? yazim : yazim.charAt(0).toLocaleUpperCase('tr-TR') + yazim.slice(1);
+      return { etiket, aylar: g.aylar, gunler: g.gunler, toplam: g.toplam, kayipGun: g.kayipGun };
+    }).sort((a, b) => b.toplam - a.toplam || b.kayipGun - a.kayipGun || a.etiket.localeCompare(b.etiket, 'tr'));
+    const ayToplam = Array(sonAy).fill(0).map((_, i) => satirlar.reduce((t, s) => t + s.aylar[i], 0));
+    return {
+      aylar: AY_ADLARI.slice(0, sonAy), satirlar, ayToplam,
+      enBuyuk: Math.max(0, ...satirlar.flatMap(s => s.aylar)),
+      toplam: satirlar.reduce((t, s) => t + s.toplam, 0)
+    };
+  })();
+
   return {
-    yil, sonAy, sonAyAdi: AY_ADLARI[sonAy - 1], yillar, besYil,
+    yil, sonAy, sonAyAdi: AY_ADLARI[sonAy - 1], yillar, besYil, isiHaritasi,
     tahminiSaatYillari: yillar.filter(x => x.saatTahmini).map(x => x.yil),
     aylar, kazalarTumu, aylikKarsilastirma,
     aylikKaza: { bu: aylik(bu, kazaMi), onceki: aylik(onceki, kazaMi) },
@@ -467,6 +495,19 @@ function kazaMudurlukDegerlendirmesi(yil, sonAy, sinirTarih) {
     genelGunOran: toplamCalisan ? kazalar.reduce((t, k) => t + (Number(k.kayipGun) || 0), 0) * 100 / toplamCalisan : null,
     belirsizKaza, personelsiz
   };
+}
+
+// Isı haritası renk ölçeği: 0 = beyaz, az = sarı, orta = turuncu, en çok = koyu kırmızı.
+// Hex (# yok) döner; PPTX ve ekran aynı renkleri kullanır.
+function kazaIsiRengi(deger, enBuyuk) {
+  if (!deger || !enBuyuk) return { zemin: 'FFFFFF', yazi: '94A3B8' };
+  const duraklar = [[254, 240, 138], [251, 146, 60], [220, 38, 38], [127, 29, 29]];
+  const t = enBuyuk === 1 ? 0.55 : (deger - 1) / (enBuyuk - 1);
+  const k = t * (duraklar.length - 1);
+  const i = Math.min(duraklar.length - 2, Math.floor(k));
+  const f = k - i;
+  const rgb = duraklar[i].map((c, j) => Math.round(c + (duraklar[i + 1][j] - c) * f));
+  return { zemin: rgb.map(c => c.toString(16).padStart(2, '0')).join('').toUpperCase(), yazi: t > 0.45 ? 'FFFFFF' : '1E293B' };
 }
 
 // Pasta grafiklerinde ilk 6 dilim ayrı, kalanı "Diğer"; "Diğer" etiketinde
