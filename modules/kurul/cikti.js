@@ -535,7 +535,7 @@ function _uygunsuzlukDegerlendirmeVerisi(toplanti) {
   const ist = toplantiUygunsuzlukIstatistikleriHesapla(toplanti);
   if (!ist) return null;
   const oran = ist.tamamlamaOrani == null ? '-' : '%' + Math.round(ist.tamamlamaOrani);
-  const grafik = _aylikGrupluGrafikCiz(`${ist.yil} Yılı Aylık Açılan / Kapatılan Uygunsuzluklar`, ist.aylik.map(a => a.ay), [
+  const grafik = _aylikGrupluGrafikCiz(`${ist.yil} Yılı Aylık Açılan / Kapatılan Saha Uygunsuzlukları`, ist.aylik.map(a => a.ay), [
     { ad: 'Açılan', renk: '#dc2626', degerler: ist.aylik.map(a => a.acilan) },
     { ad: 'Kapatılan', renk: '#16a34a', degerler: ist.aylik.map(a => a.kapatilan) }
   ]);
@@ -879,8 +879,8 @@ async function kurulRaporuWordOlustur() {
   const usTablo = usVeri ? new docx.Table({
     width: { size: 100, type: docx.WidthType.PERCENTAGE },
     rows: [
-      [`${usVeri.ist.yil} Yılında Açılan Uygunsuzluk`, String(usVeri.ist.acilan)],
-      ['Kapatılan Uygunsuzluklar', String(usVeri.ist.kapatilan)],
+      [`${usVeri.ist.yil} Yılında Açılan Saha Uygunsuzluğu`, String(usVeri.ist.acilan)],
+      ['Kapatılan Saha Uygunsuzlukları', String(usVeri.ist.kapatilan)],
       ['Hâlen Açık', String(usVeri.ist.acik)],
       ['Tamamlama Oranı', usVeri.oran]
     ].map(([etiket, deger]) => new docx.TableRow({ cantSplit: true, children: [
@@ -1269,7 +1269,7 @@ async function konuBasliklariWordOlustur(notFormu = false) {
     bolumBasligi('UYGUNSUZLUKLARIN DEĞERLENDİRMESİ');
     const oranKb = usIstKb.tamamlamaOrani == null ? '-' : '%' + Math.round(usIstKb.tamamlamaOrani);
     [
-      `${usIstKb.yil} yılında açılan uygunsuzluk: ${usIstKb.acilan}`,
+      `${usIstKb.yil} yılında açılan saha uygunsuzluğu: ${usIstKb.acilan}`,
       `Kapatılan uygunsuzluk: ${usIstKb.kapatilan}`,
       `Hâlen açık: ${usIstKb.acik}`,
       `Tamamlama oranı: ${oranKb}`
@@ -1642,8 +1642,8 @@ async function kurulRaporuPdfOlustur() {
         return `<div class="section keep">
         <h2>10) Uygunsuzlukların Değerlendirmesi</h2>
         ${_pdfTablo(['Gösterge', 'Değer'], [
-          [`${v.ist.yil} Yılında Açılan Uygunsuzluk`, String(v.ist.acilan)],
-          ['Kapatılan Uygunsuzluklar', String(v.ist.kapatilan)],
+          [`${v.ist.yil} Yılında Açılan Saha Uygunsuzluğu`, String(v.ist.acilan)],
+          ['Kapatılan Saha Uygunsuzlukları', String(v.ist.kapatilan)],
           ['Hâlen Açık', String(v.ist.acik)],
           ['Tamamlama Oranı', v.oran]
         ])}
@@ -2692,11 +2692,11 @@ async function pptxOlustur(secenek = {}) {
   const usIstPptx = toplantiUygunsuzlukIstatistikleriHesapla(toplanti);
   if (usIstPptx) {
     const sl = yeniSlayt();
-    kartBasligi(sl, 'UYGUNSUZLUKLAR', `${usIstPptx.yil} Yılı Uygunsuzlukların Değerlendirmesi`);
+    kartBasligi(sl, 'UYGUNSUZLUKLAR', `${usIstPptx.yil} Yılı Saha Uygunsuzluklarının Değerlendirmesi`);
     const oranPptx = usIstPptx.tamamlamaOrani == null ? '-' : '%' + Math.round(usIstPptx.tamamlamaOrani);
     const kutularUs = [
-      { etiket: `${usIstPptx.yil} Yılında Açılan`, deger: String(usIstPptx.acilan) },
-      { etiket: 'Kapatılan Uygunsuzluklar', deger: String(usIstPptx.kapatilan) },
+      { etiket: `${usIstPptx.yil} Yılında Açılan Saha Uyg.`, deger: String(usIstPptx.acilan) },
+      { etiket: 'Kapatılan Saha Uyg.', deger: String(usIstPptx.kapatilan) },
       { etiket: 'Hâlen Açık', deger: String(usIstPptx.acik) },
       { etiket: 'Tamamlama Oranı', deger: oranPptx }
     ];

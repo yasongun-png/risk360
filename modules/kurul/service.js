@@ -1529,7 +1529,16 @@ function toplantiUygunsuzlukIstatistikleriHesapla(toplanti) {
   if (!/^\d{4}$/.test(yil)) return null;
   const sinir = (toplanti && toplanti.tarih) || '';
 
+  // Kullanıcı isteği (2026-12-12): "burada da yine saha uygunsuzlukları yazmalı,
+  // tamamı değil". Yalnız saha uygunsuzlukları sayılır: konusu adında "saha"
+  // geçenler (ör. "Saha Kontrolü Uygunsuzlukları") + konusuz olup Saha Denetimi
+  // modülünden gelenler. ÇSGB/Seveso denetimi, yemekhane, iş kazası, JSA vb. hariç.
+  const sahaKonuIdleri = new Set((oku(tenantAnahtar('uygunsuzluk_konulari'), []) || [])
+    .filter(c => /saha/i.test(c.ad || c.baslik || '')).map(c => c.id));
+  const sahaMi = k => (k.konuId ? sahaKonuIdleri.has(k.konuId) : (/saha/i.test(k.konuAdi || '') || /saha/i.test(k.kaynakTuru || '')));
+
   const yilinKayitlari = oku(tenantAnahtar('uygunsuzluk_kayitlari'), [])
+    .filter(k => sahaMi(k) && k.durum !== 'İptal')
     .filter(k => String(k.bildirimTarihi || '').slice(0, 4) === yil)
     .filter(k => !sinir || !k.bildirimTarihi || k.bildirimTarihi <= sinir);
 
