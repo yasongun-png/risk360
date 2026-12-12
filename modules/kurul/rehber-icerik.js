@@ -67,7 +67,7 @@
           {
             baslik: 'Toplantı Yönetimi modülüne hoş geldiniz',
             metin: `<p>İSG kurulu toplantılarını planlar, gündemi ve kararları yönetir; davet, imza listesi, kurul raporu (Word/PDF) ve sunum (PPTX) çıktılarını alırsınız. Açık kararlar kapanana kadar sonraki toplantılara kendiliğinden devreder.</p>
-              <p>Önerilen sıra: <b>1)</b> Toplantıyı ekleyin → <b>2)</b> detay sayfasında imza listesini, olayları ve gündem maddelerini girin → <b>3)</b> davet ve sunumu alın → <b>4)</b> toplantıda kararları ve konuşulanları işleyin → <b>5)</b> kurul raporunu imzalatıp taranmış halini yükleyin.</p>
+              <p>Önerilen sıra: <b>1)</b> Toplantıyı ekleyin → <b>2)</b> detay sayfasında imza listesini, olayları ve gündem maddelerini girin → <b>3)</b> davet ve sunumu alın → <b>4)</b> toplantıda kararları ve konuşulanları işleyin → <b>5)</b> imzalı davet ve imza listesini taratıp yükleyin, kurul raporunu alın.</p>
               <p>İleri ile adım adım gezebilir, klavyede ◀ ▶ ok tuşlarını kullanabilirsiniz.</p>`
           },
           {
@@ -211,10 +211,9 @@
               <p><b>Form Ayarları</b>: raporun başlığındaki doküman no, sürüm tarihi ve sürüm no.</p>`
           },
           {
-            hedef: () => [formBaslik('İmzalı / Onaylı'), el('ktBelgeAlani'), formBaslik('Toplantı Daveti ve İmza'), el('ktDavetAlani'), el('ktImzaAlani')].filter(Boolean),
+            hedef: () => [formBaslik('Toplantı Daveti ve İmza'), el('ktDavetAlani'), el('ktImzaAlani')].filter(Boolean),
             baslik: 'Taranmış belgeler',
-            metin: `<p>İmzalanan kurul raporunu taratıp <b>İmzalı / Onaylı Tutanak</b> olarak yükleyin; toplantının resmi kaydı budur.</p>
-              <p>İmzalı imza listesi (PDF ya da fotoğraf) yüklenirse Kurul Raporu'nda boş imza listesi sayfasının yerine geçer; imzalı toplantı daveti raporun en sonuna eklenir. İkisini ayrı ayrı yükleyin.</p>`
+            metin: `<p>İmzalı imza listesi (PDF ya da fotoğraf) yüklenirse Kurul Raporu'nda boş imza listesi sayfasının yerine geçer; imzalı toplantı daveti raporun en sonuna eklenir. İkisini ayrı ayrı yükleyin.</p>`
           },
           {
             hedef: () => [el('kararIstatistikKutusu'), el('gundemGoruntuKutusu')].filter(Boolean),

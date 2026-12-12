@@ -428,7 +428,6 @@ function _ktBelgeKur(onek, alanId, baslik, alan, taramaMi) {
 }
 
 function _ktBelgeAlaniniKur() {
-  _ktBelgeKur('ktBelge', 'ktBelgeAlani', 'İmzalı Kurul Tutanağı', 'imzaliBelgeUrl');
   _ktBelgeKur('ktDavet', 'ktDavetAlani', 'İmzalı Toplantı Daveti (taranmış)', 'imzaliDavetUrl', true);
   _ktBelgeKur('ktImza', 'ktImzaAlani', 'İmzalı İmza Listesi (taranmış)', 'imzaliImzaListesiUrl', true);
 }
