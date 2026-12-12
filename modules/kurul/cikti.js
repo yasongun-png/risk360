@@ -268,21 +268,25 @@ async function _taramaSayfalariGuvenli(referans) {
 // değiştirsin, toplantı davetini de en sona koysun". Her belge kendi
 // numarasız bölümünde (section) yer alır: imza listesi boş imza sayfasının
 // yerinde, davet raporun en sonunda. Her sayfa tam sayfa, oran korunarak.
-function _taramaBolumu(sayfalar) {
+// baslik verilirse (2026-12-12: "imza listesi eklense bile 13) İmza Listesi –
+// Toplantı Tarihi başlığı mavi renkte üstte kalsın") ilk sayfanın üstüne aynı
+// HEADING_2 başlığı konur ve o sayfadaki görüntü başlığa yer kalacak kadar küçültülür.
+function _taramaBolumu(sayfalar, baslik) {
   if (!sayfalar || !sayfalar.length) return null;
+  const baslikParagrafi = baslik ? [new docx.Paragraph({ text: baslik, heading: docx.HeadingLevel.HEADING_2 })] : [];
   return {
     properties: { type: docx.SectionType.NEXT_PAGE, page: { size: { orientation: docx.PageOrientation.PORTRAIT }, margin: { ...KURUL_WORD_SAYFA_KENARLARI, footer: 200 } } },
     footers: { default: new docx.Footer({ children: [new docx.Paragraph({ children: [new docx.TextRun({ text: '', size: 2 })] })] }) },
     // Sayfa sonu boş paragrafla değil pageBreakBefore ile verilir (boş sayfa oluşmasın);
     // bölümün ilk sayfası zaten yeni sayfada başlar.
-    children: sayfalar.map((s, i) => {
-      const oran = Math.min(690 / s.w, 940 / s.h);
+    children: [...baslikParagrafi, ...sayfalar.map((s, i) => {
+      const oran = Math.min(690 / s.w, (i === 0 && baslik ? 890 : 940) / s.h);
       return new docx.Paragraph({
         pageBreakBefore: i > 0,
         alignment: docx.AlignmentType.CENTER,
         children: [new docx.ImageRun({ data: s.bytes, transformation: { width: Math.round(s.w * oran), height: Math.round(s.h * oran) } })]
       });
-    })
+    })]
   };
 }
 
@@ -1010,7 +1014,8 @@ async function kurulRaporuWordOlustur() {
     ];
   })();
 
-  const imzaTaramaBolumu = _taramaBolumu(await _taramaSayfalariGuvenli(toplanti.imzaliImzaListesiUrl));
+  const imzaTaramaBolumu = _taramaBolumu(await _taramaSayfalariGuvenli(toplanti.imzaliImzaListesiUrl),
+    `13) İmza Listesi${toplanti.tarih ? ' – Toplantı Tarihi: ' + gunAyYil(toplanti.tarih) : ''}`);
   const davetTaramaBolumu = _taramaBolumu(await _taramaSayfalariGuvenli(toplanti.imzaliDavetUrl));
 
   const kapakCocuklari = [
@@ -1475,7 +1480,7 @@ async function kurulRaporuPdfOlustur() {
   // Taranmış imzalı imza listesi boş imza tablosunun yerine, imzalı davet en sona (bkz. _taramaBolumu).
   const imzaTaramaPdf = await _taramaDataUrlleri(toplanti.imzaliImzaListesiUrl);
   const davetTaramaPdf = await _taramaDataUrlleri(toplanti.imzaliDavetUrl);
-  const taramaSayfaHtml = urller => urller.map(u => `<div class="html2pdf__page-break"></div><div style="text-align:center;"><img src="${u}" style="max-width:100%; max-height:265mm; display:block; margin:0 auto;"></div>`).join('');
+  const taramaSayfaHtml = (urller, baslik) => urller.map((u, i) => `<div class="html2pdf__page-break"></div>${i === 0 && baslik ? `<h2>${_ciktiKacir(baslik)}</h2>` : ''}<div style="text-align:center;"><img src="${u}" style="max-width:100%; max-height:${i === 0 && baslik ? 250 : 265}mm; display:block; margin:0 auto;"></div>`).join('');
 
   const gundem = kurulGundemSirala(toplanti.gundem || []);
   const olaylarHam = toplantiOlaylariniGetir(_toplantiId);
@@ -1672,7 +1677,7 @@ async function kurulRaporuPdfOlustur() {
         ${_yonetmelikMaddeleriGoruntuUret()}
       </div>
 
-      ${imzaTaramaPdf.length ? taramaSayfaHtml(imzaTaramaPdf) : `<div class="section signature-section">
+      ${imzaTaramaPdf.length ? taramaSayfaHtml(imzaTaramaPdf, `12) İmza Listesi${toplanti.tarih ? ' – Toplantı Tarihi: ' + gunAyYil(toplanti.tarih) : ''}`) : `<div class="section signature-section">
         <h2>12) İmza Listesi</h2>
         ${_pdfTablo(['Sıra', 'Ad Soyad', 'Ünvan', 'İmza'], katilanlar.map(k => [k.siraNo, k.adSoyad, k.unvan, '']), 'sign-table', [6, 22, 47, 25])}
       </div>`}
@@ -1936,7 +1941,15 @@ async function pptxOlustur(secenek = {}) {
     'Yüksek': { fg: 'B45309', bg: 'FEF3C7' },
     'Acil': { fg: 'B91C1C', bg: 'FEE2E2' }
   };
-  const _renkGetir = (harita, deger) => harita[deger] || { fg: R.soluk, bg: R.cizgi };
+  const _renkGetir = (harita, deger) => {
+    // Durum rozetleri raporla aynı kuralı kullanır (bkz. _kurulDurumRengi):
+    // açık/gecikmiş kırmızı, devam eden turuncu, tamamlandı/kapandı yeşil.
+    if (harita === DURUM_RENK) {
+      const r = _kurulDurumRengi(deger);
+      if (r) return { fg: r, bg: { DC2626: 'FEE2E2', EA580C: 'FFEDD5', '15803D': 'DCFCE7' }[r] };
+    }
+    return harita[deger] || { fg: R.soluk, bg: R.cizgi };
+  };
   const M = 0.55;
   const SW = 13.33, SH = 7.5;
 
