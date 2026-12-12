@@ -214,7 +214,7 @@
             hedef: () => [formBaslik('İmzalı / Onaylı'), el('ktBelgeAlani'), formBaslik('Toplantı Daveti ve İmza'), el('ktDavetAlani'), el('ktImzaAlani')].filter(Boolean),
             baslik: 'Taranmış belgeler',
             metin: `<p>İmzalanan kurul raporunu taratıp <b>İmzalı / Onaylı Tutanak</b> olarak yükleyin; toplantının resmi kaydı budur.</p>
-              <p>İmzalı davet ve imza listesi (PDF ya da fotoğraf) yüklenirse Kurul Raporu'nda yasal düzenlemeden hemen sonra birer sayfa olarak yer alır. Tek PDF'te ikisi birlikteyse herhangi birine yüklemek yeter.</p>`
+              <p>İmzalı imza listesi (PDF ya da fotoğraf) yüklenirse Kurul Raporu'nda boş imza listesi sayfasının yerine geçer; imzalı toplantı daveti raporun en sonuna eklenir. İkisini ayrı ayrı yükleyin.</p>`
           },
           {
             hedef: () => [el('kararIstatistikKutusu'), el('gundemGoruntuKutusu')].filter(Boolean),

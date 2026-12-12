@@ -257,26 +257,43 @@ async function _taramaSayfalari(referans) {
   return bytes && olcu ? [{ bytes, w: olcu.w, h: olcu.h }] : [];
 }
 
-// Her sayfa kendi sayfasında, tam sayfa (kenar boşlukları içinde, oran korunarak) görüntü olarak eklenir.
-async function _taramaElemanlariUret(toplanti) {
-  const hepsi = [];
-  for (const referans of [toplanti.imzaliDavetUrl, toplanti.imzaliImzaListesiUrl]) {
-    try { hepsi.push(...await _taramaSayfalari(referans)); }
-    catch (hata) { console.error('Taranmış belge eklenemedi:', hata); alert('Taranmış belge rapora eklenemedi: ' + (hata.message || hata)); }
-  }
-  if (!hepsi.length) return [];
-  const elemanlar = [];
-  // Sayfa sonu ayrı bir boş paragrafla değil pageBreakBefore ile verilir: aksi halde önceki içerik sayfayı
-  // doldurduğunda sayfa sonu paragrafı yeni sayfaya düşüp BOŞ sayfa oluşturuyordu.
-  hepsi.forEach((s) => {
-    const oran = Math.min(690 / s.w, 940 / s.h);
-    elemanlar.push(new docx.Paragraph({
-      pageBreakBefore: true,
-      alignment: docx.AlignmentType.CENTER,
-      children: [new docx.ImageRun({ data: s.bytes, transformation: { width: Math.round(s.w * oran), height: Math.round(s.h * oran) } })]
-    }));
-  });
-  return elemanlar;
+// Tek bir taranmış belgenin sayfaları (hata olursa kullanıcı uyarılır, boş döner).
+async function _taramaSayfalariGuvenli(referans) {
+  try { return await _taramaSayfalari(referans); }
+  catch (hata) { console.error('Taranmış belge eklenemedi:', hata); alert('Taranmış belge rapora eklenemedi: ' + (hata.message || hata)); return []; }
+}
+
+// Kullanıcı isteği (2026-12-12): "imzalı toplantı daveti ve imza listesini
+// eklediğimde mevcut imza listesi sayfasını, boş olanı bu imzalı ile
+// değiştirsin, toplantı davetini de en sona koysun". Her belge kendi
+// numarasız bölümünde (section) yer alır: imza listesi boş imza sayfasının
+// yerinde, davet raporun en sonunda. Her sayfa tam sayfa, oran korunarak.
+function _taramaBolumu(sayfalar) {
+  if (!sayfalar || !sayfalar.length) return null;
+  return {
+    properties: { type: docx.SectionType.NEXT_PAGE, page: { size: { orientation: docx.PageOrientation.PORTRAIT }, margin: { ...KURUL_WORD_SAYFA_KENARLARI, footer: 200 } } },
+    footers: { default: new docx.Footer({ children: [new docx.Paragraph({ children: [new docx.TextRun({ text: '', size: 2 })] })] }) },
+    // Sayfa sonu boş paragrafla değil pageBreakBefore ile verilir (boş sayfa oluşmasın);
+    // bölümün ilk sayfası zaten yeni sayfada başlar.
+    children: sayfalar.map((s, i) => {
+      const oran = Math.min(690 / s.w, 940 / s.h);
+      return new docx.Paragraph({
+        pageBreakBefore: i > 0,
+        alignment: docx.AlignmentType.CENTER,
+        children: [new docx.ImageRun({ data: s.bytes, transformation: { width: Math.round(s.w * oran), height: Math.round(s.h * oran) } })]
+      });
+    })
+  };
+}
+
+// PDF (html2pdf) için taranmış sayfaları data URL olarak verir.
+async function _taramaDataUrlleri(referans) {
+  const sayfalar = await _taramaSayfalariGuvenli(referans);
+  return Promise.all(sayfalar.map(s => new Promise(coz => {
+    const okuyucu = new FileReader();
+    okuyucu.onload = () => coz(okuyucu.result);
+    okuyucu.readAsDataURL(new Blob([s.bytes], { type: 'image/png' }));
+  })));
 }
 
 // ==================== 2) KURUL RAPORU (WORD) ====================
@@ -977,7 +994,8 @@ async function kurulRaporuWordOlustur() {
     ];
   })();
 
-  const taramaElemanlari = await _taramaElemanlariUret(toplanti);
+  const imzaTaramaBolumu = _taramaBolumu(await _taramaSayfalariGuvenli(toplanti.imzaliImzaListesiUrl));
+  const davetTaramaBolumu = _taramaBolumu(await _taramaSayfalariGuvenli(toplanti.imzaliDavetUrl));
 
   const kapakCocuklari = [
     kapakTablosu,
@@ -1048,14 +1066,12 @@ async function kurulRaporuWordOlustur() {
     ...kazaDetayElemanlari,
 
     H('12) İSG Kurulları İle İlgili Yasal Düzenleme'),
-    ...YONETMELIK_MADDELERI.flatMap(maddeParagraflari),
-
-    // Taranmış imzalı toplantı daveti + imza listesi (yüklenmişse): Yasal Düzenleme'den sonra.
-    ...taramaElemanlari
+    ...YONETMELIK_MADDELERI.flatMap(maddeParagraflari)
   ];
 
-  // Kullanıcı isteği: imzalı (taranmış) davet/imza listesi yüklendiyse sistemin kendi imza listesi sayfası eklenmez.
-  const imzaBolumuVar = !taramaElemanlari.length;
+  // Sıra: içerik (numaralı) → imza listesi (taranmış imzalı varsa o, yoksa
+  // boş imza sayfası) → taranmış imzalı toplantı daveti (en sonda).
+  const ekBolumler = [imzaTaramaBolumu || _kurulImzaSayfasiBolumu(toplanti, katilanlar), davetTaramaBolumu].filter(Boolean);
 
   const doc = new docx.Document({
     sections: [{
@@ -1069,12 +1085,12 @@ async function kurulRaporuWordOlustur() {
         default: new docx.Footer({
           children: [new docx.Paragraph({
             alignment: docx.AlignmentType.CENTER,
-            children: [new docx.TextRun({ children: ['Sayfa ', docx.PageNumber.CURRENT, ' / ', imzaBolumuVar ? docx.PageNumber.TOTAL_PAGES_IN_SECTION : docx.PageNumber.TOTAL_PAGES], size: 16, color: '64748B' })]
+            children: [new docx.TextRun({ children: ['Sayfa ', docx.PageNumber.CURRENT, ' / ', docx.PageNumber.TOTAL_PAGES_IN_SECTION], size: 16, color: '64748B' })]
           })]
         })
       },
       children: kapakCocuklari
-    }, ...(imzaBolumuVar ? [_kurulImzaSayfasiBolumu(toplanti, katilanlar)] : [])]
+    }, ...ekBolumler]
   });
 
   const blob = await docx.Packer.toBlob(doc);
@@ -1440,6 +1456,10 @@ function _pdfKararKarti(k) {
 async function kurulRaporuPdfOlustur() {
   const toplanti = toplantiIdIleGetirRepo(_toplantiId);
   if (!toplanti) return;
+  // Taranmış imzalı imza listesi boş imza tablosunun yerine, imzalı davet en sona (bkz. _taramaBolumu).
+  const imzaTaramaPdf = await _taramaDataUrlleri(toplanti.imzaliImzaListesiUrl);
+  const davetTaramaPdf = await _taramaDataUrlleri(toplanti.imzaliDavetUrl);
+  const taramaSayfaHtml = urller => urller.map(u => `<div class="html2pdf__page-break"></div><div style="text-align:center;"><img src="${u}" style="max-width:100%; max-height:265mm; display:block; margin:0 auto;"></div>`).join('');
 
   const gundem = kurulGundemSirala(toplanti.gundem || []);
   const olaylarHam = toplantiOlaylariniGetir(_toplantiId);
@@ -1636,10 +1656,11 @@ async function kurulRaporuPdfOlustur() {
         ${_yonetmelikMaddeleriGoruntuUret()}
       </div>
 
-      <div class="section signature-section">
+      ${imzaTaramaPdf.length ? taramaSayfaHtml(imzaTaramaPdf) : `<div class="section signature-section">
         <h2>12) İmza Listesi</h2>
         ${_pdfTablo(['Sıra', 'Ad Soyad', 'Ünvan', 'İmza'], katilanlar.map(k => [k.siraNo, k.adSoyad, k.unvan, '']), 'sign-table', [6, 22, 47, 25])}
-      </div>
+      </div>`}
+      ${taramaSayfaHtml(davetTaramaPdf)}
     </div>
   </div>`;
 
