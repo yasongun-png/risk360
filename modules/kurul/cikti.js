@@ -982,7 +982,8 @@ async function kurulRaporuWordOlustur() {
         ['Önceki toplantılardan devreden (açık) karar', String(ki.devreden)],
         ['Tamamlanan karar', String(ki.tamamlanan)],
         ['Açık (devam eden) karar', String(ki.acik)],
-        ['Geciken karar', String(ki.geciken)],
+        // Geciken karar yoksa satır yazılmaz (kullanıcı Word'de 0 satırını siliyordu).
+        ...(ki.geciken ? [['Geciken karar', String(ki.geciken)]] : []),
         ['Tamamlanma oranı', oran]
       ], [75, 25]),
       P(' ', { spacing: { after: 120 } }),
