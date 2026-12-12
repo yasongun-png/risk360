@@ -617,10 +617,25 @@ const _wordHucre = (children, opts = {}) => new docx.TableCell({
   margins: { top: 60, bottom: 60, left: 100, right: 100 },
   ...opts
 });
-const _wordEtiketDeger = (etiket, deger) => [
+// Kullanıcı isteği (2026-12-12): "raporda açıklar kırmızı, devam edenler
+// turuncu, tamamlandı/kapandı vb. yeşil olsun". Tanınmayan durum (ör. İptal) renksiz.
+function _kurulDurumRengi(durum) {
+  const d = String(durum || '').toLocaleLowerCase('tr');
+  if (!d || d === '-') return null;
+  if (/iptal/.test(d)) return null;
+  if (/tamam|kapa|kapalı|giderildi|yapıldı|çözüldü/.test(d)) return '15803D';
+  if (/devam|bekli|sürüyor|planla/.test(d)) return 'EA580C';
+  if (/açık|gecik/.test(d)) return 'DC2626';
+  return null;
+}
+
+const _wordEtiketDeger = (etiket, deger, renk) => [
   new docx.Paragraph({ keepNext: true, children: [new docx.TextRun({ text: etiket, bold: true, size: KURUL_WORD_METIN_BOYUT, color: '111827' })] }),
-  new docx.Paragraph({ keepNext: true, children: [new docx.TextRun({ text: String(deger ?? '') || '-', size: KURUL_WORD_METIN_BOYUT })] })
+  new docx.Paragraph({ keepNext: true, children: [new docx.TextRun({ text: String(deger ?? '') || '-', size: KURUL_WORD_METIN_BOYUT, ...(renk ? { color: renk, bold: true } : {}) })] })
 ];
+const _wordDurumDeger = (deger) => _wordEtiketDeger('Durum', deger, _kurulDurumRengi(deger));
+// PDF (HTML) için durum yazısı stili.
+const _pdfDurumStil = (deger) => { const r = _kurulDurumRengi(deger); return r ? ` style="color:#${r}; font-weight:700;"` : ''; };
 
 // Olayın Karar Metni/Sorumlu/Termin/Öncelik/Durum/Oy alanları (bkz. model.js
 // kurulOlayiOlustur) doluysa, karar kartlarındaki notSatirlari ile aynı
@@ -635,7 +650,7 @@ function _wordOlayKararTakibiSatirlari(o) {
   ]}));
   satirlar.push(new docx.TableRow({ cantSplit: true, children: [
     _wordHucre(_wordEtiketDeger('Öncelik', o.oncelik)),
-    _wordHucre(_wordEtiketDeger('Durum', kurulOlayTakibiGetir(o).durumMetni || o.durum))
+    _wordHucre(_wordDurumDeger(kurulOlayTakibiGetir(o).durumMetni || o.durum))
   ]}));
   const oyDokumu = kararOyDokumMetni(o);
   if (o.oySonucu || oyDokumu) {
@@ -727,7 +742,7 @@ async function _wordKararKarti(k) {
         _wordHucre(_wordEtiketDeger('Sorumlu', k.sorumlu)),
         _wordHucre(_wordEtiketDeger('Termin', gunAyYil(k.termin))),
         _wordHucre(_wordEtiketDeger('Öncelik', k.oncelik)),
-        _wordHucre(_wordEtiketDeger('Durum', k.durumGoruntu || k.durum))
+        _wordHucre(_wordDurumDeger(k.durumGoruntu || k.durum))
       ]}),
       ...notSatirlari
     ]
@@ -754,7 +769,7 @@ async function _wordUygunsuzlukKarti(k) {
         _wordHucre(_wordEtiketDeger('Tespit', gunAyYil(k.tespitTarihi))),
         _wordHucre(_wordEtiketDeger('Kapanış', gunAyYil(k.kapanisTarihi))),
         _wordHucre(_wordEtiketDeger('Sorumlu', k.sorumlu)),
-        _wordHucre(_wordEtiketDeger('Durum', k.durum))
+        _wordHucre(_wordDurumDeger(k.durum))
       ]}),
       ...onlemSatiri
     ]
@@ -1248,7 +1263,7 @@ async function konuBasliklariWordOlustur(notFormu = false) {
         konusulanlar.forEach(s => children.push(new docx.Paragraph({ children: [new docx.TextRun({ text: s, size: METIN_BOYUT })] })));
       }
       children.push(new docx.Paragraph({ children: [new docx.TextRun({ text: `Sorumlu: ${k.sorumlu || '-'}`, size: METIN_BOYUT })] }));
-      children.push(new docx.Paragraph({ children: [new docx.TextRun({ text: `Durum: ${k.durumGoruntu || k.durum || '-'}`, size: METIN_BOYUT })] }));
+      children.push(new docx.Paragraph({ children: [new docx.TextRun({ text: 'Durum: ', size: METIN_BOYUT }), new docx.TextRun({ text: k.durumGoruntu || k.durum || '-', size: METIN_BOYUT, ...(_kurulDurumRengi(k.durumGoruntu || k.durum) ? { color: _kurulDurumRengi(k.durumGoruntu || k.durum), bold: true } : {}) })] }));
       children.push(new docx.Paragraph({ children: [new docx.TextRun({ text: `Termin: ${gunAyYil(k.termin) || '-'}`, size: METIN_BOYUT })], spacing: { after: MADDE_ARASI_BOSLUK } }));
       notAlani(3);
     });
@@ -1392,7 +1407,7 @@ function _pdfOlayKararTakibiBlogu(o) {
       <div><b>Sorumlu</b><span>${_ciktiKacir(o.sorumlu)}</span></div>
       <div><b>Termin</b><span>${_ciktiKacir(gunAyYil(o.termin))}</span></div>
       <div><b>Öncelik</b><span>${_ciktiKacir(o.oncelik)}</span></div>
-      <div><b>Durum</b><span>${_ciktiKacir(kurulOlayTakibiGetir(o).durumMetni || o.durum)}</span></div>
+      <div><b>Durum</b><span${_pdfDurumStil(kurulOlayTakibiGetir(o).durumMetni || o.durum)}>${_ciktiKacir(kurulOlayTakibiGetir(o).durumMetni || o.durum)}</span></div>
     </div>`);
   const oyDokumu = kararOyDokumMetni(o);
   if (o.oySonucu || oyDokumu) {
@@ -1427,7 +1442,7 @@ function _pdfUygunsuzlukKarti(k) {
         <div><b>Tespit</b><span>${_ciktiKacir(gunAyYil(k.tespitTarihi))}</span></div>
         <div><b>Kapanış</b><span>${_ciktiKacir(gunAyYil(k.kapanisTarihi))}</span></div>
         <div><b>Sorumlu</b><span>${_ciktiKacir(k.sorumlu)}</span></div>
-        <div><b>Durum</b><span>${_ciktiKacir(k.durum)}</span></div>
+        <div><b>Durum</b><span${_pdfDurumStil(k.durum)}>${_ciktiKacir(k.durum)}</span></div>
       </div>
       ${k.alinanOnlem ? `<div class="decision-action"><b>Alınan Önlem</b><span>${_ciktiKacir(k.alinanOnlem)}</span></div>` : ''}
       ${fotograflar.length ? `<div class="decision-photo">${fotograflar.map(f => `<span style="display:inline-block; margin:0 4mm 2mm 0; text-align:center;"><img src="${f.url}"><br><small>${_ciktiKacir(f.etiket)}</small></span>`).join('')}</div>` : ''}
@@ -1444,7 +1459,7 @@ function _pdfKararKarti(k) {
         <div><b>Sorumlu</b><span>${_ciktiKacir(k.sorumlu)}</span></div>
         <div><b>Termin</b><span>${_ciktiKacir(gunAyYil(k.termin))}</span></div>
         <div><b>Öncelik</b><span>${_ciktiKacir(k.oncelik)}</span></div>
-        <div><b>Durum</b><span>${_ciktiKacir(k.durumGoruntu || k.durum)}</span></div>
+        <div><b>Durum</b><span${_pdfDurumStil(k.durumGoruntu || k.durum)}>${_ciktiKacir(k.durumGoruntu || k.durum)}</span></div>
       </div>
       ${_kurulKonusulanlar(k).length ? `<div class="decision-action"><b>Konuşulanlar</b><span>${_kurulKonusulanlar(k).map(_ciktiKacir).join('<br>')}</span></div>` : ''}
       ${(k.oySonucu || kararOyDokumMetni(k)) ? `<div class="decision-action"><b>Oy Sonucu</b><span>${_ciktiKacir([[k.oy, k.oySonucu].filter(Boolean).join(' — '), kararOyDokumMetni(k) && `(${kararOyDokumMetni(k)})`].filter(Boolean).join('  '))}</span></div>` : ''}
@@ -3266,7 +3281,7 @@ async function kurulAksiyonPlaniWordOlustur(toplantiId) {
   const paragraflar = (deger, o = {}) => String(deger ?? '').split('\n').map(s => new docx.Paragraph({ spacing: { after: 30 }, children: [metin(s, o)] }));
   const SUTUN = [8, 13, 27, 27, 10, 7, 8].map(y => Math.round(SAYFA_GEN * y / 100));
   const BASLIKLAR = ['Karar No', 'Konu', 'Karar', 'Konuşulanlar', 'Sorumlu', 'Termin', 'Durum'];
-  const durumRenk = d => d === 'Tamamlandı' ? '15803D' : (d === 'Gecikmiş' ? 'B91C1C' : (d === 'Devam Ediyor' ? '0F766E' : 'B45309'));
+  const durumRenk = d => _kurulDurumRengi(d) || '64748B';
   const tablo = new docx.Table({
     width: { size: SAYFA_GEN, type: docx.WidthType.DXA }, columnWidths: SUTUN, layout: docx.TableLayoutType.FIXED,
     rows: [
