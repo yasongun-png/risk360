@@ -618,7 +618,7 @@
   <script src="karar-formu.js?v=3"></script>
   <script src="validation.js"></script>
   <script src="repository.js?v=2"></script>
-  <script src="service.js?v=20261211b"></script>
+  <script src="service.js?v=20261212a"></script>
   <script src="toplanti-ui.js?v=20261210e"></script>
   <script>
     const kullanici = girisGerekliModul('kurul');
@@ -652,7 +652,7 @@
       }
     }
   </script>
-<script>if ('serviceWorker' in navigator) { navigator.serviceWorker.register('../../sw.js').catch(() => {}); }</script>
+<script>if ('serviceWorker' in navigator) { try { Promise.resolve(navigator.serviceWorker.register('../../sw.js')).catch(() => {}); } catch (e) {} }</script>
 <script src="../../core/rehber.js?v=20261209c"></script>
 <script src="rehber-icerik.js?v=20261209c"></script>
 </body>

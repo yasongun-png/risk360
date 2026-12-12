@@ -711,6 +711,6 @@
       });
     }
   </script>
-<script>if ('serviceWorker' in navigator) { navigator.serviceWorker.register('sw.js').catch(() => {}); }</script>
+<script>if ('serviceWorker' in navigator) { try { Promise.resolve(navigator.serviceWorker.register('sw.js')).catch(() => {}); } catch (e) {} }</script>
 </body>
 </html>

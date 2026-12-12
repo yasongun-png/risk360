@@ -214,7 +214,7 @@
   <script src="model.js?v=20261113c"></script>
   <script src="validation.js"></script>
   <script src="repository.js"></script>
-  <script src="service.js?v=20261211b"></script>
+  <script src="service.js?v=20261212a"></script>
   <script src="karar-formu.js?v=3"></script>
   <script src="ui.js?v=20261210c"></script>
   <script src="toplanti-sekmeleri.js?v=1"></script>
@@ -248,7 +248,7 @@
       }
     }
   </script>
-<script>if ('serviceWorker' in navigator) { navigator.serviceWorker.register('../../sw.js').catch(() => {}); }</script>
+<script>if ('serviceWorker' in navigator) { try { Promise.resolve(navigator.serviceWorker.register('../../sw.js')).catch(() => {}); } catch (e) {} }</script>
 <script src="../../core/dokumanlar.js?v=20261208a"></script>
 <script src="../../core/rehber.js?v=20261209c"></script>
 <script src="rehber-icerik.js?v=20261209c"></script>

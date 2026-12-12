@@ -471,6 +471,61 @@ function kararNoNormallestir(no) {
   return m ? m[1].padStart(2, '0') + '.' + m[2] + '/' + m[3].padStart(2, '0') : s;
 }
 
+// 2026-12-11: PPTX sunum notları (toplanti.sunumNotlari) ve slayt düzeni
+// (toplanti.sunumDuzeni.sira/silinen) karar slaytlarında Karar No içeren
+// anahtarlarla tutulur ("KART|DEVREDEN KARAR|09.2026/03", "KART|DEVREDEN
+// KARAR · 09.2026/03|Konuşulanlar", "METİN|09.2026/03 — Ek 1"; bkz. cikti.js
+// kartBasligi). Numara değişince bu anahtarlar yeni numaraya taşınır — yoksa
+// notlar sahipsiz kalıyordu. Taşıma slayt SIRASINA göre değil, anahtardaki
+// numara parçası değiştirilerek yapılır (sıra numaraya göre değişebilir).
+// degisimler: [{ eski, yeni }] (ham Karar No metinleri). Eski numara hâlâ başka
+// bir kararda duruyorsa (çift numara) hangi karara ait olduğu bilinemez, atlanır.
+function _sunumNotAnahtarlariniTasi(degisimler) {
+  const kalan = new Set(kararTumunuGetir().map(k => String(k.kararNo || '').trim()));
+  const harita = {};
+  (degisimler || []).forEach(d => {
+    const eski = String(d.eski || '').trim(), yeni = String(d.yeni || '').trim();
+    if (eski && yeni && eski !== yeni && !kalan.has(eski)) harita[eski] = yeni;
+  });
+  if (!Object.keys(harita).length) return 0;
+  const cevir = a => {
+    let m;
+    if ((m = a.match(/^KART\|(.+?) · (.+?)\|Konuşulanlar$/)) && harita[m[2]]) return 'KART|' + m[1] + ' · ' + harita[m[2]] + '|Konuşulanlar';
+    if ((m = a.match(/^KART\|([^|]+)\|(.+?)(#\d+)?$/)) && harita[m[2]]) return 'KART|' + m[1] + '|' + harita[m[2]] + (m[3] || '');
+    if ((m = a.match(/^METİN\|(.+?) — (.+)$/)) && harita[m[1]]) return 'METİN|' + harita[m[1]] + ' — ' + m[2];
+    return a;
+  };
+  let tasinan = 0;
+  const liste = toplantiTumunuGetir();
+  let degisti = false;
+  const yeniListe = liste.map(t => {
+    if (!t || (!t.sunumNotlari && !t.sunumDuzeni)) return t;
+    const ek = {};
+    if (t.sunumNotlari && typeof t.sunumNotlari === 'object') {
+      const notlar = {};
+      const eskiler = Object.keys(t.sunumNotlari);
+      // Önce değişmeyen anahtarlar, sonra taşınanlar; hedefte zaten not varsa
+      // üzerine yazılmaz, eski anahtar korunur (veri kaybı olmasın).
+      eskiler.filter(a => cevir(a) === a).forEach(a => { notlar[a] = t.sunumNotlari[a]; });
+      eskiler.filter(a => cevir(a) !== a).forEach(a => {
+        const h = cevir(a);
+        if (notlar[h] === undefined) { notlar[h] = t.sunumNotlari[a]; tasinan++; } else notlar[a] = t.sunumNotlari[a];
+      });
+      if (eskiler.some(a => cevir(a) !== a)) ek.sunumNotlari = notlar;
+    }
+    if (t.sunumDuzeni && typeof t.sunumDuzeni === 'object') {
+      const sira = (t.sunumDuzeni.sira || []).map(cevir);
+      const silinen = (t.sunumDuzeni.silinen || []).map(cevir);
+      if (sira.some((a, i) => a !== t.sunumDuzeni.sira[i]) || silinen.some((a, i) => a !== t.sunumDuzeni.silinen[i])) ek.sunumDuzeni = Object.assign({}, t.sunumDuzeni, { sira, silinen });
+    }
+    if (!Object.keys(ek).length) return t;
+    degisti = true;
+    return Object.assign({}, t, ek);
+  });
+  if (degisti) _toplantiKaydet(yeniListe);
+  return tasinan;
+}
+
 function _kararNoCakisani(kararNo, haricId) {
   const n = kararNoNormallestir(kararNo);
   return n ? kararTumunuGetir().find(k => k.id !== haricId && kararNoNormallestir(k.kararNo) === n) || null : null;
@@ -509,6 +564,7 @@ function kararNoSorunlariniDuzelt() {
   const liste = kararTumunuGetir().map(k => harita.has(k.id) ? Object.assign({}, k, { kararNo: harita.get(k.id) }) : k);
   _kararKaydet(liste);
   degisiklikler.forEach(d => _denetimEkle('karar', d.id, 'guncelle', { kararNo: d.eskiNo }, { kararNo: d.yeniNo }));
+  _sunumNotAnahtarlariniTasi(degisiklikler.map(d => ({ eski: d.eskiNo, yeni: d.yeniNo })));
   return degisiklikler.length;
 }
 function kararEkle(toplantiId, veriler) {
@@ -605,6 +661,7 @@ function kararGuncelle(id, veriler) {
     fotografEk: (Array.isArray(veriler.fotografEk) ? veriler.fotografEk : []).slice(0, 3)
   });
   _denetimEkle('karar', id, 'guncelle', mevcut, guncellenen);
+  if (mevcut && guncellenen && mevcut.kararNo !== guncellenen.kararNo) _sunumNotAnahtarlariniTasi([{ eski: mevcut.kararNo, yeni: guncellenen.kararNo }]);
   return { basarili: true, karar: guncellenen };
 }
 
