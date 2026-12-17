@@ -360,6 +360,85 @@ async function ekipmanKontrolFormuListeWordOlustur(firma, turFiltre, bolumFiltre
   saveAs(blob, `Acil_Durum_Ekipman_Kontrol_Listesi_${turAdi}${bolumAdi}_${(firma.ad || 'firma').replace(/[^\p{L}\p{N}]+/gu, '_')}.docx`);
 }
 
+// Kullanıcı isteği (2026-12-17): "ekipman kontrol listesi excel olsun" —
+// yukarıdaki liste raporunun (Word) Excel karşılığı; butonu artık bunu
+// çağırır. Aynı filtre/seçim mantığı, her ekipman türü ayrı sayfa, aynı
+// sütunlar + Temiz Hava Tüpü'nde basınç ve hidrostatik test tarihi,
+// envanterli ekipmanda malzeme özeti.
+async function ekipmanKontrolFormuListeExcelOlustur(firma, turFiltre, bolumFiltre, seciliIdler) {
+  if (typeof xlsxSayfaXml !== 'function') { alert('Excel bileşeni yüklenemedi.'); return; }
+  let liste = ekipmanlariGetir('');
+  if (seciliIdler && seciliIdler.size) liste = liste.filter(e => seciliIdler.has(e.id));
+  if (turFiltre) liste = liste.filter(e => e.tur === turFiltre);
+  if (bolumFiltre) liste = liste.filter(e => (e.bolum || '').trim() === bolumFiltre);
+  if (!liste.length) {
+    alert('Liste raporu üretebilmek için önce ilgili tür/bölümde en az bir ekipman kaydı ekleyin.');
+    return;
+  }
+  const X = XLSX_STIL;
+  const h = (v, s) => ({ v, s });
+  const bugun = gunAyYil(bugunIso());
+  const tarih = v => (v ? gunAyYil(v) : '');
+  const tupMu = t => typeof ekipmanTuruNormallestir === 'function' && typeof TEMIZ_HAVA_TUPU !== 'undefined'
+    ? ekipmanTuruNormallestir(t) === TEMIZ_HAVA_TUPU : /Temiz Hava Tüpü|Solunum Seti/.test(t || '');
+  const turler = Array.from(new Set(liste.map(e => e.tur || 'Diğer'))).sort((a, b) => a.localeCompare(b, 'tr'));
+  const kullanilanAd = new Set();
+  const sayfalar = [];
+
+  turler.forEach(tur => {
+    const ekipmanlar = liste.filter(e => (e.tur || 'Diğer') === tur).sort(_kfEkipmanNoKarsilastir);
+    const kolonlar = [
+      ['No', 5, (e, i) => h(i + 1, X.hucreOrta)],
+      ['Ekipman No', 16, e => h(e.ekipmanNo || '', X.hucreKalin)],
+      ['Bölüm', 20, e => h(e.bolum || '', X.hucre)],
+      ['Lokasyon', 38, e => h(e.lokasyon || '', X.hucre)],
+      ['Son Kontrol', 13, e => h(tarih(e.sonKontrol), X.hucreOrta)],
+      ['Sonraki Kontrol', 13, e => h(tarih(e.sonrakiKontrol), X.hucreOrta)]
+    ];
+    if (tupMu(tur)) {
+      kolonlar.push(['Basınç (bar)', 11, e => h(e.basincDegeri === '' || e.basincDegeri == null ? '' : (isNaN(Number(e.basincDegeri)) ? e.basincDegeri : Number(e.basincDegeri)), X.hucreOrta)]);
+      kolonlar.push(['Hidrostatik Test', 13, e => h(e.basincTestTarihi ? String(e.basincTestTarihi).slice(0, 4) : '', X.hucreOrta)]);
+    }
+    if (tur === 'Yangın Dolabı') {
+      kolonlar.push(['Dolap Tipi', 16, e => h(e.dolapTipi || '', X.hucre)]);
+      kolonlar.push(['Dolap Değişimi Gerekli mi?', 14, e => h(e.dolapDegisimGerekliMi || '', X.hucreOrta)]);
+    }
+    if (ekipmanlar.some(e => Array.isArray(e.malzemeListesi) && e.malzemeListesi.length)) {
+      kolonlar.push(['Malzeme Listesi', 45, e => {
+        const c = e.malzemeKontrolleri || {};
+        return h((e.malzemeListesi || []).map(m => `${m.ad} (${m.adet || 1} adet): ${c[m.id] || '—'}`).join('\n'), X.hucre);
+      }]);
+    }
+    kolonlar.push(['Bulgular', 45, e => h(e.bulgular || '', X.hucre)]);
+    const son = xlsxKolonHarfi(kolonlar.length - 1);
+
+    const satirlar = [];
+    const birlesik = [];
+    const ekle = (hucreler, yukseklik) => { satirlar.push({ hucreler, yukseklik }); return satirlar.length; };
+    let r = ekle([h('ACİL DURUM EKİPMAN KONTROL LİSTESİ', X.baslik)], 26); birlesik.push(`A${r}:${son}${r}`);
+    r = ekle([h(`${firma ? firma.ad || '' : ''}${bolumFiltre ? ' — ' + bolumFiltre + ' Bölümü' : ''} — ${tur}   |   Düzenleme Tarihi: ${bugun}   |   Toplam: ${ekipmanlar.length} ekipman`, X.altBaslik)], 18);
+    birlesik.push(`A${r}:${son}${r}`);
+    ekle([]);
+    const baslikSatiri = ekle(kolonlar.map(([b]) => h(b, X.tabloBaslik)), 30);
+    ekipmanlar.forEach((e, i) => ekle(kolonlar.map(([, , f]) => f(e, i))));
+
+    const xml = xlsxSayfaXml(satirlar, {
+      genislikler: kolonlar.map(([, w]) => w), birlesik, dondur: baslikSatiri,
+      filtre: `A${baslikSatiri}:${son}${satirlar.length}`, yatay: true
+    });
+    let ad = String(tur).replace(/[\[\]:*?\/\\]/g, '-').slice(0, 28) || 'Sayfa';
+    let n = 2;
+    while (kullanilanAd.has(ad)) ad = `${String(tur).replace(/[\[\]:*?\/\\]/g, '-').slice(0, 24)} (${n++})`;
+    kullanilanAd.add(ad);
+    sayfalar.push({ ad, xml, baslikSatiri, filtre: `A${baslikSatiri}:${son}${satirlar.length}` });
+  });
+
+  const turAdi = turFiltre ? turFiltre : 'Tum_Turler';
+  const bolumAdi = bolumFiltre ? '_' + bolumFiltre : '';
+  const dosya = `Acil_Durum_Ekipman_Kontrol_Listesi_${turAdi}${bolumAdi}_${(firma && firma.ad) || 'firma'}`.replace(/[^\p{L}\p{N}]+/gu, '_');
+  await xlsxKitapIndir(`${dosya}.xlsx`, sayfalar);
+}
+
 // Kullanıcı isteği (2026-11-18): "bir bölümü seçtiğimde oradaki tüm
 // ekipmanların kontrolünü yapabilmem için ekipman no, yeri, sorular boş form
 // indirmek istiyorum" — sahaya götürülüp doldurulacak BOŞ Excel kontrol

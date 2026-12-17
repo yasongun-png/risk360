@@ -415,8 +415,9 @@ function _acilDurumExcelRaporBaglantilariniKur() {
   // Kullanıcı isteği (2026-11-17): "hiçbir şey seçmediysem hepsinin raporu,
   // seçersem sadece seçtiklerimin raporunu versin" — Word raporlarının
   // üçü de tablodaki işaretli satırlara göre süzülür (bkz. _ekipmanSeciliIdler).
-  document.getElementById('ekipmanListeRaporuWordBtn').addEventListener('click', () => {
-    ekipmanKontrolFormuListeWordOlustur(_adFirma, document.getElementById('ekipmanTurFiltre').value, _ekipmanAktifBolum, _ekipmanSeciliIdler());
+  // Kullanıcı isteği (2026-12-17): "ekipman kontrol listesi excel olsun".
+  document.getElementById('ekipmanListeRaporuExcelBtn').addEventListener('click', () => {
+    ekipmanKontrolFormuListeExcelOlustur(_adFirma, document.getElementById('ekipmanTurFiltre').value, _ekipmanAktifBolum, _ekipmanSeciliIdler());
   });
   // Kullanıcı isteği: "acil durım malzeme dolapları envanter lşstesini
   // çıktı alıp aşmak da istiyorum word olarak bu listeyi de indirebileyim

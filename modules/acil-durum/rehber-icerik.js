@@ -405,9 +405,9 @@
           },
           {
             hazirla: () => Y.sekme('ekipman'),
-            hedef: () => [document.getElementById('ekipmanKontrolFormuWordBtn'), document.getElementById('ekipmanListeRaporuWordBtn')],
+            hedef: () => [document.getElementById('ekipmanKontrolFormuWordBtn'), document.getElementById('ekipmanListeRaporuExcelBtn')],
             baslik: '8. Kontrol raporu ve imza',
-            metin: `<p>Kontrol formu ve ekipman kontrol listesi Word olarak alınır.</p>
+            metin: `<p>Kontrol formu Word, ekipman kontrol listesi Excel olarak alınır (her ekipman türü ayrı sayfa; temiz hava tüpünde basınç ve test yılı da yazılır).</p>
               <p>Bir bölüm sekmesi seçiliyken tablonun altında <b>İmza ve Genel Değerlendirme</b> paneli açılır; kontrolü yapan ve bölüm sorumlusu ekranda imzalar, imzalar Word raporuna basılır.</p>`
           },
           {
