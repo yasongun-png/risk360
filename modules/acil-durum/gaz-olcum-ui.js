@@ -123,6 +123,9 @@ function _gocKalibrasyonBelgeOnizlemeCiz() {
 // ==================== CİHAZ ENVANTERİ ====================
 
 function gocCihazlariCiz(aramaMetni) {
+  // Kalibrasyonu 30 gün içinde dolan cihazlar İş Planım'a (core/plana-ekle.js);
+  // cihaz / kalibrasyon kaydı her değiştiğinde tablo yeniden çizildiği için burada.
+  if (typeof gazKalibrasyonPlaniniEsitle === 'function') { try { gazKalibrasyonPlaniniEsitle(); } catch (e) { console.error(e); } }
   const govde = document.getElementById('gocCihazTabloGovde');
   const bosDurum = document.getElementById('gocCihazBosDurum');
   const liste = gocCihazlariGetir(aramaMetni);

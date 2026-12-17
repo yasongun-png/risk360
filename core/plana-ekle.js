@@ -560,6 +560,74 @@ function riskTerminleriniPlanaEsitle() {
   return degisti;
 }
 
+// ==================== GAZ DEDEKTÖRÜ KALİBRASYONU ====================
+// Kullanıcı isteği (2026-12-17): "dedektör kalibrasyonları 6 ayda bir olacak,
+// bir ay öncesinde iş planında uyarı olarak görünsün". Acil Durum > Gaz Ölçüm
+// Cihazları'ndaki (gaz_olcum_cihazlari) Hurda/Pasif olmayan cihazların
+// sonraki kalibrasyon tarihine 30 gün kala (ya da tarihi geçmişse) İş Planım'a
+// otomatik iş açılır; termin = sonraki kalibrasyon tarihi. Yeni kalibrasyon
+// girilince sonraki tarih değişir → açık iş kendiliğinden tamamlanır, yeni
+// tarih yaklaşınca yeni iş açılır. Kullanıcının sildiği iş aynı tarih için
+// tekrar eklenmez (islenenKaynaklar). Acil Durum ve İş Planım açılışında çalışır.
+const _PE_GAZ_KAL_ONEK = 'gaz-kalibrasyon:';
+const _PE_GAZ_KAL_HATIRLATMA_GUN = 30;
+
+function gazKalibrasyonPlaniniEsitle() {
+  const cihazAnahtari = tenantAnahtar('gaz_olcum_cihazlari');
+  if (!cihazAnahtari || !tenantAnahtar('planlayici')) return 0;
+  const kullaniciId = _peKullaniciId();
+  if (!kullaniciId) return 0;
+  const cihazlar = oku(cihazAnahtari, []);
+  if (!Array.isArray(cihazlar)) return 0;
+  const bugun = _peBugun();
+  const sinir = _peGunEkle(bugun, _PE_GAZ_KAL_HATIRLATMA_GUN);
+  const url = location.pathname.replace(/(modules\/[^/]+\/)?[^/]*$/, 'modules/acil-durum/index.html');
+  const veri = _pePlanVerisi();
+  const islenen = Array.isArray(veri.islenenKaynaklar[kullaniciId]) ? veri.islenenKaynaklar[kullaniciId] : [];
+  const benim = veri.gorevler.filter(g => g.olusturanId === kullaniciId && String(g.kaynakAnahtar || '').startsWith(_PE_GAZ_KAL_ONEK));
+  const mevcut = new Set(benim.map(g => g.kaynakAnahtar).concat(islenen));
+  const gecerli = new Set();
+  let degisti = 0;
+
+  cihazlar.forEach(c => {
+    if (!c || ['Hurda', 'Pasif'].includes(c.durum)) return;
+    const sonraki = _peIsoTarih(c.sonrakiKalibrasyonTarihi);
+    if (!sonraki) return;
+    const anahtar = _PE_GAZ_KAL_ONEK + c.id + ':' + sonraki;
+    gecerli.add(anahtar);
+    if (sonraki > sinir || mevcut.has(anahtar)) return;
+    const gecti = sonraki < bugun;
+    const ad = [c.ad, c.cihazNo].filter(Boolean).join(' · ');
+    veri.gorevler.push({
+      id: rastgeleId(),
+      baslik: `Gaz dedektörü kalibrasyonu: ${ad} — son tarih ${gunAyYil(sonraki)}`.slice(0, 200),
+      aciklama: [
+        [c.marka, c.model].filter(Boolean).join(' ') ? 'Cihaz: ' + [c.marka, c.model].filter(Boolean).join(' ') : '',
+        c.seriNo ? 'Seri / ürün no: ' + c.seriNo : '',
+        c.lokasyon || c.bolum ? 'Yer: ' + [c.bolum, c.lokasyon].filter(Boolean).join(' / ') : '',
+        c.sonKalibrasyonTarihi ? 'Son kalibrasyon: ' + gunAyYil(c.sonKalibrasyonTarihi) + (c.periyotAy ? ` (periyot ${c.periyotAy} ay)` : '') : '',
+        'Kalibrasyon yapılınca Acil Durum > Gaz Ölçüm Cihazları\'nda kalibrasyon kaydını girin; bu iş kendiliğinden kapanır.'
+      ].filter(Boolean).join('\n'),
+      baslangicTarihi: gecti ? sonraki : bugun, tarih: sonraki, saat: '', oncelik: gecti ? 'Yüksek' : 'Normal',
+      kategori: 'Kalibrasyon', sorumlu: c.sorumluPersonel || '', durum: 'Yapılacak', tekrar: 'Bir defalık', sonrakiId: '', tamamlanmaTarihi: '',
+      kaynak: 'Acil Durum · Gaz ölçüm cihazı' + (c.cihazNo ? ' · ' + c.cihazNo : ''), kaynakUrl: url, kaynakAnahtar: anahtar,
+      olusturanId: kullaniciId, olusturmaTarihi: new Date().toISOString()
+    });
+    islenen.push(anahtar);
+    degisti++;
+  });
+  veri.islenenKaynaklar[kullaniciId] = islenen;
+  benim.forEach(g => {
+    if (g.durum !== 'Tamamlandı' && !gecerli.has(g.kaynakAnahtar)) {
+      g.durum = 'Tamamlandı'; g.tamamlanmaTarihi = bugun;
+      g.aciklama = (g.aciklama ? g.aciklama + '\n' : '') + 'Yeni kalibrasyon girildi / cihaz pasife alındı — otomatik kapatıldı.';
+      degisti++;
+    }
+  });
+  if (degisti) yaz(tenantAnahtar('planlayici'), veri);
+  return degisti;
+}
+
 function _peKaydet() {
   const v = _peAcikVeri || {};
   const baslik = document.getElementById('peBaslik').value.trim();
