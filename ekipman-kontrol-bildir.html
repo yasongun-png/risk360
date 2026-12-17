@@ -102,6 +102,15 @@
         </div>
 
         <form id="ekKontrolForm">
+          <!-- Kullanıcı isteği (2026-12-17): "temiz hava tüpünün basıncını
+               sorsun — kontroldeki basınç değeri". Yalnız Temiz Hava Tüpü
+               türünde görünür; her kontrolde yeniden girilir (zorunlu),
+               ekipmanın basincDegeri alanına yazılır. -->
+          <div id="ekBasincBolumu" class="ek-alan gizli">
+            <label for="ekBasincDegeri" style="font-size:13px; font-weight:800; color:inherit;">Tüp Basıncı (bar) *</label>
+            <input type="number" id="ekBasincDegeri" min="0" step="1" inputmode="numeric" placeholder="Manometreden okunan değer, örn. 300">
+            <div id="ekBasincOnceki" style="font-size:12px; opacity:.75; margin-top:4px;"></div>
+          </div>
           <!-- Kullanıcı isteği: "yangın dolapları için barkod taratıp mobil
                form açıldığında bir yerde dolabın özellikleri de girilebilsin
                boyutları eni boyu kaç gözlü olduğu yangın tüpü var mı yok mu
@@ -306,8 +315,8 @@
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
   <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
-  <script src="core/data.js?v=8"></script>
-  <script src="modules/acil-durum/model.js?v=21"></script>
+  <script src="core/data.js?v=9"></script>
+  <script src="modules/acil-durum/model.js?v=22"></script>
   <script>
     function _ekKacir(v) {
       return String(v ?? '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
@@ -357,6 +366,18 @@
     // yalnızca "Yangın Dolabı" türünde görünür, kalıcı ekipman alanlarından
     // (dolapEni/dolapBoyu/... — bkz. modules/acil-durum/model.js
     // ekipmanOlustur) ÖNCEDEN DOLU açılır ve düzenlenebilir kalır.
+    function _ekTemizHavaTupuMu(ekipman) {
+      return !!ekipman && ekipmanTuruNormallestir(ekipman.tur) === TEMIZ_HAVA_TUPU;
+    }
+    function _ekBasincBolumuCiz(ekipman) {
+      const bolum = document.getElementById('ekBasincBolumu');
+      if (!_ekTemizHavaTupuMu(ekipman)) { bolum.classList.add('gizli'); return; }
+      bolum.classList.remove('gizli');
+      document.getElementById('ekBasincDegeri').value = '';
+      document.getElementById('ekBasincOnceki').textContent = ekipman.basincDegeri
+        ? `Önceki kontrolde: ${ekipman.basincDegeri} bar${ekipman.sonKontrol ? ' (' + ekipman.sonKontrol.split('-').reverse().join('.') + ')' : ''}` : '';
+    }
+
     function _ekDolapOzellikleriBolumuCiz(ekipman) {
       const bolum = document.getElementById('ekDolapOzellikleriBolumu');
       if (ekipman.tur !== 'Yangın Dolabı') { bolum.classList.add('gizli'); return; }
@@ -393,7 +414,7 @@
       document.getElementById('ekKodAlani').classList.add('gizli');
       document.getElementById('ekKontrolAlani').classList.remove('gizli');
       document.getElementById('ekKontrolFirmaAdi').textContent = _ekFirma.ad;
-      document.getElementById('ekKontrolEkipmanNo').textContent = `${ekipman.ekipmanNo} — ${ekipman.tur}`;
+      document.getElementById('ekKontrolEkipmanNo').textContent = `${ekipman.ekipmanNo} — ${ekipmanTuruNormallestir(ekipman.tur)}`;
       document.getElementById('ekKontrolEkipmanDetay').textContent = [ekipman.bolum, ekipman.lokasyon].filter(Boolean).join(' — ') || 'Lokasyon belirtilmemiş';
       document.getElementById('ekKontrolTarihi').value = bugunIso();
       // Kullanıcı isteği: "kontrol eden kısmı boş kalsada kayıt etsin" —
@@ -410,6 +431,7 @@
       document.getElementById('ekBulgular').value = ekipman.bulgular || '';
       document.getElementById('ekYapilanIslem').value = ekipman.yapilanIslem || '';
       _ekDolapOzellikleriBolumuCiz(ekipman);
+      _ekBasincBolumuCiz(ekipman);
       _ekFotoUrlleri = [ekipman.fotoUrl || '', ekipman.fotoUrl2 || '', ekipman.fotoUrl3 || ''];
       [1, 2, 3].forEach(i => { document.getElementById('ekFoto' + i + 'CekDosya').value = ''; _ekFotoOnizlemeCiz(i); });
       const kontrolHataEl = document.getElementById('ekKontrolHata');
@@ -618,6 +640,12 @@
         // artık zorunlu değil; asıl zorunlu kimlik alanı "Bakım Yapan".
         const kontrolEden = document.getElementById('ekKontrolEden').value.trim();
         const bakimYapan = document.getElementById('ekBakimYapan').value.trim();
+        const basincDegeri = document.getElementById('ekBasincDegeri').value.trim();
+        if (_ekTemizHavaTupuMu(_ekBulunanEkipman) && !basincDegeri) {
+          hataEl.textContent = 'Lütfen manometreden okunan tüp basıncını (bar) girin.';
+          hataEl.classList.add('gorunur');
+          return;
+        }
         if (!tarih || !bakimYapan) {
           hataEl.textContent = 'Lütfen kontrol tarihini ve bakım yapanın adını girin.';
           hataEl.classList.add('gorunur');
@@ -662,7 +690,9 @@
           } : {};
 
           const periyotGun = Number(liste[index].periyotGun || 90);
-          liste[index] = Object.assign({}, liste[index], dolapOzellikleri, {
+          // Temiz hava tüpü: bu kontrolde okunan basınç (eski tür adı yenisine çevrilir).
+          const basincAlani = _ekTemizHavaTupuMu(_ekBulunanEkipman) ? { basincDegeri, tur: TEMIZ_HAVA_TUPU } : {};
+          liste[index] = Object.assign({}, liste[index], dolapOzellikleri, basincAlani, {
             sonKontrol: tarih,
             sonrakiKontrol: gunEkle(tarih, periyotGun),
             kontrolCevaplari: sorular.reduce((acc, s) => {

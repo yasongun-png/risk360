@@ -1328,7 +1328,9 @@ function _ekipmanSonrakiKontroluHesapla() {
 function ekipmanModalAc(ekipman) {
   _duzenlenenEkipmanId = ekipman ? ekipman.id : null;
   document.getElementById('ekipmanModalBaslik').textContent = ekipman ? 'Ekipmanı Düzenle' : 'Yeni Ekipman';
-  document.getElementById('ekipmanTur').innerHTML = EKIPMAN_TURLERI.map(t => `<option ${ekipman && ekipman.tur === t ? 'selected' : ''}>${t}</option>`).join('');
+  // Eski "Temiz Hava Solunum Seti" kaydı açılırsa Temiz Hava Tüpü seçili gelir.
+  const _secTur = ekipman ? ekipmanTuruNormallestir(ekipman.tur) : '';
+  document.getElementById('ekipmanTur').innerHTML = EKIPMAN_TURLERI.map(t => `<option ${_secTur === t ? 'selected' : ''}>${t}</option>`).join('');
   document.getElementById('ekipmanNo').value = ekipman ? ekipman.ekipmanNo : '';
   // Kullanıcı isteği: "bölümler ise listeden seçilsin" -> "acil durum
   // ekipman kontrolünde bölüme yardımcı işletmeler ekle" -> "sen buraya
@@ -1545,7 +1547,7 @@ function _ekipmanKontrolListesiTopla() {
 function _ekipmanBasincBolumuCiz() {
   const bolum = document.getElementById('ekipmanBasincBolumu');
   if (!bolum) return;
-  bolum.style.display = document.getElementById('ekipmanTur').value === 'Temiz Hava Solunum Seti' ? '' : 'none';
+  bolum.style.display = ekipmanTuruNormallestir(document.getElementById('ekipmanTur').value) === TEMIZ_HAVA_TUPU ? '' : 'none';
 }
 
 // Kullanıcı isteği: "yangın dolapları için barkod taratıp mobil form

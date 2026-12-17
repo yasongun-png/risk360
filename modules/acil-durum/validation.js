@@ -11,7 +11,8 @@ function ekipmanDogrula(veriler) {
   const hatalar = {};
   if (!veriler.tur) hatalar.tur = 'Ekipman türü zorunludur.';
   if (!veriler.lokasyon || !veriler.lokasyon.trim()) hatalar.lokasyon = 'Lokasyon zorunludur.';
-  if (veriler.tur === 'Temiz Hava Solunum Seti') {
+  // Temiz hava tüpünde test tarihi ve kontrolde okunan basınç zorunlu (eski tür adı dahil).
+  if (veriler.tur === 'Temiz Hava Tüpü' || veriler.tur === 'Temiz Hava Solunum Seti') {
     if (!veriler.basincTestTarihi) hatalar.basincTestTarihi = 'Basınç/hidrostatik test tarihi zorunludur.';
     if (!veriler.basincDegeri || !String(veriler.basincDegeri).trim()) hatalar.basincDegeri = 'Ölçülen basınç değeri (bar) zorunludur.';
   }

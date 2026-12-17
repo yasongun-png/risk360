@@ -284,7 +284,7 @@
             hazirla: () => Y.sekme('ekipman'),
             hedef: '.sekme-cubugu [data-sekme="ekipman"]',
             baslik: '1. Ekipman sekmesi',
-            metin: `<p>Hidrant, yangın dolabı, göz/boy duşu, acil aydınlatma, alarm, döküntü kiti, temiz hava solunum seti gibi tüm acil durum ekipmanları burada tutulur.</p>`
+            metin: `<p>Hidrant, yangın dolabı, göz/boy duşu, acil aydınlatma, alarm, döküntü kiti, temiz hava tüpü, temiz hava solunum cihazı (SCBA) gibi tüm acil durum ekipmanları burada tutulur.</p>`
           },
           {
             hazirla: () => Y.sekme('ekipman'),
@@ -304,7 +304,7 @@
             temizle: kapat('ekipmanModalKapat'),
             hedef: () => Y.alan('ekipmanTur', 'ekipmanNo'),
             baslik: '4. Tür ve ekipman numarası',
-            metin: `<p>Önce <b>türü</b> seçin; formdaki kontrol soruları türe göre değişir (yangın dolabında hortum/lans/vana, solunum setinde basınç testi vb.).</p>
+            metin: `<p>Önce <b>türü</b> seçin; formdaki kontrol soruları türe göre değişir (yangın dolabında hortum/lans/vana, temiz hava tüpünde her kontrolde okunan basınç, solunum cihazında (SCBA) maske/sırt taşıyıcı maddeleri vb.).</p>
               <p><b>Ekipman No</b> boş bırakılırsa türe göre otomatik verilir (ör. HDR-001).</p>`
           },
           {

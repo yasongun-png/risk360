@@ -228,6 +228,7 @@ function ekipmanGuncelle(id, veriler) {
     ? veriler.sonrakiKontrol
     : (veriler.sonKontrol ? gunEkle(veriler.sonKontrol, periyotGun) : (veriler.sonrakiKontrol || ''));
   const mevcut = ekipmanIdIleGetirRepo(id) || {};
+  veriler = Object.assign({}, veriler, { tur: ekipmanTuruNormallestir(veriler.tur) });
   const sorular = ekipmanSorulariGetir(veriler.tur, veriler.bolum, null, true);
   const guncellenen = ekipmanGuncelleRepo(id, {
     // Kullanıcı isteği: "bu no ları istersem kendim de düzeltebileyim" —

@@ -384,6 +384,9 @@ function _anahtardanModulAdiCikar(anahtar) {
 // içinde zaten hep true döndüğü için burada etkilenmezler.
 function _yaziEklemeEngelleMi(anahtar, yeniDeger) {
   if (!Array.isArray(yeniDeger)) return false;
+  // Oturumsuz açık sayfalar (ör. QR ile açılan ekipman kontrol formu) auth.js
+  // yüklemez: fonksiyon yoksa yetki engeli uygulanmaz (yetki Firestore kurallarında).
+  if (typeof oturumdakiKullanici !== 'function' || typeof kullaniciEklemeYapabilirMi !== 'function') return false;
   const kullanici = oturumdakiKullanici();
   if (!kullanici) return false;
   const modulAdi = _anahtardanModulAdiCikar(anahtar);
@@ -570,11 +573,13 @@ function _ekipmanKontrolGecmisiniIsle(anahtar, deger) {
       // Önceki son kontrol geçmişte yoksa (bu özellikten önceki kayıtlar) o da eklenir.
       const eskiTarih = p ? String(p.sonKontrol || '').slice(0, 10) : '';
       const sonucu = k => (Object.values((k && k.kontrolCevaplari) || {}).concat(Object.values((k && k.malzemeKontrolleri) || {})).includes('Uygun Değil') ? 'Uygun Değil' : 'Uygun');
+      // 2026-12-17: temiz hava tüpünde o kontrolde okunan basınç da geçmişe yazılır.
+      const basinci = k => (k && String(k.basincDegeri || '').trim() && /temiz hava (tüpü|solunum seti)/i.test(k.tur || '')) ? { basincDegeri: String(k.basincDegeri).trim() } : {};
       if (yeniKontrol && /^\d{4}-\d{2}-\d{2}$/.test(eskiTarih) && !gecmis.some(g => g.tarih === eskiTarih)) {
-        gecmis = gecmis.concat([{ tarih: eskiTarih, kontrolEden: p.kontrolEden || '', sonuc: sonucu(p) }]);
+        gecmis = gecmis.concat([Object.assign({ tarih: eskiTarih, kontrolEden: p.kontrolEden || '', sonuc: sonucu(p) }, basinci(p))]);
       }
-      if (!gecmis.some(g => g.tarih === tarih)) gecmis = gecmis.concat([{ tarih, kontrolEden: e.kontrolEden || '', sonuc: sonucu(e) }]);
-      else if (yeniKontrol === false) gecmis = gecmis.map(g => g.tarih === tarih ? Object.assign({}, g, { kontrolEden: e.kontrolEden || g.kontrolEden, sonuc: sonucu(e) }) : g);
+      if (!gecmis.some(g => g.tarih === tarih)) gecmis = gecmis.concat([Object.assign({ tarih, kontrolEden: e.kontrolEden || '', sonuc: sonucu(e) }, basinci(e))]);
+      else if (yeniKontrol === false) gecmis = gecmis.map(g => g.tarih === tarih ? Object.assign({}, g, { kontrolEden: e.kontrolEden || g.kontrolEden, sonuc: sonucu(e) }, basinci(e)) : g);
     }
     if (gecmis.length) e.kontrolGecmisi = gecmis.slice(-200);
   });

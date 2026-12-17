@@ -95,7 +95,16 @@ const YANGIN_DOLABI_TIPLERI = [
 // Kullanıcı isteği: "acil durum ekipmanlarına yangın tüpünü ekle" -- aylık
 // gözle kontrol (bölüm, lokasyon, barkod, kontrol formu) için ekipman türü;
 // yıllık bakım/hidrostatik test takibi ayrı "Yangın Tüpü" sekmesinde kalır.
-const EKIPMAN_TURLERI = ['Hidrant', 'Yangın Dolabı', 'Yangın Tüpü', 'Göz Duşu', 'Göz ve Boy Duşu', 'Monitör', 'Sprinkler Hattı', 'Kaçış Yolu', 'Acil Çıkış Kapısı', 'Toplanma Alanı', 'Alarm / Siren', 'Acil Aydınlatma', 'Döküntü Kiti', 'Ekipman Dolabı', 'Yangın Pompa İstasyonu', 'İtfaiye Aracı', 'Temiz Hava Solunum Seti', 'Konveyör Hattı'];
+const EKIPMAN_TURLERI = ['Hidrant', 'Yangın Dolabı', 'Yangın Tüpü', 'Göz Duşu', 'Göz ve Boy Duşu', 'Monitör', 'Sprinkler Hattı', 'Kaçış Yolu', 'Acil Çıkış Kapısı', 'Toplanma Alanı', 'Alarm / Siren', 'Acil Aydınlatma', 'Döküntü Kiti', 'Ekipman Dolabı', 'Yangın Pompa İstasyonu', 'İtfaiye Aracı', 'Temiz Hava Tüpü', 'Temiz Hava Solunum Cihazı (SCBA)', 'Konveyör Hattı'];
+
+// Kullanıcı isteği (2026-12-17): "mevcut temiz hava solunum seti girişlerini
+// sadece temiz hava tüpü yapalım ... temiz hava solunum aparatını (maskeli,
+// sırta alınan, manometreli) ayrı bir ekipman yapalım". Eski tür adı kayıtlarda
+// kalmışsa (başka firma / eski veri) Temiz Hava Tüpü olarak okunur.
+const TEMIZ_HAVA_TUPU = 'Temiz Hava Tüpü';
+const TEMIZ_HAVA_CIHAZI = 'Temiz Hava Solunum Cihazı (SCBA)';
+const ESKI_TEMIZ_HAVA_SETI = 'Temiz Hava Solunum Seti';
+function ekipmanTuruNormallestir(tur) { return tur === ESKI_TEMIZ_HAVA_SETI ? TEMIZ_HAVA_TUPU : tur; }
 
 // Ekipman türüne göre kayıt önekleri (madde: "acil durum ekipmanlarının
 // türüne göre numaralandırma olsun" kullanıcı isteği) — her tür kendi
@@ -118,7 +127,10 @@ const EKIPMAN_TUR_ONEKLERI = {
   'Yangın Pompa İstasyonu': 'YPI',
   'Yangın Tüpü': 'YSC',
   'İtfaiye Aracı': 'ITA',
-  'Temiz Hava Solunum Seti': 'THS',
+  // Tüp, eski "Temiz Hava Solunum Seti" kayıtlarının devamıdır: önek THS kalır
+  // (mevcut numaralar ve QR etiketleri değişmesin).
+  'Temiz Hava Tüpü': 'THS',
+  'Temiz Hava Solunum Cihazı (SCBA)': 'SCBA',
   'Konveyör Hattı': 'KNV'
 };
 
@@ -327,25 +339,39 @@ const EKIPMAN_KONTROL_SORULARI = {
   // tutulur (bkz. ekipmanOlustur basincTestTarihi/basincDegeri) — bu
   // listedeki ilgili madde sadece damganın okunaklı olduğunu gözle teyit
   // eder, laboratuvar/basınç testinin yerine geçmez.
-  'Temiz Hava Solunum Seti': [
-    { id: 'kayisTokalar', soru: 'Sırt taşıyıcı (harness) kayışları ve tokalar sağlam, yırtık/aşınma yok' },
-    { id: 'tupGovde', soru: 'Tüp gövdesinde darbe, çukurlaşma, korozyon izi yok' },
+  // 2026-12-17: set ikiye ayrıldı. Tüpte yalnız tüpe ait maddeler kalır
+  // (mevcut cevaplar kaybolmasın diye aynı id'ler korunur); ölçülen basınç
+  // her kontrolde ayrıca sorulur (basincDegeri). Maske/regülatör/sırt taşıyıcı
+  // maddeleri Temiz Hava Solunum Cihazı (SCBA) türüne taşındı.
+  'Temiz Hava Tüpü': [
+    { id: 'tupGovde', soru: 'Tüp gövdesinde darbe, çukurlaşma, korozyon, yanık/kimyasal izi yok' },
     { id: 'hidrostatikDamga', soru: 'Tüp üzerindeki periyodik muayene (hidrostatik test) damgası okunaklı ve tarihi geçerli' },
-    { id: 'tupVanasi', soru: 'Tüp vanası kolay açılıp kapanıyor, sızdırmıyor' },
-    { id: 'manometreCam', soru: 'Basınç göstergesi camı sağlam, ibre serbest hareket ediyor' },
-    { id: 'basincYeterli', soru: 'Dolu basınç değeri üreticinin nominal değerine uygun (bkz. ölçülen basınç değeri)' },
-    { id: 'tupRakoru', soru: 'Tüp–regülatör bağlantı rakoru (yoke/DIN) sızdırmaz, diş hasarsız' },
-    { id: 'ortaBasincHortumu', soru: 'Orta basınç hortumunda çatlak/aşınma yok, bağlantıları sızdırmıyor' },
-    { id: 'hizliBaglanti', soru: 'Hızlı bağlantı (quick-connect) soketleri düzgün kilitleniyor' },
-    { id: 'oringConta', soru: 'O-ring/conta elemanları sağlam, deforme/sertleşme yok' },
+    { id: 'tupOmru', soru: 'Tüp kullanım ömrü dolmamış (kompozit tüplerde üretim tarihi + ömür etiketi)' },
+    { id: 'tupVanasi', soru: 'Tüp vanası kolay açılıp kapanıyor, sızdırmıyor, el çarkı sağlam' },
+    { id: 'tupRakoru', soru: 'Tüp vanası bağlantı dişi (DIN/yoke) hasarsız, toz kapağı takılı' },
+    { id: 'basincYeterli', soru: 'Basınç değeri üreticinin nominal dolum basıncına uygun (bkz. ölçülen basınç)' },
+    { id: 'kapasiteEtiketi', soru: 'Tüp etiketi (hacim, çalışma basıncı, "solunabilir hava") okunaklı' },
+    { id: 'tupMuhafaza', soru: 'Tüp muhafaza yerinde/dolabında sabitlenmiş, devrilme ve darbeye karşı korunuyor' }
+  ],
+  'Temiz Hava Solunum Cihazı (SCBA)': [
+    { id: 'maskeVarMi', soru: 'Tam yüz maskesi mevcut' },
+    { id: 'maskeVizoru', soru: 'Maske vizörü çatlaksız, çiziksiz, görüş net' },
+    { id: 'yuzKecesi', soru: 'Maske yüz keçesi (conta) esnek, deforme/sertleşme yok' },
+    { id: 'maskeKayislari', soru: 'Maske kafa kayışları (bağlama bantları) sağlam, ayarlanabiliyor' },
+    { id: 'maskeBaglantiHalkasi', soru: 'Maske–talep valfi bağlantısı sızdırmaz, kilitleniyor' },
+    { id: 'kayisTokalar', soru: 'Sırt taşıyıcı (harness) kayışları ve tokalar sağlam, yırtık/aşınma yok' },
+    { id: 'sirtPlakasi', soru: 'Sırt plakası ve tüp bağlama kayışı/kilidi sağlam' },
+    { id: 'manometreCam', soru: 'Manometre (basınç göstergesi) camı sağlam, ibre serbest, okunaklı' },
     { id: 'birinciKademe', soru: 'Birinci kademe regülatör (basınç düşürücü) sızıntısız çalışıyor' },
-    { id: 'talepValfi', soru: 'İkinci kademe (talep valfi) nefes alışta düzgün açılıyor' },
+    { id: 'tupBaglantisi', soru: 'Regülatör–tüp bağlantısı (el çarkı/yoke) ve O-ring sağlam' },
+    { id: 'ortaBasincHortumu', soru: 'Orta ve yüksek basınç hortumlarında çatlak/aşınma yok, bağlantıları sızdırmıyor' },
+    { id: 'hizliBaglanti', soru: 'Hızlı bağlantı (quick-connect) soketleri düzgün kilitleniyor' },
+    { id: 'talepValfi', soru: 'Talep valfi (ikinci kademe) nefes alışta düzgün açılıyor' },
     { id: 'bypassValfi', soru: 'Bypass (acil durum) valfi çalışıyor' },
-    { id: 'maskeVizoru', soru: 'Maske vizörü çatlaksız, görüş net' },
-    { id: 'yuzKecesi', soru: 'Yüz keçesi (conta) esnek, deforme/sertleşme yok, yüze tam oturuyor' },
-    { id: 'maskeBaglantiHalkasi', soru: 'Maske–regülatör bağlantı halkası sızdırmaz' },
     { id: 'dusukBasincDuduk', soru: 'Düşük basınç uyarı düdüğü doğru basınç eşiğinde ötüyor' },
-    { id: 'kapasiteEtiketi', soru: 'Kullanım süresi/kapasite etiketi okunaklı ve güncel' }
+    { id: 'sizdirmazlikTesti', soru: 'Yüksek basınç sızdırmazlık testi yapıldı (vana kapalıyken basınç düşmüyor)' },
+    { id: 'temizlik', soru: 'Cihaz ve maske temiz/dezenfekte, çanta veya dolabında muhafaza ediliyor' },
+    { id: 'servisEtiketi', soru: 'Yetkili servis bakım etiketi mevcut ve tarihi geçerli' }
   ],
   // Kullanıcı isteği: "acil durum modülünde ekipman kontrolüne konveyör
   // hatlarının kontrolünü ekle: emniyet teli, acil durdurma butonu,
@@ -417,6 +443,8 @@ const YANGIN_TUPU_KONTROL_SORULARI = [
 // cevaplar Yangın Tüpü sekmesindeki kayda birebir yazılabilir (bkz.
 // service.js yanginTupuEkipmanEsitle).
 EKIPMAN_KONTROL_SORULARI['Yangın Tüpü'] = YANGIN_TUPU_KONTROL_SORULARI;
+// Eski tür adıyla kalmış kayıtlar (bkz. ekipmanTuruNormallestir) tüp sorularını alır.
+EKIPMAN_KONTROL_SORULARI[ESKI_TEMIZ_HAVA_SETI] = EKIPMAN_KONTROL_SORULARI[TEMIZ_HAVA_TUPU];
 
 // Kullanıcı isteği (2026-11-19): "istediğim soruları o bölümden
 // kaldırabileyim, kaldırdıktan sonra o bölüm için o soru olmasın" + "hatta
@@ -438,7 +466,8 @@ function ekipmanBolumSoruAyarlariGetir(firmaSlug) {
   return v && typeof v === 'object' && !Array.isArray(v) ? v : {};
 }
 function ekipmanBolumSoruAyari(tur, bolum, firmaSlug) {
-  const a = (ekipmanBolumSoruAyarlariGetir(firmaSlug)[(bolum || '').trim()] || {})[tur] || {};
+  const bolumAyari = ekipmanBolumSoruAyarlariGetir(firmaSlug)[(bolum || '').trim()] || {};
+  const a = bolumAyari[ekipmanTuruNormallestir(tur)] || bolumAyari[tur] || (tur === TEMIZ_HAVA_TUPU ? bolumAyari[ESKI_TEMIZ_HAVA_SETI] : null) || {};
   return {
     kaldirilan: Array.isArray(a.kaldirilan) ? a.kaldirilan : [],
     metinler: a.metinler && typeof a.metinler === 'object' ? a.metinler : {},
@@ -675,7 +704,7 @@ function ekipmanOlustur(veriler) {
   const sonrakiKontrol = (veriler.sonrakiKontrol && !(sonKontrol && veriler.sonrakiKontrol <= sonKontrol))
     ? veriler.sonrakiKontrol
     : (sonKontrol ? gunEkle(sonKontrol, periyotGun) : (veriler.sonrakiKontrol || ''));
-  const tur = veriler.tur || 'Diğer';
+  const tur = ekipmanTuruNormallestir(veriler.tur || 'Diğer');
   const sorular = ekipmanSorulariGetir(tur, veriler.bolum, null, true);
   return {
     id: veriler.id || rastgeleId(),
