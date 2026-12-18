@@ -125,6 +125,10 @@
            barkod üretimi hep aktif sekmeye ("_ekipmanAktifBolum") göre
            filtrelenir; imza + Genel Değerlendirme de o sekmeye özel alınır. -->
       <div class="sekme-cubugu" id="ekipmanBolumSekmeleri" style="margin-bottom:10px;"></div>
+      <!-- 2026-12-18 kullanıcı isteği: "filtre yaptığımda veya her zaman adet
+           bilgisi görmek istiyorum" — listelenen ekipman sayısı (bkz. ui.js
+           _ekipmanAdetBilgisiCiz). -->
+      <div id="ekipmanAdetBilgisi" style="margin:0 0 10px; font-size:14px; color:#334155;"></div>
 
       <div class="tablo-scroll">
         <table class="veri-tablosu">
@@ -1261,7 +1265,7 @@
   <script src="gaz-olcum-cikti.js?v=1"></script>
   <script src="../../core/plana-ekle.js?v=11"></script>
   <script src="gaz-olcum-ui.js?v=3"></script>
-  <script src="ui.js?v=39"></script>
+  <script src="ui.js?v=40"></script>
   <script>
     const kullanici = girisGerekliModul('acil-durum');
 
