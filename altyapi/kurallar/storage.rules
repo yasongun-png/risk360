@@ -1,0 +1,38 @@
+// Firebase Storage Security Rules — risk360 — FAZ 0 HEDEF KURALLARI (TASLAK)
+//
+// !!! BU DOSYA HENÜZ CANLIYA DEPLOY EDİLMEMELİDİR !!!
+// Canlıdaki kural deponun kökündeki storage.rules dosyasıdır.
+// Bkz. altyapi/FAZ0-KURALLAR.md
+//
+// Mevcut dosya yolları firma içermiyor (ör. risk/<kayitId>/...), bu yüzden
+// Faz 0'da firma bazlı Storage ayrımı yapılamaz: dosyalara yalnızca aktif
+// personel erişir, anonim (QR) kullanıcılar yalnızca gelen/<firma>/ altına
+// görsel yükleyebilir. Firma bazlı yollar Faz 1'in konusudur.
+//
+// Not: Kayıtlara yazılmış getDownloadURL() adresleri (token'lı) bu
+// kurallardan bağımsız olarak çalışmaya devam eder.
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    function personel() {
+      return request.auth != null
+        && request.auth.token.firebase.sign_in_provider != 'anonymous'
+        && firestore.exists(/databases/(default)/documents/yetkiler/$(request.auth.uid))
+        && firestore.get(/databases/(default)/documents/yetkiler/$(request.auth.uid)).data.aktif == true;
+    }
+
+    // Personel: tüm dosyalar, en fazla 100 MB.
+    match /{yol=**} {
+      allow read, delete: if personel();
+      allow create, update: if personel() && request.resource.size < 100 * 1024 * 1024;
+    }
+
+    // QR formları: yalnızca yeni görsel ekleme, en fazla 10 MB.
+    match /gelen/{firma}/{dosya} {
+      allow create: if request.auth != null
+        && firestore.exists(/databases/(default)/documents/acik_formlar/$(firma))
+        && request.resource.size < 10 * 1024 * 1024
+        && request.resource.contentType.matches('image/(jpeg|png|webp)');
+    }
+  }
+}

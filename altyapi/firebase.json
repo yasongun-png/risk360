@@ -1,0 +1,11 @@
+{
+  "//": "Yalnızca yerel emülatör içindir. Bu klasörden 'firebase deploy' ÇALIŞTIRMAYIN; canlı kurallar deponun kökündedir.",
+  "firestore": { "rules": "kurallar/firestore.rules" },
+  "storage": { "rules": "kurallar/storage.rules" },
+  "emulators": {
+    "singleProjectMode": false,
+    "firestore": { "host": "127.0.0.1", "port": 8085 },
+    "storage": { "host": "127.0.0.1", "port": 9199 },
+    "ui": { "enabled": false }
+  }
+}

@@ -1,0 +1,12 @@
+# Araç bağımlılıkları
+node_modules/
+
+# Depo herkese açık yayınlanıyor: yedekler, anahtarlar ve emülatör çıktıları asla eklenmemeli
+risk360-yedekler/
+*-servis-hesabi*.json
+*service-account*.json
+*-firebase-adminsdk-*.json
+firebase-debug.log
+firestore-debug.log
+storage-debug.log
+ui-debug.log

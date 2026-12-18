@@ -1,0 +1,174 @@
+// Firestore Security Rules — risk360 — FAZ 0 HEDEF KURALLARI (TASLAK)
+//
+// !!! BU DOSYA HENÜZ CANLIYA DEPLOY EDİLMEMELİDİR !!!
+// Canlıdaki kural deponun kökündeki firestore.rules dosyasıdır. Bu dosya,
+// uygulama gerçek Firebase Authentication'a geçirildikten SONRA kullanılmak
+// üzere hazırlanmıştır ve emülatörde test edilir (altyapi/testler/).
+// Uygulamada gereken değişiklikler: altyapi/FAZ0-KURALLAR.md
+//
+// Kimlik modeli
+// -------------
+// * Personel: e-posta/şifre ile Firebase Authentication. Yetkisi
+//   yetkiler/{uid} belgesinde tutulur:
+//     { aktif: true, rol: 'admin'|'duzenleyici'|'ik'|'bakim',
+//       firmalar: ['firma-slug', ...] }
+//   Bu belgeyi istemci YAZAMAZ; yalnızca sunucu (Admin SDK) yazar.
+//   (Custom claims yerine belge: firma sayısı sınırsız, claims 1000 bayt
+//   ile sınırlı; ayrıca yetki geri alma anında etkili olur.)
+// * QR / barkod formları (ramak kala, risk bildirimi, iş izni, ekipman
+//   kontrol): anonim Firebase oturumu. Firma verisini ne okuyabilir ne de
+//   doğrudan yazabilir; yalnızca gelen_formlar'a YENİ belge ekleyebilir.
+//   Gelen form, sunucu tarafında (Cloud Function) firma verisine işlenir.
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ---- Kimlik yardımcıları ----
+    function girisli() {
+      return request.auth != null;
+    }
+    function anonim() {
+      return girisli() && request.auth.token.firebase.sign_in_provider == 'anonymous';
+    }
+    function yetkiYolu() {
+      return /databases/$(database)/documents/yetkiler/$(request.auth.uid);
+    }
+    // Personel = anonim olmayan, yetki belgesi olan ve aktif kullanıcı.
+    function personel() {
+      return girisli() && !anonim() && exists(yetkiYolu())
+        && get(yetkiYolu()).data.aktif == true;
+    }
+    function yetki() {
+      return get(yetkiYolu()).data;
+    }
+    function admin() {
+      return personel() && yetki().rol == 'admin';
+    }
+    function firmaErisimi(slug) {
+      return personel() && slug is string && slug != '' && slug in yetki().firmalar;
+    }
+    // Firma alanı boş ('') olan ortak kayıtlar: tüm personel.
+    function firmaVeyaOrtak(slug) {
+      return slug == '' ? personel() : firmaErisimi(slug);
+    }
+
+    // ---- Yetkiler: yalnızca sunucu yazar ----
+    match /yetkiler/{uid} {
+      allow get: if girisli() && (request.auth.uid == uid || admin());
+      allow list: if admin();
+      allow write: if false;
+    }
+
+    // ---- Küçük (firma bağımsız) veriler ----
+    // Belge kimliği = anahtar (isg_kullanicilar, isg_firmalar, ...).
+    match /kucuk_veri/{anahtar} {
+      allow read: if personel();
+      allow create, update: if personel() && (
+        anahtar in ['isg_bildirimler', 'isg_oturum_gecmisi', 'isg_risk_sablonlari']
+        || (admin() && anahtar in ['isg_kullanicilar', 'isg_firmalar', 'isg_eposta_config'])
+      );
+      allow delete: if false;
+    }
+
+    // ---- Firma modül verisi ----
+    // Belge kimliği: isg_<firma-slug>_<modül>[__parcaN]; belgede firma alanı.
+    // Slug yalnız [a-z0-9-] içerdiğinden kimliğin '_' ile bölünmüş ikinci
+    // parçası her zaman firma slug'ıdır.
+    match /buyuk_veri/{belgeId} {
+      function idFirma() {
+        return belgeId.split('_')[1];
+      }
+      function idUyumlu() {
+        return belgeId.matches('isg_[a-z0-9-]+_.+');
+      }
+      // Var olmayan belge okunabilir ("yok" cevabı almak için), böylece
+      // uygulamanın .doc(x).get() → exists kontrolü bozulmaz.
+      allow get: if idUyumlu() && firmaErisimi(idFirma())
+        && (resource == null || resource.data.firma == idFirma());
+      // Sorgu mutlaka where('firma', '==', slug) içermeli.
+      allow list: if firmaErisimi(resource.data.firma);
+      allow create: if idUyumlu() && firmaErisimi(idFirma())
+        && request.resource.data.firma == idFirma();
+      allow update: if idUyumlu() && firmaErisimi(idFirma())
+        && resource.data.firma == idFirma()
+        && request.resource.data.firma == idFirma();
+      // Fazla parça temizliği var olmayan belgeyi de silebilir.
+      allow delete: if idUyumlu() && firmaErisimi(idFirma())
+        && (resource == null || resource.data.firma == idFirma());
+    }
+
+    // ---- Fotoğraf referans belgeleri ({ deger: dataUrl, firma }) ----
+    match /fotograflar/{fotoId} {
+      allow get: if resource == null ? personel() : firmaVeyaOrtak(resource.data.firma);
+      allow list: if false;
+      allow create: if (personel() && firmaVeyaOrtak(request.resource.data.firma))
+        || (anonim() && acikFormVar(request.resource.data.firma));
+      allow update: if firmaVeyaOrtak(resource.data.firma)
+        && request.resource.data.firma == resource.data.firma;
+      allow delete: if firmaVeyaOrtak(resource.data.firma);
+    }
+
+    // ---- İşlem kayıtları: değiştirilemez denetim izi ----
+    match /islem_kayitlari/{kayitId} {
+      allow list, get: if firmaErisimi(resource.data.firmaSlug)
+        || (admin() && resource.data.firmaSlug == '');
+      allow create: if personel()
+        && request.resource.data.uid == request.auth.uid
+        && firmaVeyaOrtak(request.resource.data.firmaSlug);
+      allow update, delete: if false;
+    }
+
+    // ---- Çöp kutusu: silinen kayıtların tam içeriği ----
+    match /cop_kutusu/{belgeId} {
+      allow list, get: if firmaErisimi(resource.data.firmaSlug)
+        || (admin() && resource.data.firmaSlug == '');
+      allow create: if personel()
+        && request.resource.data.uid == request.auth.uid
+        && firmaVeyaOrtak(request.resource.data.firmaSlug);
+      // Yalnızca "geri getirildi" işareti konabilir; içerik değişmez.
+      allow update: if firmaVeyaOrtak(resource.data.firmaSlug)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['geriGetirildi']);
+      allow delete: if admin() && firmaVeyaOrtak(resource.data.firmaSlug);
+    }
+
+    // ---- QR formları için firma kartı (herkese açık, en az bilgi) ----
+    // { ad: 'Firma Adı', formlar: ['ramak_kala', 'risk_bildirimi', ...], logoUrl? }
+    function acikFormVar(slug) {
+      return slug is string && slug != ''
+        && exists(/databases/$(database)/documents/acik_formlar/$(slug));
+    }
+    match /acik_formlar/{slug} {
+      allow get: if girisli();
+      allow list: if false;
+      allow create, update: if firmaErisimi(slug)
+        && request.resource.data.keys().hasOnly(['ad', 'formlar', 'logoUrl'])
+        && request.resource.data.ad is string
+        && request.resource.data.formlar is list;
+      allow delete: if firmaErisimi(slug);
+    }
+
+    // ---- QR formlarından gelen bildirimler (yalnızca ekleme) ----
+    match /gelen_formlar/{formId} {
+      function acikForm(slug) {
+        return get(/databases/$(database)/documents/acik_formlar/$(slug)).data;
+      }
+      allow create: if girisli()
+        && acikFormVar(request.resource.data.firma)
+        && request.resource.data.tur in acikForm(request.resource.data.firma).formlar
+        && request.resource.data.keys().hasOnly(['firma', 'tur', 'veri', 'zaman', 'durum', 'cihazId', 'ip'])
+        && request.resource.data.veri is map
+        && request.resource.data.durum == 'yeni'
+        && request.resource.data.zaman == request.time;
+      allow list, get: if firmaErisimi(resource.data.firma);
+      allow update: if firmaErisimi(resource.data.firma)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['durum', 'islenme'])
+        && request.resource.data.durum in ['islendi', 'reddedildi'];
+      allow delete: if admin() && firmaErisimi(resource.data.firma);
+    }
+
+    // Diğer her şey kapalı.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

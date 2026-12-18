@@ -1,0 +1,26 @@
+{
+  "name": "risk360-altyapi",
+  "private": true,
+  "description": "Risk360 yedekleme, test ortamı ve güvenlik kuralı araçları (Faz 0 hazırlığı). Canlı sisteme dokunmaz.",
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "test": "firebase emulators:exec --only firestore,storage --project demo-risk360 \"node --test --test-concurrency=1 'testler/*.test.mjs'\"",
+    "test:kurallar": "firebase emulators:exec --only firestore,storage --project demo-risk360 \"node --test --test-concurrency=1 testler/kurallar.test.mjs testler/storage-kurallar.test.mjs\"",
+    "test:yedek": "firebase emulators:exec --only firestore,storage --project demo-risk360 \"node --test testler/yedek.test.mjs\"",
+    "yedek-al": "node betikler/yedek-al.mjs",
+    "yedek-dogrula": "node betikler/yedek-dogrula.mjs",
+    "veri-analizi": "node betikler/veri-analizi.mjs",
+    "geri-yukle": "node betikler/geri-yukle.mjs"
+  },
+  "dependencies": {
+    "firebase-admin": "^14.7.0"
+  },
+  "devDependencies": {
+    "@firebase/rules-unit-testing": "^6.0.0",
+    "firebase": "^13.5.1",
+    "firebase-tools": "^16.0.1"
+  }
+}
