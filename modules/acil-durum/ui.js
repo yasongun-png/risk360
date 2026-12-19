@@ -913,6 +913,7 @@ function ekipmanlariCiz(aramaMetni) {
       <td>${_adKacir(e.bulgular) || '-'}${uygHtml}</td>
       <td>
         ${uygButon}
+        ${e.tur === 'Yangın Dolabı' ? `<button class="tablo-buton" data-dolap-talimat="${e.id}" title="Bu dolabın barkodlu kullanım talimatını PDF olarak indirir">🧯 Talimat</button>` : ''}
         <button class="tablo-buton" data-duzenle="${e.id}">Düzenle</button>
         <button class="tablo-buton sil" data-sil="${e.id}">Sil</button>
       </td>

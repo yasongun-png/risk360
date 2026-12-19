@@ -1,0 +1,150 @@
+// Barkodlu Yangın Dolabı Kullanım Talimatı (PDF) — A4 yatay, yan yana iki
+// dolap. Kullanıcı isteği: "mevcut yangın dolapları için hazırladığımız
+// barkodları bunların üzerine yapalım", "mevcut PDF kalsın, bunu ayrıca
+// barkodlu talimat hazırla butonuyla yapalım". Barkod, ekipman etiketiyle
+// (ui.js ekipmanBarkodlariPdfOlustur) aynı CODE128 / Ekipman No'dur; Barkod
+// Tara ikisini de okur. Talimat metni dolap-talimat-zemin.jpg içindedir;
+// logo, barkod, konum ve iletişim bilgisi burada üzerine çizilir.
+
+const _DT_GEN = 148.5, _DT_YUK = 210, _DT_OLCEK = 12; // mm, mm, piksel/mm
+
+function _dtIletisimAnahtari() { return tenantAnahtar('dolap_talimat_iletisim'); }
+
+function _dtGorsel(url) {
+  return new Promise(coz => {
+    if (!url) { coz(null); return; }
+    const i = new Image();
+    i.onload = () => coz(i);
+    i.onerror = () => coz(null);
+    i.src = url;
+  });
+}
+
+// Logo da fotoğraf gibi uzak adreste olabilir; tuval kirlenmesin diye blob ile alınır.
+async function _dtLogo() {
+  const ref = _adFirma ? firmaLogoGetir(_adFirma.id) : '';
+  if (!ref) return null;
+  try { return await _dtGorsel(URL.createObjectURL(await (await fetch(await fotoBuyukCoz(ref))).blob())); } catch (e) { console.error('Talimat logosu', e); return null; }
+}
+
+// Logo kutusunun ve alt şeridin tuvalleri: yazılar tarayıcı fontuyla çizilir (jsPDF'te Türkçe harf yok).
+function _dtTuval(genMm, yukMm, ciz) {
+  const t = document.createElement('canvas');
+  t.width = Math.round(genMm * _DT_OLCEK);
+  t.height = Math.round(yukMm * _DT_OLCEK);
+  const c = t.getContext('2d');
+  c.fillStyle = '#fff';
+  c.fillRect(0, 0, t.width, t.height);
+  c.scale(_DT_OLCEK, _DT_OLCEK); // bundan sonra birim mm
+  ciz(c);
+  return t;
+}
+
+function _dtYazi(c, metin, x, y, boyut, maksGen, secenek = {}) {
+  let b = boyut;
+  const font = () => { c.font = `${secenek.kalin === false ? '' : 'bold '}${b}px Arial, sans-serif`; };
+  font();
+  while (b > boyut * 0.6 && c.measureText(metin).width > maksGen) { b -= 0.1; font(); }
+  while (metin.length > 2 && c.measureText(metin).width > maksGen) metin = metin.slice(0, -2) + '…';
+  c.fillStyle = secenek.renk || '#111';
+  c.textAlign = 'center';
+  c.textBaseline = 'middle';
+  c.fillText(metin, x, y);
+}
+
+function _dtAltSerit(e, iletisim) {
+  return _dtTuval(134.5, 23, c => {
+    c.lineWidth = 0.7;
+    c.strokeStyle = '#111';
+    c.strokeRect(0.35, 0.35, 70, 22.3);
+    c.strokeStyle = '#c8102e';
+    c.strokeRect(72.85, 0.35, 61.3, 22.3);
+
+    // Barkod: modül genişliği tam piksel kalsın diye yatayda yumuşatmasız çizilir.
+    const b = document.createElement('canvas');
+    JsBarcode(b, e.ekipmanNo, { format: 'CODE128', displayValue: false, width: 6, height: 100, margin: 0 });
+    const gen = Math.min(60, b.width / _DT_OLCEK);
+    c.imageSmoothingEnabled = false;
+    c.drawImage(b, 35.35 - gen / 2, 2, gen, 11);
+    _dtYazi(c, 'DOLAP NO: ' + e.ekipmanNo, 35.35, 15.6, 3.6, 66);
+    _dtYazi(c, [e.bolum, e.lokasyon].filter(Boolean).join(' — ') || ' ', 35.35, 19.8, 2.8, 67, { kalin: false });
+
+    _dtYazi(c, 'ACİL DURUM', 91, 7.5, 4.4, 33);
+    _dtYazi(c, '112', 119, 7.5, 9, 25, { renk: '#c8102e' });
+    iletisim.split('\n').map(x => x.trim()).filter(Boolean).slice(0, 2).forEach((s, i, d) => _dtYazi(c, s, 103.5, d.length > 1 ? 14.8 + i * 4.4 : 17, 3.6, 57));
+  });
+}
+
+async function dolapTalimatPdfUret(dolaplar, iletisim) {
+  const [zemin, logo] = await Promise.all([_dtGorsel('dolap-talimat-zemin.jpg?v=1'), _dtLogo()]);
+  if (!zemin) throw new Error('Talimat zemini yüklenemedi; internet bağlantısını kontrol edin.');
+  const zeminTuval = document.createElement('canvas');
+  zeminTuval.width = zemin.naturalWidth;
+  zeminTuval.height = zemin.naturalHeight;
+  const zc = zeminTuval.getContext('2d');
+  zc.drawImage(zemin, 0, 0);
+  if (logo) {
+    const k = zemin.naturalWidth / _DT_GEN;
+    const o = Math.min(17 / logo.naturalWidth, 17 / logo.naturalHeight);
+    const g = logo.naturalWidth * o, y = logo.naturalHeight * o;
+    zc.drawImage(logo, (19.55 - g / 2) * k, (16.9 - y / 2) * k, g * k, y * k);
+  }
+  const zeminVeri = zeminTuval.toDataURL('image/jpeg', 0.9);
+
+  const pdf = new jspdf.jsPDF('l', 'mm', 'a4');
+  dolaplar.forEach((e, i) => {
+    if (i && i % 2 === 0) pdf.addPage('a4', 'l');
+    const x = (i % 2) * _DT_GEN;
+    pdf.addImage(zeminVeri, 'JPEG', x, 0, _DT_GEN, _DT_YUK, 'dolapTalimatZemin', 'FAST'); // aynı ad: dosyaya bir kez gömülür
+    pdf.addImage(_dtAltSerit(e, iletisim).toDataURL('image/png'), 'PNG', x + 7, 181.5, 134.5, 23, 'dolapTalimat' + i, 'FAST');
+    if (i % 2 === 0) { // kesim çizgisi
+      pdf.setDrawColor(140);
+      pdf.setLineWidth(0.2);
+      pdf.setLineDashPattern([1.5, 1.5], 0);
+      pdf.line(_DT_GEN, 0, _DT_GEN, _DT_YUK);
+    }
+  });
+  return pdf;
+}
+
+// tekId: satırdaki "Talimat" düğmesi (tek dolap). Verilmezse toplu: işaretli
+// satır varsa onlar, yoksa ekrandaki (bölüm/arama filtreli) tüm yangın dolapları.
+async function dolapTalimatHazirla(tekId) {
+  let liste = tekId ? [ekipmanIdIleGetirRepo(tekId)].filter(Boolean) : _ekipmanFiltrelenmisListeGetir(document.getElementById('ekipmanAramaKutusu').value);
+  const secili = tekId ? null : _ekipmanSeciliIdler();
+  if (secili) liste = liste.filter(e => secili.has(e.id));
+  liste = liste.filter(e => e.tur === 'Yangın Dolabı' && e.ekipmanNo);
+  if (!liste.length) { alert(secili ? 'İşaretli satırlarda yangın dolabı yok.' : 'Listede numaralı yangın dolabı yok.'); return; }
+
+  let iletisim = oku(_dtIletisimAnahtari(), '');
+  if (!tekId || !iletisim) { // tek dolapta kayıtlı bilgi varsa sorulmaz
+    const yanit = await metinIstemModali(`${liste.length} yangın dolabı için talimat — altta yazacak telefon bilgisi (en çok 2 satır)`, 'Örn: Güvenlik: (0xxx) xxx xx xx – Dahili 100', iletisim);
+    if (yanit === null) return;
+    if (yanit.trim() !== iletisim) yaz(_dtIletisimAnahtari(), yanit.trim());
+    iletisim = yanit.trim();
+  }
+
+  const btn = document.getElementById('dolapTalimatBtn');
+  const eski = btn.textContent;
+  btn.disabled = true;
+  btn.textContent = 'Hazırlanıyor…';
+  try {
+    // Tek dolapta sayfanın iki yarısı da aynı dolap (biri yedek) olur.
+    const pdf = await dolapTalimatPdfUret(liste.length === 1 ? [liste[0], liste[0]] : liste, iletisim);
+    const temiz = s => String(s).replace(/[^\p{L}\p{N}]+/gu, '_');
+    pdf.save(liste.length === 1
+      ? `Yangin_Dolabi_Talimati_${temiz(liste[0].ekipmanNo)}.pdf`
+      : `Yangin_Dolabi_Barkodlu_Talimat${_ekipmanAktifBolum ? '_' + temiz(_ekipmanAktifBolum) : ''}_${liste.length}_dolap.pdf`);
+  } catch (e) {
+    alert('Talimat hazırlanamadı: ' + (e.message || e));
+  } finally {
+    btn.disabled = false;
+    btn.textContent = eski;
+  }
+}
+
+document.getElementById('dolapTalimatBtn').addEventListener('click', () => dolapTalimatHazirla());
+document.getElementById('ekipmanTabloGovde').addEventListener('click', e => {
+  const b = e.target.closest('[data-dolap-talimat]');
+  if (b) dolapTalimatHazirla(b.getAttribute('data-dolap-talimat'));
+});
