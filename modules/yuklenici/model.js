@@ -594,11 +594,17 @@ function yukleniciGirebilecegiSonTarihHesapla(kisi, referansTarih) {
   if (saglikExp && temelIsgExp) secilen = saglikExp <= temelIsgExp ? saglikExp : temelIsgExp;
   else secilen = saglikExp || temelIsgExp || '';
 
-  if (kisi.ilkGiris) {
-    return { sonTarih: secilen, durumMetni: 'Eğitim Verilecek - İSG ile görüşün', uygunMu: false, ilkGiris: true };
-  }
-
   const eksik = !sgkVar || !adliVar || !saglikExp || !temelIsgExp || (secilen && secilen < bugun) || yukleniciYuksekteEgitimiEksikMi(kisi);
+  // Kullanıcı düzeltmesi (2026-12-19): "adli sicil kaydı yok ama eğitim
+  // verilecek yazıyor" — İlk Giriş, eksik evrağı gizlemez; ikisi birlikte yazılır.
+  if (kisi.ilkGiris) {
+    const evrakEksik = !!eksik && !kisi.isgOnayBypass;
+    return {
+      sonTarih: secilen,
+      durumMetni: evrakEksik ? 'Eksik evrak ve eğitim - İSG ile görüşün' : 'Eğitim Verilecek - İSG ile görüşün',
+      uygunMu: false, ilkGiris: true, evrakEksik
+    };
+  }
   // Kullanıcı isteği: "kişinin butonuna tıkladığımda İSG onaylı listede uygun
   // görünsün, eksik evrakları olsa da bypass olsun" — İSG'nin elle verdiği
   // onay eksik evrağı geçersiz kılar (İlk Giriş/eğitim kuralı hâlâ önce gelir).

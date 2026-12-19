@@ -660,7 +660,7 @@ function _ykPdfTabloCiz(pdf, startY, head, body, columnStyles, renkSec) {
     head: [head],
     body,
     margin: { left: 14, right: 14, top: 22, bottom: _YK_PDF_ALTBILGI_H },
-    styles: { font: 'Roboto', fontStyle: 'normal', fontSize: 9, cellPadding: 2, overflow: 'linebreak', textColor: 20 },
+    styles: { font: 'Roboto', fontStyle: 'normal', fontSize: 9, cellPadding: 2, overflow: 'linebreak', valign: 'middle', textColor: 20 },
     // Açık füme başlık rengi kullanıcı isteğiyle eski uygulamanın lacivert
     // (11,44,82) başlığından bilerek farklılaştırıldı.
     headStyles: { font: 'Roboto', fontStyle: 'normal', fontSize: 9, fillColor: [184, 178, 168], textColor: [31, 41, 55] },
@@ -673,13 +673,20 @@ function _ykPdfTabloCiz(pdf, startY, head, body, columnStyles, renkSec) {
       const doc = data.doc;
       const parts = String(data.row.raw[sonSutun] || '').split('|');
       const x = data.cell.x + 2;
-      const y = data.cell.y + data.cell.height / 2 + 2;
+      const y = data.cell.y + data.cell.height / 2 + 1.1;
       doc.setTextColor(0, 0, 0);
       doc.text(parts[0].trim(), x, y);
       if (parts[1]) {
         const durum = parts[1].trim();
         doc.setTextColor(...renkSec(durum));
-        doc.text(durum, x + doc.getTextWidth(parts[0].trim()) + 4, y);
+        const durumX = x + doc.getTextWidth(parts[0].trim()) + 4;
+        // Uzun durum yazısı tablonun sağından taşmasın: sığmazsa punto küçülür.
+        const kalan = data.cell.x + data.cell.width - 2 - durumX;
+        const genislik = doc.getTextWidth(durum);
+        const punto = doc.getFontSize();
+        if (genislik > kalan) doc.setFontSize(punto * kalan / genislik);
+        doc.text(durum, durumX, y);
+        doc.setFontSize(punto);
       }
       doc.setTextColor(0, 0, 0);
     }
@@ -696,7 +703,7 @@ function _ykPersonelTablosuCiz(pdf, startY, satirlar) {
     `${sonuc.sonTarih ? formatTarihGoster(sonuc.sonTarih) : '-'} | ${sonuc.bypass ? 'Uygun' : sonuc.durumMetni}`
   ]));
   return _ykPdfTabloCiz(pdf, startY, ['Firma', 'Personel', 'Girebileceği Son Tarih'], body,
-    { 0: { cellWidth: 62 }, 1: { cellWidth: 62 }, 2: { cellWidth: 58 } },
+    { 0: { cellWidth: 54 }, 1: { cellWidth: 52 }, 2: { cellWidth: 76 } },
     durum => {
       if (durum.includes('Uygun')) return [22, 163, 74];
       if (durum.includes('Eğitim Verilecek')) return [245, 158, 11];

@@ -244,7 +244,7 @@
             temizle: kisiKapat,
             baslik: 'Pasif ve İlk Giriş',
             metin: `<p><b>Pasif</b>: işten ayrılan kişi; listelerden ve sayılardan çıkar ama kayıt silinmez.</p>
-              <p><b>İlk Giriş (Eğitim Verilecek)</b>: işe yeni başlayan, henüz firma eğitimi verilmemiş kişi. Belgelerinden bağımsız olarak "Eğitim Verilecek" görünür ve onaylı listeye bu şekilde yazılır.</p>`
+              <p><b>İlk Giriş (Eğitim Verilecek)</b>: işe yeni başlayan, henüz firma eğitimi verilmemiş kişi. Onaylı listede "Eğitim Verilecek" görünür; SGK, adli sicil, sağlık raporu gibi evrakı da eksikse "Eksik evrak ve eğitim" yazılır.</p>`
           },
           {
             hedef: '#kisiCanliDurum',

@@ -835,7 +835,11 @@ function _kisiCanliDurumuGuncelle() {
 
 function _ykCanliDurumHtml(tehlikeSinifi, ilkGiris, belgeler, firmaId) {
   if (ilkGiris) {
-    return `<div class="genel-rozet rozet-yaklasiyor" style="font-size:13px; padding:8px 12px;">🎓 İlk Giriş işaretli — diğer belgelerden bağımsız olarak "Eğitim Verilecek" olarak işlenecek.</div>`;
+    const eksikler = yukleniciPdfEksikSebepleri({ tehlikeSinifi, belgeler, firmaId }, bugunIso());
+    if (eksikler.length) {
+      return `<div class="genel-rozet rozet-uygun-degil" style="font-size:13px; padding:8px 12px;">⛔ Eksik evrak — ${eksikler.map(_ykKacir).join(', ')}. Ayrıca 🎓 İlk Giriş: eğitim verilecek.</div>`;
+    }
+    return `<div class="genel-rozet rozet-yaklasiyor" style="font-size:13px; padding:8px 12px;">🎓 İlk Giriş işaretli — evrakı tam, "Eğitim Verilecek" olarak işlenecek.</div>`;
   }
   const kritik = yukleniciKisiKritikSebepHesapla({ tehlikeSinifi, ilkGiris, belgeler, firmaId }, bugunIso());
   if (!kritik) {
