@@ -116,9 +116,10 @@ async function dolapTalimatPdfUret(dolaplar, iletisim) {
     const ad = _dtZeminAdi(e);
     pdf.addImage(zeminler[ad], 'JPEG', x, 0, _DT_GEN, _DT_YUK, 'dolapTalimat-' + ad, 'FAST'); // aynı ad: dosyaya bir kez gömülür
     pdf.addImage(_dtAltSerit(e, iletisim).toDataURL('image/png'), 'PNG', x + 7, 181.5, 134.5, 23, 'dolapTalimat' + i, 'FAST');
-    if (i % 2 === 0) { // kesim çizgisi (kullanıcı isteği: "A4'ü 2'ye bölecek bir çizgi olsun")
+    // Sayfanın son görselinden SONRA çizilir; yoksa sağ yarının zemini çizgiyi kapatır.
+    if (i % 2 === 1 || i === dolaplar.length - 1) { // kesim çizgisi (kullanıcı isteği: "A4'ü 2'ye bölecek bir çizgi olsun")
       pdf.setDrawColor(0);
-      pdf.setLineWidth(0.5);
+      pdf.setLineWidth(0.8);
       pdf.setLineDashPattern([4, 2], 0);
       pdf.line(_DT_GEN, 0, _DT_GEN, _DT_YUK);
     }
