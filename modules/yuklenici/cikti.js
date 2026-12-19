@@ -33,7 +33,7 @@ function _ykListeDurumMetni(kisi, sonuc) {
     .replace('Adli Sicil Kaydı', 'Adli Sicil')
     .replace(/ süresi dolmuş.*$/, ' (süresi doldu)')
     .replace(/ yok$/, ''));
-  if (sonuc.ilkGiris) eksikler.push('Eğitim');
+  // Kullanıcı isteği: ilk girişte verilen İSG firma eğitimi eksikler arasında yazılmaz.
   return eksikler.length ? `Eksik: ${eksikler.join(', ')} - İSG ile görüşün` : sonuc.durumMetni;
 }
 

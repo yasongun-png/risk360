@@ -596,12 +596,12 @@ function yukleniciGirebilecegiSonTarihHesapla(kisi, referansTarih) {
 
   const eksik = !sgkVar || !adliVar || !saglikExp || !temelIsgExp || (secilen && secilen < bugun) || yukleniciYuksekteEgitimiEksikMi(kisi);
   // Kullanıcı düzeltmesi (2026-12-19): "adli sicil kaydı yok ama eğitim
-  // verilecek yazıyor" — İlk Giriş, eksik evrağı gizlemez; ikisi birlikte yazılır.
+  // verilecek yazıyor" — İlk Giriş, eksik evrağı gizlemez; önce eksik evrak yazılır.
   if (kisi.ilkGiris) {
     const evrakEksik = !!eksik && !kisi.isgOnayBypass;
     return {
       sonTarih: secilen,
-      durumMetni: evrakEksik ? 'Eksik evrak ve eğitim - İSG ile görüşün' : 'Eğitim Verilecek - İSG ile görüşün',
+      durumMetni: evrakEksik ? 'Eksik evrak - İSG ile görüşün' : 'Eğitim Verilecek - İSG ile görüşün',
       uygunMu: false, ilkGiris: true, evrakEksik
     };
   }

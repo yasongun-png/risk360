@@ -43,7 +43,7 @@ function yukleniciEksikUyariListesi(referansTarih) {
   return {
     egitim: satirlar.filter(x => x.sonuc.ilkGiris && !x.sonuc.evrakEksik).sort(sirala),
     eksik: satirlar.filter(x => x.sonuc.ilkGiris ? x.sonuc.evrakEksik : !x.sonuc.uygunMu)
-      .map(x => Object.assign(x, { eksikler: yukleniciPdfEksikSebepleri(x.kisi, bugun).concat(x.sonuc.ilkGiris ? ['Eğitim verilecek (İlk Giriş)'] : []) })).sort(sirala)
+      .map(x => Object.assign(x, { eksikler: yukleniciPdfEksikSebepleri(x.kisi, bugun) })).sort(sirala)
   };
 }
 
