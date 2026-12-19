@@ -3138,62 +3138,7 @@ async function fotoSunumuPptxOlustur() {
   await pptx.writeFile({ fileName: `Kurul_Foto_Sunumu_${toplanti.toplantiNo}.pptx` });
 }
 
-// ==================== ATAMA YAZISI (WORD) ====================
-// İmza Listesi'ndeki bir kişi için tek sayfalık görevlendirme yazısı —
-// kullanıcı isteği: "isimlerin yanlarında buton olsun tıkladığımda atama
-// yazısı çıkarsın, o kişi için atayan da kurul başkanı olsun". Atayan, aynı
-// toplantının İmza Listesi'nde "Kurul Başkanı" olarak işaretli kişiden
-// otomatik gelir (bkz. service.js toplantiBaskanSekreterGetir).
-async function atamaYazisiWordOlustur(imzaId) {
-  const imza = toplantiImzalariniGetir(_toplantiId).find(i => i.id === imzaId);
-  if (!imza) return;
-
-  const bsAtama = toplantiBaskanSekreterGetir(_toplantiId);
-  const bugunAtama = gunAyYil(_bugun());
-
-  const doc = new docx.Document({
-    sections: [{
-      properties: { page: { margin: { top: 1440, right: 1440, bottom: 1440, left: 1440 } } },
-      children: [
-        new docx.Paragraph({ alignment: docx.AlignmentType.CENTER, children: [new docx.TextRun({ text: _denetimAktifFirmaAdi(), bold: true, size: 26 })], spacing: { after: 200 } }),
-        new docx.Paragraph({ alignment: docx.AlignmentType.CENTER, children: [new docx.TextRun({ text: 'İŞ SAĞLIĞI VE GÜVENLİĞİ KURULU GÖREVLENDİRME YAZISI', bold: true, size: 24 })], spacing: { after: 600 } }),
-        new docx.Paragraph({ alignment: docx.AlignmentType.RIGHT, children: [new docx.TextRun({ text: bugunAtama })], spacing: { after: 400 } }),
-        new docx.Paragraph({
-          spacing: { after: 400, line: 360 },
-          children: [new docx.TextRun({
-            text: `İşyerimiz İş Sağlığı ve Güvenliği Kurulu bünyesinde, ${imza.adSoyad} (${imza.unvan || imza.birim || '-'})'nin ` +
-              `"${imza.kuruldakiGorev || 'Kurul Üyesi'}" görevini yürütmek üzere ${bugunAtama} tarihi itibarıyla görevlendirilmesi uygun görülmüştür.`
-          })]
-        }),
-        new docx.Paragraph({
-          spacing: { after: 800, line: 360 },
-          children: [new docx.TextRun({
-            text: '6331 sayılı İş Sağlığı ve Güvenliği Kanunu ve İş Sağlığı ve Güvenliği Kurulları Hakkında Yönetmelik hükümleri gereğince bilgilerinize ve gereğini arz/rica ederiz.'
-          })]
-        }),
-        new docx.Table({
-          width: { size: 100, type: docx.WidthType.PERCENTAGE },
-          borders: { top: { style: docx.BorderStyle.NONE, size: 0, color: 'FFFFFF' }, bottom: { style: docx.BorderStyle.NONE, size: 0, color: 'FFFFFF' }, left: { style: docx.BorderStyle.NONE, size: 0, color: 'FFFFFF' }, right: { style: docx.BorderStyle.NONE, size: 0, color: 'FFFFFF' }, insideHorizontal: { style: docx.BorderStyle.NONE, size: 0, color: 'FFFFFF' }, insideVertical: { style: docx.BorderStyle.NONE, size: 0, color: 'FFFFFF' } },
-          rows: [new docx.TableRow({ cantSplit: true, children: [
-            new docx.TableCell({ borders: { top: { style: docx.BorderStyle.SINGLE, size: 4, color: '111827' } }, margins: { top: 100 }, children: [
-              new docx.Paragraph({ alignment: docx.AlignmentType.CENTER, children: [new docx.TextRun({ text: 'Tebliğ Eden', size: 18, color: '64748B' })] }),
-              new docx.Paragraph({ alignment: docx.AlignmentType.CENTER, spacing: { before: 100 }, children: [new docx.TextRun({ text: bsAtama.baskan || '-', bold: true })] }),
-              new docx.Paragraph({ alignment: docx.AlignmentType.CENTER, children: [new docx.TextRun({ text: 'Kurul Başkanı', size: 18 })] })
-            ] }),
-            new docx.TableCell({ borders: { top: { style: docx.BorderStyle.SINGLE, size: 4, color: '111827' } }, margins: { top: 100 }, children: [
-              new docx.Paragraph({ alignment: docx.AlignmentType.CENTER, children: [new docx.TextRun({ text: 'Tebellüğ Eden', size: 18, color: '64748B' })] }),
-              new docx.Paragraph({ alignment: docx.AlignmentType.CENTER, spacing: { before: 100 }, children: [new docx.TextRun({ text: imza.adSoyad || '-', bold: true })] }),
-              new docx.Paragraph({ alignment: docx.AlignmentType.CENTER, children: [new docx.TextRun({ text: imza.kuruldakiGorev || imza.unvan || '-', size: 18 })] })
-            ] })
-          ] })]
-        })
-      ]
-    }]
-  });
-
-  const blob = await docx.Packer.toBlob(doc);
-  saveAs(blob, `Atama_Yazisi_${(imza.adSoyad || 'kisi').replace(/[^\p{L}\p{N}]+/gu, '_')}.docx`);
-}
+// Atama yazısı: bkz. atama-cikti.js (atamaYazisiWordOlustur).
 
 // ==================== 6) STANDALONE İMZA LİSTESİ (WORD) ====================
 // Eski üretim uygulamasındaki ayrı btnSigWord butonunun karşılığı

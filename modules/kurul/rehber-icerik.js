@@ -84,8 +84,35 @@
             hedef: () => document.querySelector('.alt-sekme-cubugu'),
             hazirla: altSekme('toplantilar'),
             baslik: 'Kurul alt sekmeleri',
-            metin: `<p><b>Toplantılar</b> listesi, bütün toplantıların <b>Tüm Kararlar</b>ı, sayılarla <b>Özet</b> ve kimin neyi değiştirdiğini gösteren <b>Denetim Kaydı</b>.</p>
+            metin: `<p><b>Toplantılar</b> listesi, bütün toplantıların <b>Tüm Kararlar</b>ı, kurul üyelerinin <b>Üye Atamaları</b>, sayılarla <b>Özet</b> ve kimin neyi değiştirdiğini gösteren <b>Denetim Kaydı</b>.</p>
               <div class="rhb-ipucu">Planlanan toplantılar İş Planım'a "yapılacak" olarak, tamamlananlar "Tamamlanan" olarak kendiliğinden düşer.</div>`
+          }
+        ]
+      },
+      // ------------------------------------------------------------------
+      {
+        id: 'atama', ikon: '🪪', sayfa: 'index',
+        baslik: 'Kurul üye atamaları',
+        ozet: 'Üye atama, görev ve sorumluluklar, atama yazısı, toplantıya aktarma',
+        adimlar: [
+          {
+            hedef: tablo('atamaOlusumGovde'),
+            hazirla: altSekme('atamalar'),
+            baslik: 'Kurulun oluşumu',
+            metin: `<p>Yönetmeliğin 6. maddesindeki her bent için üye olup olmadığını gösterir. Formen/ustabaşı ve çalışan temsilcisinin yedeği de aranır.</p>`
+          },
+          {
+            hedef: '#atamaYeniBtn',
+            hazirla: altSekme('atamalar'),
+            baslik: 'Üye atama',
+            metin: `<p><b>+ Üye Ata</b> ile kişiyi ve kuruldaki görevini seçin. Yönetmelikteki karşılığı ve o göreve ait görev maddeleri kendiliğinden gelir, isterseniz değiştirirsiniz. Üyelik bitince kaydı silmeyin, <b>Düzenle</b>'den bitiş tarihi girin.</p>`
+          },
+          {
+            hedef: dugmeler('atamaTumYazilarBtn', 'atamaAktarBtn'),
+            hazirla: altSekme('atamalar'),
+            baslik: 'Atama yazısı ve toplantıya aktarma',
+            metin: `<p><b>Atama Yazıları</b>: üyenin görev tanımı, kurulun görev ve yetkileri, yükümlülükler ve imza alanıyla Word yazısı. İmzalananı Düzenle'den yükleyin.</p>
+              <p><b>Planlanan Toplantıya Aktar</b>: planlanan toplantının imza listesini atamalarla eşitler. Yeni eklenen toplantıların listesi zaten atamalardan gelir.</p>`
           }
         ]
       },

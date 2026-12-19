@@ -50,6 +50,8 @@ function kurulSayfasiniBaslat() {
 
   document.getElementById('sekmeToplantilar').addEventListener('click', () => gorunumDegistir('toplantilar'));
   document.getElementById('sekmeKararlar').addEventListener('click', () => gorunumDegistir('kararlar'));
+  document.getElementById('sekmeAtamalar').addEventListener('click', () => gorunumDegistir('atamalar'));
+  kurulAtamaSekmesiniBaslat();
   document.getElementById('sekmeOzet').addEventListener('click', () => gorunumDegistir('ozet'));
   document.getElementById('sekmeDenetim').addEventListener('click', () => gorunumDegistir('denetim'));
   document.getElementById('denetimDisaAktarBtn').addEventListener('click', () => {
@@ -104,21 +106,24 @@ function gorunumDegistir(gorunum) {
   _kurulGorunum = gorunum;
   document.getElementById('sekmeToplantilar').classList.toggle('sekme-seciliDegil', gorunum !== 'toplantilar');
   document.getElementById('sekmeKararlar').classList.toggle('sekme-seciliDegil', gorunum !== 'kararlar');
+  document.getElementById('sekmeAtamalar').classList.toggle('sekme-seciliDegil', gorunum !== 'atamalar');
   document.getElementById('sekmeOzet').classList.toggle('sekme-seciliDegil', gorunum !== 'ozet');
   document.getElementById('sekmeDenetim').classList.toggle('sekme-seciliDegil', gorunum !== 'denetim');
   document.getElementById('toplantilarBolumu').style.display = gorunum === 'toplantilar' ? '' : 'none';
   document.getElementById('kararlarBolumu').style.display = gorunum === 'kararlar' ? '' : 'none';
+  document.getElementById('atamaBolumu').style.display = gorunum === 'atamalar' ? '' : 'none';
   document.getElementById('ozetBolumu').style.display = gorunum === 'ozet' ? '' : 'none';
   document.getElementById('denetimBolumu').style.display = gorunum === 'denetim' ? '' : 'none';
 
   if (gorunum === 'toplantilar') toplantilariCiz(document.getElementById('aramaKutusu').value);
   else if (gorunum === 'kararlar') kararlariCiz('');
+  else if (gorunum === 'atamalar') atamaSekmesiniCiz();
   else if (gorunum === 'denetim') denetimCiz();
   else ozetiCiz();
 }
 
 const DENETIM_EYLEM_ETIKETLERI = { ekle: 'Eklendi', guncelle: 'Güncellendi', sil: 'Silindi' };
-const DENETIM_VARLIK_ETIKETLERI = { toplanti: 'Toplantı', karar: 'Karar', aksiyon: 'Aksiyon', olay: 'Olay', imza: 'İmza Listesi', ayIciFaaliyet: 'Ay İçi Faaliyet' };
+const DENETIM_VARLIK_ETIKETLERI = { toplanti: 'Toplantı', karar: 'Karar', aksiyon: 'Aksiyon', olay: 'Olay', imza: 'İmza Listesi', atama: 'Üye Ataması', ayIciFaaliyet: 'Ay İçi Faaliyet' };
 
 function _denetimDegisenAlanlariOzetle(kayit) {
   if (kayit.eylem === 'ekle') return 'Yeni kayıt';
