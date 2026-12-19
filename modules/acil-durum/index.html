@@ -110,6 +110,7 @@
                ekipmanMalzemeEnvanteriWordOlustur). -->
           <button type="button" class="ikincil" id="ekipmanMalzemeEnvanteriWordBtn">🗂️ Malzeme Envanteri (Word)</button>
           <button type="button" class="ikincil" id="ekipmanBarkodYazdirBtn">🏷️ Barkod (PDF)</button>
+          <button type="button" class="ikincil" id="dolapTalimatBtn" title="Yangın dolabı, göz ve boy duşu ve SCBA için üzerinde ekipmanın kendi barkodu olan kullanım talimatı (A4'e iki adet). Yalnız işaretlediğiniz satırlar için hazırlanır; hepsi için tablo başlığındaki kutuyu işaretleyin.">📋 Barkodlu Talimat Hazırla</button>
           <button type="button" class="ikincil" id="ekipmanKontrolBarkoduAcBtn">📷 Barkodla Kontrol Formu</button>
           <button type="button" class="ikincil" id="ekipmanBarkodTaraBtn">📸 Barkod Tara (Kamera)</button>
           <button type="button" class="birincil" id="yeniEkipmanBtn" style="width:auto;">+ Ekipman Ekle</button>
@@ -125,6 +126,10 @@
            barkod üretimi hep aktif sekmeye ("_ekipmanAktifBolum") göre
            filtrelenir; imza + Genel Değerlendirme de o sekmeye özel alınır. -->
       <div class="sekme-cubugu" id="ekipmanBolumSekmeleri" style="margin-bottom:10px;"></div>
+      <!-- 2026-12-18 kullanıcı isteği: "filtre yaptığımda veya her zaman adet
+           bilgisi görmek istiyorum" — listelenen ekipman sayısı (bkz. ui.js
+           _ekipmanAdetBilgisiCiz). -->
+      <div id="ekipmanAdetBilgisi" style="margin:0 0 10px; font-size:14px; color:#334155;"></div>
 
       <div class="tablo-scroll">
         <table class="veri-tablosu">
@@ -1261,7 +1266,8 @@
   <script src="gaz-olcum-cikti.js?v=1"></script>
   <script src="../../core/plana-ekle.js?v=11"></script>
   <script src="gaz-olcum-ui.js?v=3"></script>
-  <script src="ui.js?v=39"></script>
+  <script src="ui.js?v=42"></script>
+  <script src="dolap-talimat.js?v=6"></script>
   <script>
     const kullanici = girisGerekliModul('acil-durum');
 
@@ -1308,6 +1314,6 @@
 <script>if ('serviceWorker' in navigator) { try { Promise.resolve(navigator.serviceWorker.register('../../sw.js')).catch(() => {}); } catch (e) {} }</script>
 <script src="../../core/dokumanlar.js?v=20261208a"></script>
 <script src="../../core/rehber.js?v=20261209c"></script>
-<script src="rehber-icerik.js?v=20261217b"></script>
+<script src="rehber-icerik.js?v=20261219c"></script>
 </body>
 </html>

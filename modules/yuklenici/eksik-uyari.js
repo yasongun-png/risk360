@@ -41,8 +41,8 @@ function yukleniciEksikUyariListesi(referansTarih) {
   const satirlar = yukleniciKisileriTumunuGetir().filter(k => !k.pasif)
     .map(k => ({ kisi: k, sonuc: yukleniciGirebilecegiSonTarihHesapla(k, bugun) }));
   return {
-    egitim: satirlar.filter(x => x.sonuc.ilkGiris).sort(sirala),
-    eksik: satirlar.filter(x => !x.sonuc.ilkGiris && !x.sonuc.uygunMu)
+    egitim: satirlar.filter(x => x.sonuc.ilkGiris && !x.sonuc.evrakEksik).sort(sirala),
+    eksik: satirlar.filter(x => x.sonuc.ilkGiris ? x.sonuc.evrakEksik : !x.sonuc.uygunMu)
       .map(x => Object.assign(x, { eksikler: yukleniciPdfEksikSebepleri(x.kisi, bugun) })).sort(sirala)
   };
 }

@@ -859,11 +859,38 @@ function _ekipmanFiltrelenmisListeGetir(aramaMetni) {
   return liste;
 }
 
+// Kullanıcı isteği (2026-12-18): "filtre yaptığımda veya her zaman adet
+// bilgisi görmek istiyorum" — tablonun üstünde listelenen ekipman sayısı,
+// uygulanan filtreler, toplam ve (tür seçili değilse) türlere göre dağılım.
+// Bulgu/uygunsuzluk sayımı bilerek yok (kullanıcı: "bulgu filtresi gerek yok").
+function _ekipmanAdetBilgisiCiz(liste, aramaMetni) {
+  const kutu = document.getElementById('ekipmanAdetBilgisi');
+  if (!kutu) return;
+  const toplam = ekipmanlariGetir('').length;
+  const turFiltre = document.getElementById('ekipmanTurFiltre');
+  const tur = turFiltre ? turFiltre.value : '';
+  const filtreler = [tur, _ekipmanAktifBolum, (aramaMetni || '').trim() ? `"${aramaMetni.trim()}"` : ''].filter(Boolean);
+  let html = `<b style="font-size:16px; color:#0f172a;">${liste.length} adet</b> ekipman listeleniyor`;
+  if (filtreler.length) html += ` <span style="color:#64748b;">(${filtreler.map(_adKacir).join(' · ')} — toplam ${toplam})</span>`;
+  if (!tur && liste.length) {
+    const sayim = {};
+    liste.forEach(e => { const t = e.tur || 'Diğer'; sayim[t] = (sayim[t] || 0) + 1; });
+    const parcalar = Object.keys(sayim).sort((a, b) => sayim[b] - sayim[a] || a.localeCompare(b, 'tr'))
+      .map(t => `<span style="display:inline-block; background:#f1f5f9; border-radius:10px; padding:1px 8px; margin:3px 4px 0 0; font-size:12px;">${_adKacir(t)}: <b>${sayim[t]}</b></span>`);
+    html += `<div>${parcalar.join('')}</div>`;
+  }
+  kutu.innerHTML = html;
+}
+
+// Barkodlu kullanım talimatı hazır olan türler (bkz. dolap-talimat.js _dtZeminAdi).
+const EKIPMAN_TALIMAT_TURLERI = ['Yangın Dolabı', 'Göz ve Boy Duşu', 'Temiz Hava Solunum Cihazı (SCBA)'];
+
 function ekipmanlariCiz(aramaMetni) {
   try { yanginTupuEkipmanEsitle(); } catch (e) { console.error('Yangın tüpü eşitleme', e); }
   const govde = document.getElementById('ekipmanTabloGovde');
   const bosDurum = document.getElementById('ekipmanBosDurum');
   let liste = _ekipmanFiltrelenmisListeGetir(aramaMetni);
+  try { _ekipmanAdetBilgisiCiz(liste, aramaMetni); } catch (err) { console.error('Ekipman adet bilgisi', err); }
 
   govde.innerHTML = '';
   if (liste.length === 0) {
@@ -889,6 +916,7 @@ function ekipmanlariCiz(aramaMetni) {
       <td>${_adKacir(e.bulgular) || '-'}${uygHtml}</td>
       <td>
         ${uygButon}
+        ${EKIPMAN_TALIMAT_TURLERI.includes(e.tur) ? `<button class="tablo-buton" data-dolap-talimat="${e.id}" title="Bu ekipmanın barkodlu kullanım talimatını PDF olarak indirir">📋 Talimat</button>` : ''}
         <button class="tablo-buton" data-duzenle="${e.id}">Düzenle</button>
         <button class="tablo-buton sil" data-sil="${e.id}">Sil</button>
       </td>

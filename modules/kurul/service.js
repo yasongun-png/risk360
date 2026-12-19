@@ -1259,7 +1259,9 @@ function _imzaListesiniOncekiToplantidanKopyala(yeniToplantiId, oncekiHaric) {
   for (const onceki of oncekiToplantilar) {
     const roster = toplantiImzalariniGetir(onceki.id);
     if (!roster.length) continue;
-    imzaTopluEkle(roster.map((i, index) => ({
+    // Üye atamaları tutuluyorsa liste atamalardan gelir (bkz. atama.js).
+    const kaynak = (typeof kurulAtamaliKatilimcilar === 'function' && kurulAtamaliKatilimcilar(roster)) || roster;
+    imzaTopluEkle(kaynak.map((i, index) => ({
       toplantiId: yeniToplantiId,
       siraNo: String(index + 1),
       adSoyad: i.adSoyad,
@@ -1269,7 +1271,7 @@ function _imzaListesiniOncekiToplantidanKopyala(yeniToplantiId, oncekiHaric) {
       eposta: i.eposta || '',
       katildiMi: true
     })));
-    return roster.length;
+    return kaynak.length;
   }
   return 0;
 }

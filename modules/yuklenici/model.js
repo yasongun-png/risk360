@@ -104,7 +104,13 @@ function firmaOlustur(veriler) {
 // yuklenici-standalone.html satır 615-678, 1452-1531, 2189-2247). PTM/ZMS/
 // TÜVTÜRK her biri: tarih boş bırakılırsa +1 yıl otomatik hesaplanır.
 
-const YUKLENICI_ARAC_TURLERI = ['Araç', 'Ekipman'];
+const YUKLENICI_ARAC_TURLERI = ['Araç', 'Ekipman', 'Forklift'];
+
+// Kullanıcı kararı (2026-12-19): forkliftte yalnızca periyodik kontrol (PTM)
+// yeterli; ruhsat, trafik sigortası ve TÜVTÜRK aranmaz.
+function aracYalnizPtmMi(arac) {
+  return !!arac && arac.tur === 'Forklift';
+}
 
 function aracOlustur(veriler) {
   return {
@@ -141,14 +147,15 @@ function aracEtkinBitisTarihiHesapla(base, exp) {
 // a_save'in kaydettiği durum budur, "birebir" için o esas alındı).
 function aracUygunlukHesapla(arac, referansTarih) {
   const bugun = referansTarih || bugunIso();
+  const yalnizPtm = aracYalnizPtmMi(arac);
   const ptmExp = aracEtkinBitisTarihiHesapla(arac.ptmTarih, arac.ptmGecerlilik);
-  const zmsExp = aracEtkinBitisTarihiHesapla(arac.zmsTarih, arac.zmsGecerlilik);
-  const tuvExp = aracEtkinBitisTarihiHesapla(arac.tuvTarih, arac.tuvGecerlilik);
+  const zmsExp = yalnizPtm ? '' : aracEtkinBitisTarihiHesapla(arac.zmsTarih, arac.zmsGecerlilik);
+  const tuvExp = yalnizPtm ? '' : aracEtkinBitisTarihiHesapla(arac.tuvTarih, arac.tuvGecerlilik);
 
   const ptmOk = arac.ptmVar === 'Var' && !!ptmExp && ptmExp >= bugun;
-  const ruhsatOk = arac.ruhsat === 'Var';
-  const zmsOk = !!zmsExp && zmsExp >= bugun;
-  const tuvOk = !!tuvExp && tuvExp >= bugun;
+  const ruhsatOk = yalnizPtm || arac.ruhsat === 'Var';
+  const zmsOk = yalnizPtm || (!!zmsExp && zmsExp >= bugun);
+  const tuvOk = yalnizPtm || (!!tuvExp && tuvExp >= bugun);
 
   return {
     ptmExp, zmsExp, tuvExp, ptmOk, ruhsatOk, zmsOk, tuvOk,
@@ -594,11 +601,17 @@ function yukleniciGirebilecegiSonTarihHesapla(kisi, referansTarih) {
   if (saglikExp && temelIsgExp) secilen = saglikExp <= temelIsgExp ? saglikExp : temelIsgExp;
   else secilen = saglikExp || temelIsgExp || '';
 
-  if (kisi.ilkGiris) {
-    return { sonTarih: secilen, durumMetni: 'Eğitim Verilecek - İSG ile görüşün', uygunMu: false, ilkGiris: true };
-  }
-
   const eksik = !sgkVar || !adliVar || !saglikExp || !temelIsgExp || (secilen && secilen < bugun) || yukleniciYuksekteEgitimiEksikMi(kisi);
+  // Kullanıcı düzeltmesi (2026-12-19): "adli sicil kaydı yok ama eğitim
+  // verilecek yazıyor" — İlk Giriş, eksik evrağı gizlemez; önce eksik evrak yazılır.
+  if (kisi.ilkGiris) {
+    const evrakEksik = !!eksik && !kisi.isgOnayBypass;
+    return {
+      sonTarih: secilen,
+      durumMetni: evrakEksik ? 'Eksik evrak - İSG ile görüşün' : 'Eğitim Verilecek - İSG ile görüşün',
+      uygunMu: false, ilkGiris: true, evrakEksik
+    };
+  }
   // Kullanıcı isteği: "kişinin butonuna tıkladığımda İSG onaylı listede uygun
   // görünsün, eksik evrakları olsa da bypass olsun" — İSG'nin elle verdiği
   // onay eksik evrağı geçersiz kılar (İlk Giriş/eğitim kuralı hâlâ önce gelir).

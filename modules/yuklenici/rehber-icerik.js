@@ -244,7 +244,7 @@
             temizle: kisiKapat,
             baslik: 'Pasif ve İlk Giriş',
             metin: `<p><b>Pasif</b>: işten ayrılan kişi; listelerden ve sayılardan çıkar ama kayıt silinmez.</p>
-              <p><b>İlk Giriş (Eğitim Verilecek)</b>: işe yeni başlayan, henüz firma eğitimi verilmemiş kişi. Belgelerinden bağımsız olarak "Eğitim Verilecek" görünür ve onaylı listeye bu şekilde yazılır.</p>`
+              <p><b>İlk Giriş (Eğitim Verilecek)</b>: işe yeni başlayan, henüz firma eğitimi verilmemiş kişi. Onaylı listede "Eğitim Verilecek" görünür; SGK, adli sicil, sağlık raporu gibi evrakı da eksikse eksiklerin adı yazılır (ör. "Eksik: Adli Sicil").</p>`
           },
           {
             hedef: '#kisiCanliDurum',
@@ -368,14 +368,14 @@
             hazirla: aracFormAc,
             temizle: aracKapat,
             baslik: 'Yeni araç / ekipman',
-            metin: `<p><b>+ Araç / Ekipman Ekle</b> bu formu açar. Firmayı seçin, türü (Araç / Ekipman) ve plaka ya da seri numarasını girin.</p>`
+            metin: `<p><b>+ Araç / Ekipman Ekle</b> bu formu açar. Firmayı seçin, türü (Araç / Ekipman / Forklift) ve plaka ya da seri numarasını girin.</p>`
           },
           {
             hedef: () => Y.alan('aracPtmVar', 'aracPtmTarih', 'aracZmsTarih', 'aracZmsGecerlilik', 'aracTuvTarih', 'aracTuvGecerlilik'),
             hazirla: aracFormAc,
             temizle: aracKapat,
             baslik: 'Muayene ve sigorta',
-            metin: `<p><b>Periyodik Teknik Muayene</b>, <b>Ruhsat</b>, <b>Zorunlu Trafik Sigortası</b> ve <b>TÜVTÜRK</b> bilgileri. Geçerlilik boş bırakılırsa tarih + 1 yıl otomatik hesaplanır.</p>`
+            metin: `<p><b>Periyodik Teknik Muayene</b>, <b>Ruhsat</b>, <b>Zorunlu Trafik Sigortası</b> ve <b>TÜVTÜRK</b> bilgileri. Geçerlilik boş bırakılırsa tarih + 1 yıl otomatik hesaplanır. Tür <b>Forklift</b> ise yalnızca periyodik kontrol aranır.</p>`
           },
           {
             hedef: '#aracCanliDurum',

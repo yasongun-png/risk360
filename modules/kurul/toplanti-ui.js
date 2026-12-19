@@ -1282,32 +1282,6 @@ function _imzaKatildiToggle(id) {
 
 let _duzenlenenImzaId = null;
 
-// "İşveren Vekili" rolü, aynı sahada birden fazla sicil/tüzel işveren
-// olabileceğinden (bkz. core/tenant.js firma.isverenler) tek bir seçenek
-// değil, her işveren için AYRI AYRI bir seçenek olarak sunulur (kullanıcı
-// isteği) — ör. "İşveren Vekili — Bağfaş Teknik Müteahhitlik". Firma hiç
-// İşveren tanımlamadıysa (bkz. firma-yonetim.html) genel "İşveren Vekili"
-// seçeneği olduğu gibi kalır.
-function _kuruldakiGorevSecenekleriUret() {
-  const firma = typeof aktifFirmaGetir === 'function' ? aktifFirmaGetir() : null;
-  const isverenler = firma && Array.isArray(firma.isverenler) ? firma.isverenler : [];
-  return KURUL_GOREVLERI.flatMap(g => {
-    if (g === 'İşveren Vekili' && isverenler.length) {
-      return isverenler.map(i => `İşveren Vekili — ${i}`);
-    }
-    // Kullanıcı isteği: Kurul Başkanı aynı zamanda ilgili işverenin (ör. Bağfaş
-    // Bandırma Gübre Fabrikaları) İşveren Vekili oluyor — her işveren için
-    // birleşik seçenek de sunulur (başkan tespiti bununla da çalışır, bkz.
-    // service.js toplantiBaskanSekreterGetir).
-    if (g === 'Kurul Başkanı') {
-      return [g].concat(isverenler.length
-        ? isverenler.map(i => `Kurul Başkanı / İşveren Vekili — ${i}`)
-        : ['Kurul Başkanı / İşveren Vekili']);
-    }
-    return [g];
-  });
-}
-
 function imzaModalAc(imza) {
   _duzenlenenImzaId = imza ? imza.id : null;
   document.getElementById('imzaModalBaslik').textContent = imza ? 'Katılımcıyı Düzenle' : 'Katılımcı Ekle';
@@ -1317,8 +1291,7 @@ function imzaModalAc(imza) {
   document.getElementById('imzaUnvan').value = imza ? imza.unvan : '';
   document.getElementById('imzaBirim').value = imza ? imza.birim : '';
   document.getElementById('imzaEposta').value = imza ? (imza.eposta || '') : '';
-  document.getElementById('imzaKuruldakiGorev').innerHTML = '<option value="">— Seçiniz —</option>' +
-    _kuruldakiGorevSecenekleriUret().map(g => `<option ${imza && imza.kuruldakiGorev === g ? 'selected' : ''}>${_ktKacir(g)}</option>`).join('');
+  document.getElementById('imzaKuruldakiGorev').innerHTML = kuruldakiGorevOptionlari(imza ? imza.kuruldakiGorev : '', _ktKacir);
   document.getElementById('imzaKatildiMi').checked = imza ? !!imza.katildiMi : true;
   document.getElementById('imzaModalKatman').classList.add('acik');
 }
