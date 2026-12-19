@@ -882,6 +882,9 @@ function _ekipmanAdetBilgisiCiz(liste, aramaMetni) {
   kutu.innerHTML = html;
 }
 
+// Barkodlu kullanım talimatı hazır olan türler (bkz. dolap-talimat.js _dtZeminAdi).
+const EKIPMAN_TALIMAT_TURLERI = ['Yangın Dolabı', 'Göz ve Boy Duşu', 'Temiz Hava Solunum Cihazı (SCBA)'];
+
 function ekipmanlariCiz(aramaMetni) {
   try { yanginTupuEkipmanEsitle(); } catch (e) { console.error('Yangın tüpü eşitleme', e); }
   const govde = document.getElementById('ekipmanTabloGovde');
@@ -913,7 +916,7 @@ function ekipmanlariCiz(aramaMetni) {
       <td>${_adKacir(e.bulgular) || '-'}${uygHtml}</td>
       <td>
         ${uygButon}
-        ${e.tur === 'Yangın Dolabı' ? `<button class="tablo-buton" data-dolap-talimat="${e.id}" title="Bu dolabın barkodlu kullanım talimatını PDF olarak indirir">🧯 Talimat</button>` : ''}
+        ${EKIPMAN_TALIMAT_TURLERI.includes(e.tur) ? `<button class="tablo-buton" data-dolap-talimat="${e.id}" title="Bu ekipmanın barkodlu kullanım talimatını PDF olarak indirir">📋 Talimat</button>` : ''}
         <button class="tablo-buton" data-duzenle="${e.id}">Düzenle</button>
         <button class="tablo-buton sil" data-sil="${e.id}">Sil</button>
       </td>

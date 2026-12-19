@@ -338,7 +338,7 @@
             hazirla: () => Y.sekme('ekipman'),
             hedef: '#ekipmanBarkodYazdirBtn',
             baslik: '9. Barkod etiketleri',
-            metin: `<p><b>🏷️ Barkod (PDF)</b> seçili bölümdeki (ya da işaretlediğiniz) ekipmanlar için etiket basar. Etiketler ekipmanın üzerine yapıştırılır; kontrolde okutulur.</p><p><b>🧯 Barkodlu Talimat Hazırla</b>, yangın dolapları için üzerinde dolabın barkodu olan kullanım talimatını A4'e iki adet basar. Tek dolap için satırındaki <b>🧯 Talimat</b> düğmesini kullanın.</p>`
+            metin: `<p><b>🏷️ Barkod (PDF)</b> seçili bölümdeki (ya da işaretlediğiniz) ekipmanlar için etiket basar. Etiketler ekipmanın üzerine yapıştırılır; kontrolde okutulur.</p><p><b>📋 Barkodlu Talimat Hazırla</b>, yangın dolapları, göz ve boy duşları ve SCBA için üzerinde ekipmanın barkodu olan kullanım talimatını A4'e iki adet basar. Tek ekipman için satırındaki <b>📋 Talimat</b> düğmesini kullanın.</p>`
           }
         ]
       },
