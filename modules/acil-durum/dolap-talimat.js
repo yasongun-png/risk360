@@ -97,10 +97,10 @@ async function dolapTalimatPdfUret(dolaplar, iletisim) {
     const x = (i % 2) * _DT_GEN;
     pdf.addImage(zeminVeri, 'JPEG', x, 0, _DT_GEN, _DT_YUK, 'dolapTalimatZemin', 'FAST'); // aynı ad: dosyaya bir kez gömülür
     pdf.addImage(_dtAltSerit(e, iletisim).toDataURL('image/png'), 'PNG', x + 7, 181.5, 134.5, 23, 'dolapTalimat' + i, 'FAST');
-    if (i % 2 === 0) { // kesim çizgisi
-      pdf.setDrawColor(140);
-      pdf.setLineWidth(0.2);
-      pdf.setLineDashPattern([1.5, 1.5], 0);
+    if (i % 2 === 0) { // kesim çizgisi (kullanıcı isteği: "A4'ü 2'ye bölecek bir çizgi olsun")
+      pdf.setDrawColor(0);
+      pdf.setLineWidth(0.5);
+      pdf.setLineDashPattern([4, 2], 0);
       pdf.line(_DT_GEN, 0, _DT_GEN, _DT_YUK);
     }
   });
