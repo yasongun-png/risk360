@@ -32,7 +32,24 @@ function _atmImzaTablosu(kutular) {
   });
 }
 
-function _atamaYazisiBolumu(a) {
+// Firma logosu solda, firma adı ve yazı başlığı sağında (kullanıcı isteği:
+// "kurul atamalarında logo da olsun"). Logo yoksa yalnızca metin basılır.
+function _atmUstBaslik(logo, satirlar) {
+  if (!logo) return satirlar;
+  const yok = { style: docx.BorderStyle.NONE, size: 0, color: 'FFFFFF' };
+  const kenar = { top: yok, bottom: yok, left: yok, right: yok };
+  const hucre = (genislik, children) => new docx.TableCell({ width: { size: genislik, type: docx.WidthType.DXA }, borders: kenar, verticalAlign: docx.VerticalAlign.CENTER, margins: { left: 0, right: 120 }, children });
+  return [new docx.Table({
+    width: { size: 9800, type: docx.WidthType.DXA }, columnWidths: [1700, 8100], layout: docx.TableLayoutType.FIXED,
+    borders: Object.assign({ insideHorizontal: yok, insideVertical: yok }, kenar),
+    rows: [new docx.TableRow({ cantSplit: true, children: [
+      hucre(1700, [new docx.Paragraph({ children: [new docx.ImageRun({ data: logo.veri, transformation: { width: logo.gen, height: logo.yuk } })] })]),
+      hucre(8100, satirlar)
+    ] })]
+  }), _atmParagraf('', { size: 4, spacing: { after: 0 } })];
+}
+
+function _atamaYazisiBolumu(a, logo) {
   const kat = kurulUyeKategorisi(a.kuruldakiGorev);
   const yedek = kurulUyeYedekMi(a.kuruldakiGorev);
   const baskanMi = kat.kod === 'baskan';
@@ -59,10 +76,12 @@ function _atamaYazisiBolumu(a) {
     properties: { page: { size: { width: 11906, height: 16838 }, margin: { top: 680, right: 1050, bottom: 560, left: 1050 } } },
     children: [
       // Başlık düzeni Acil Durum görevlendirme yazısıyla aynı (kullanıcı isteği).
+      ..._atmUstBaslik(logo, [
       _atmParagraf(_atmFirmaAdi(), { bold: true, size: 26, spacing: { after: 20 } }),
       _atmParagraf('İş Sağlığı ve Güvenliği Birimi', { size: 20, spacing: { after: 20 } }),
       _atmParagraf('İŞ SAĞLIĞI VE GÜVENLİĞİ KURULU ÜYE ATAMA YAZISI', { bold: true, size: 24, spacing: { after: 80 } }),
-      _atmParagraf(`Tarih: ${tarih}    |    Konu: İSG Kurulu Üye Ataması${a.atamaNo ? '    |    Atama No: ' + a.atamaNo : ''}    |    Revizyon: 00`, { size: 18, color: '475569', spacing: { after: 100 } }),
+      _atmParagraf(`Tarih: ${tarih}    |    Konu: İSG Kurulu Üye Ataması${a.atamaNo ? '    |    Atama No: ' + a.atamaNo : ''}    |    Revizyon: 00`, { size: 18, color: '475569', spacing: { after: logo ? 0 : 100 } })
+      ]),
       _atmTablo(bilgiler),
       _atmParagraf(
         `Sayın ${a.adSoyad}, 6331 sayılı İş Sağlığı ve Güvenliği Kanunu'nun 22. maddesi ve İş Sağlığı ve Güvenliği Kurulları Hakkında Yönetmelik ` +
@@ -94,7 +113,10 @@ function _atmFirmaAdi() {
 
 async function kurulAtamaYazisiWordOlustur(atamalar, indir = true) {
   if (!atamalar.length) { alert('Atama yazısı üretilecek üye yok.'); return null; }
-  const doc = new docx.Document({ sections: atamalar.map(_atamaYazisiBolumu) });
+  const firma = aktifFirmaGetir();
+  const logoRef = firma ? firmaLogoGetir(firma.id) : '';
+  const logo = await _kfGorselSigdir(logoRef ? await fotoBuyukCoz(logoRef) : '', _kfPx(26), _kfPx(20)); // bkz. karar-formu.js
+  const doc = new docx.Document({ sections: atamalar.map(a => _atamaYazisiBolumu(a, logo)) });
   const blob = await docx.Packer.toBlob(doc);
   const ad = atamalar.length === 1
     ? `Kurul_Atama_Yazisi_${(atamalar[0].adSoyad || 'kisi').replace(/[^\p{L}\p{N}]+/gu, '_')}.docx`
