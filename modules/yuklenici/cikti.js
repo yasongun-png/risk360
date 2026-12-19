@@ -21,6 +21,22 @@ function _yukleniciKacir(v) {
   return String(v ?? '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
 }
 
+// Onaylı listede (PDF + Excel) kişinin durum yazısı. Kullanıcı isteği
+// (2026-12-19): "eksik olan evrakları da belirtse" — genel "Eksik evrak"
+// yerine eksiklerin adı yazılır. Geçici onaylı kişi yalnızca "Uygun" görünür.
+function _ykListeDurumMetni(kisi, sonuc) {
+  if (sonuc.bypass) return 'Uygun';
+  const evrakEksik = sonuc.ilkGiris ? sonuc.evrakEksik : !sonuc.uygunMu;
+  if (!evrakEksik) return sonuc.durumMetni;
+  const eksikler = yukleniciPdfEksikSebepleri(kisi, bugunIso()).map(s => s
+    .replace('SGK İşe Giriş Bildirgesi', 'SGK')
+    .replace('Adli Sicil Kaydı', 'Adli Sicil')
+    .replace(/ süresi dolmuş.*$/, ' (süresi doldu)')
+    .replace(/ yok$/, ''));
+  if (sonuc.ilkGiris) eksikler.push('Eğitim');
+  return eksikler.length ? `Eksik: ${eksikler.join(', ')} - İSG ile görüşün` : sonuc.durumMetni;
+}
+
 // ---- 1) Tüm Kayıtları Excel'e Aktar ----
 function yukleniciTumKayitlariExcelAktar() {
   xlsxHazirOlduğunda(() => {
@@ -47,13 +63,13 @@ function yukleniciTumKayitlariExcelAktar() {
         isgExp ? formatTarihGoster(isgExp) : 'YOK',
         feExp ? formatTarihGoster(feExp) : 'YOK',
         // Kullanıcı isteği: PDF'teki gibi Excel'de de geçici onaylı kişi yalnızca "Uygun".
-        `${girisSonuc.sonTarih ? formatTarihGoster(girisSonuc.sonTarih) : '-'} | ${girisSonuc.bypass ? 'Uygun' : girisSonuc.durumMetni}`
+        `${girisSonuc.sonTarih ? formatTarihGoster(girisSonuc.sonTarih) : '-'} | ${_ykListeDurumMetni(k, girisSonuc)}`
       ]);
     });
 
     const ws = XLSX.utils.aoa_to_sheet(excelData);
     ws['!merges'] = [{ s: { r: 0, c: 0 }, e: { r: 0, c: 5 } }];
-    ws['!cols'] = [{ wch: 26 }, { wch: 26 }, { wch: 22 }, { wch: 24 }, { wch: 22 }, { wch: 30 }];
+    ws['!cols'] = [{ wch: 26 }, { wch: 26 }, { wch: 22 }, { wch: 24 }, { wch: 22 }, { wch: 60 }];
 
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws, 'İSG_Kontrol');
@@ -655,6 +671,8 @@ function _ykPdfBaslikYaz(pdf, baslik) {
 // Son sütun "tarih | durum" biçiminde; durum rengi renkSec(durum) ile.
 function _ykPdfTabloCiz(pdf, startY, head, body, columnStyles, renkSec) {
   const sonSutun = head.length - 1;
+  const SATIR_H = 3.7;
+  const durumlar = {};
   pdf.autoTable({
     startY,
     head: [head],
@@ -666,27 +684,32 @@ function _ykPdfTabloCiz(pdf, startY, head, body, columnStyles, renkSec) {
     headStyles: { font: 'Roboto', fontStyle: 'normal', fontSize: 9, fillColor: [184, 178, 168], textColor: [31, 41, 55] },
     columnStyles,
     didParseCell: data => {
-      if (data.section === 'body' && data.column.index === sonSutun) data.cell.text = [];
+      if (data.section !== 'body' || data.column.index !== sonSutun) return;
+      data.cell.text = [];
+      // Uzun durum yazısı (ör. birkaç eksik evrak) alt satıra iner; satır
+      // yüksekliği buna göre ayrılır, yazı tablonun sağından taşmaz.
+      const doc = data.doc;
+      doc.setFont('Roboto', 'normal');
+      doc.setFontSize(9);
+      const parts = String(data.row.raw[sonSutun] || '').split('|').map(p => p.trim());
+      const sol = doc.getTextWidth(parts[0]) + 4;
+      const satirlar = parts[1] ? doc.splitTextToSize(parts[1], columnStyles[sonSutun].cellWidth - 4 - sol) : [];
+      durumlar[data.row.index] = { tarih: parts[0], durum: parts[1] || '', sol, satirlar };
+      if (satirlar.length > 1) data.cell.styles.minCellHeight = 4 + satirlar.length * SATIR_H;
     },
     didDrawCell: data => {
       if (data.section !== 'body' || data.column.index !== sonSutun) return;
       const doc = data.doc;
-      const parts = String(data.row.raw[sonSutun] || '').split('|');
+      const d = durumlar[data.row.index];
+      if (!d) return;
       const x = data.cell.x + 2;
       const y = data.cell.y + data.cell.height / 2 + 1.1;
       doc.setTextColor(0, 0, 0);
-      doc.text(parts[0].trim(), x, y);
-      if (parts[1]) {
-        const durum = parts[1].trim();
-        doc.setTextColor(...renkSec(durum));
-        const durumX = x + doc.getTextWidth(parts[0].trim()) + 4;
-        // Uzun durum yazısı tablonun sağından taşmasın: sığmazsa punto küçülür.
-        const kalan = data.cell.x + data.cell.width - 2 - durumX;
-        const genislik = doc.getTextWidth(durum);
-        const punto = doc.getFontSize();
-        if (genislik > kalan) doc.setFontSize(punto * kalan / genislik);
-        doc.text(durum, durumX, y);
-        doc.setFontSize(punto);
+      doc.text(d.tarih, x, y);
+      if (d.satirlar.length) {
+        doc.setTextColor(...renkSec(d.durum));
+        const ilkY = y - (d.satirlar.length - 1) * SATIR_H / 2;
+        d.satirlar.forEach((s, i) => doc.text(s, x + d.sol, ilkY + i * SATIR_H));
       }
       doc.setTextColor(0, 0, 0);
     }
@@ -700,14 +723,14 @@ function _ykPersonelTablosuCiz(pdf, startY, satirlar) {
     _yukleniciTrTitleCase(kisi.adSoyad),
     // Kullanıcı isteği: PDF'te "(İSG geçici onay)" yazmasın, yalnızca "Uygun"
     // (geçici onay takibi uygulama içinde / İş Planım'da yapılır).
-    `${sonuc.sonTarih ? formatTarihGoster(sonuc.sonTarih) : '-'} | ${sonuc.bypass ? 'Uygun' : sonuc.durumMetni}`
+    `${sonuc.sonTarih ? formatTarihGoster(sonuc.sonTarih) : '-'} | ${_ykListeDurumMetni(kisi, sonuc)}`
   ]));
   return _ykPdfTabloCiz(pdf, startY, ['Firma', 'Personel', 'Girebileceği Son Tarih'], body,
     { 0: { cellWidth: 54 }, 1: { cellWidth: 52 }, 2: { cellWidth: 76 } },
     durum => {
+      if (durum.includes('Eksik')) return [220, 38, 38];
       if (durum.includes('Uygun')) return [22, 163, 74];
       if (durum.includes('Eğitim Verilecek')) return [245, 158, 11];
-      if (durum.includes('Eksik')) return [220, 38, 38];
       return [20, 20, 20];
     });
 }
