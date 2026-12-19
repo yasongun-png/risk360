@@ -104,7 +104,13 @@ function firmaOlustur(veriler) {
 // yuklenici-standalone.html satır 615-678, 1452-1531, 2189-2247). PTM/ZMS/
 // TÜVTÜRK her biri: tarih boş bırakılırsa +1 yıl otomatik hesaplanır.
 
-const YUKLENICI_ARAC_TURLERI = ['Araç', 'Ekipman'];
+const YUKLENICI_ARAC_TURLERI = ['Araç', 'Ekipman', 'Forklift'];
+
+// Kullanıcı kararı (2026-12-19): forkliftte yalnızca periyodik kontrol (PTM)
+// yeterli; ruhsat, trafik sigortası ve TÜVTÜRK aranmaz.
+function aracYalnizPtmMi(arac) {
+  return !!arac && arac.tur === 'Forklift';
+}
 
 function aracOlustur(veriler) {
   return {
@@ -141,14 +147,15 @@ function aracEtkinBitisTarihiHesapla(base, exp) {
 // a_save'in kaydettiği durum budur, "birebir" için o esas alındı).
 function aracUygunlukHesapla(arac, referansTarih) {
   const bugun = referansTarih || bugunIso();
+  const yalnizPtm = aracYalnizPtmMi(arac);
   const ptmExp = aracEtkinBitisTarihiHesapla(arac.ptmTarih, arac.ptmGecerlilik);
-  const zmsExp = aracEtkinBitisTarihiHesapla(arac.zmsTarih, arac.zmsGecerlilik);
-  const tuvExp = aracEtkinBitisTarihiHesapla(arac.tuvTarih, arac.tuvGecerlilik);
+  const zmsExp = yalnizPtm ? '' : aracEtkinBitisTarihiHesapla(arac.zmsTarih, arac.zmsGecerlilik);
+  const tuvExp = yalnizPtm ? '' : aracEtkinBitisTarihiHesapla(arac.tuvTarih, arac.tuvGecerlilik);
 
   const ptmOk = arac.ptmVar === 'Var' && !!ptmExp && ptmExp >= bugun;
-  const ruhsatOk = arac.ruhsat === 'Var';
-  const zmsOk = !!zmsExp && zmsExp >= bugun;
-  const tuvOk = !!tuvExp && tuvExp >= bugun;
+  const ruhsatOk = yalnizPtm || arac.ruhsat === 'Var';
+  const zmsOk = yalnizPtm || (!!zmsExp && zmsExp >= bugun);
+  const tuvOk = yalnizPtm || (!!tuvExp && tuvExp >= bugun);
 
   return {
     ptmExp, zmsExp, tuvExp, ptmOk, ruhsatOk, zmsOk, tuvOk,

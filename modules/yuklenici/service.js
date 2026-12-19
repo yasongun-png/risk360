@@ -765,7 +765,7 @@ function yukleniciDetayliArama(aramaMetni, belgeFiltre) {
       { id: 'ruhsat', deger: a.ruhsat, base: '', exp: '', uygun: zengin.ruhsatOk },
       { id: 'zms', deger: '', base: a.zmsTarih, exp: zengin.zmsExp, uygun: zengin.zmsOk },
       { id: 'tuv', deger: '', base: a.tuvTarih, exp: zengin.tuvExp, uygun: zengin.tuvOk }
-    ];
+    ].filter(b => b.id === 'ptm' || !aracYalnizPtmMi(a));
     belgeler.forEach(b => {
       const ad = YUKLENICI_ARAMA_ARAC_BELGE_ADLARI[b.id];
       if (belgeFiltre && belgeFiltre !== ad) return;
@@ -939,10 +939,11 @@ function yukleniciKayitlariniGetir(aramaMetni) {
 
   const aracSatirlari = yukleniciAraclariTumunuGetir().map(a => {
     const zengin = _aracZenginlestir(a);
-    const uygunSayisi = [zengin.ptmOk, zengin.ruhsatOk, zengin.zmsOk, zengin.tuvOk].filter(Boolean).length;
+    const belgeDurumlari = aracYalnizPtmMi(a) ? [zengin.ptmOk] : [zengin.ptmOk, zengin.ruhsatOk, zengin.zmsOk, zengin.tuvOk];
+    const uygunSayisi = belgeDurumlari.filter(Boolean).length;
     return {
       kind: 'arac', id: a.id, tur: a.tur || 'Araç', firma: a.firmaAdi, kimlik: `${a.tur || 'Araç'} – ${a.kimlik}`,
-      uygunSayisi, toplamSayisi: 4, sinif: yukleniciAracSatirSinifiHesapla(zengin), pasif: !!a.pasif, ilkGiris: false,
+      uygunSayisi, toplamSayisi: belgeDurumlari.length, sinif: yukleniciAracSatirSinifiHesapla(zengin), pasif: !!a.pasif, ilkGiris: false,
       egitmen: '—', kayitTarihi: (a.olusturmaTarihi || '').slice(0, 10),
       kaynak: zengin
     };

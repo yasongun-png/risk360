@@ -364,7 +364,7 @@ function yukleniciSayfasiniBaslat() {
   document.getElementById('aracModalIptalBtn').addEventListener('click', aracModalKapat);
   document.getElementById('aracForm').addEventListener('submit', aracFormGonderildi);
   document.getElementById('aracAramaKutusu').addEventListener('input', e => araclariCiz(e.target.value));
-  ['aracPtmVar', 'aracPtmTarih', 'aracPtmGecerlilik', 'aracRuhsat', 'aracZmsTarih', 'aracZmsGecerlilik', 'aracTuvTarih', 'aracTuvGecerlilik'].forEach(id => {
+  ['aracTur', 'aracPtmVar', 'aracPtmTarih', 'aracPtmGecerlilik', 'aracRuhsat', 'aracZmsTarih', 'aracZmsGecerlilik', 'aracTuvTarih', 'aracTuvGecerlilik'].forEach(id => {
     document.getElementById(id).addEventListener('input', _aracCanliDurumuGuncelle);
   });
 
@@ -1772,6 +1772,8 @@ function _aracBelgeRozetHtml(varMi) {
     : '<span class="genel-rozet rozet-uygun-degil">Uygun Değil</span>';
 }
 
+const _aracAranmazHtml = '<span style="font-size:12px; color:var(--metin-soluk);">Aranmaz</span>';
+
 function araclariCiz(aramaMetni) {
   const govde = document.getElementById('aracTabloGovde');
   const bosDurum = document.getElementById('aracBosDurum');
@@ -1795,9 +1797,9 @@ function araclariCiz(aramaMetni) {
       <td>${_ykKacir(a.tur)}</td>
       <td>${_ykKacir(a.kimlik)}</td>
       <td>${_aracBelgeRozetHtml(a.ptmOk)}</td>
-      <td>${_aracBelgeRozetHtml(a.ruhsatOk)}</td>
-      <td>${_aracBelgeRozetHtml(a.zmsOk)}</td>
-      <td>${_aracBelgeRozetHtml(a.tuvOk)}</td>
+      <td>${aracYalnizPtmMi(a) ? _aracAranmazHtml : _aracBelgeRozetHtml(a.ruhsatOk)}</td>
+      <td>${aracYalnizPtmMi(a) ? _aracAranmazHtml : _aracBelgeRozetHtml(a.zmsOk)}</td>
+      <td>${aracYalnizPtmMi(a) ? _aracAranmazHtml : _aracBelgeRozetHtml(a.tuvOk)}</td>
       <td>${a.uygunMu ? '<span class="genel-rozet rozet-uygun">Uygun</span>' : '<span class="genel-rozet rozet-uygun-degil">Uygun Değil</span>'}</td>
       <td>${_ykKayitTarihiGoster(a.olusturmaTarihi)}</td>
       <td>
@@ -1874,10 +1876,14 @@ function _aracFormDenVeriOku() {
 function _aracCanliDurumuGuncelle() {
   const kutu = document.getElementById('aracCanliDurum');
   if (!kutu) return;
-  const uygunluk = aracUygunlukHesapla(_aracFormDenVeriOku(), bugunIso());
+  const veri = _aracFormDenVeriOku();
+  const uygunluk = aracUygunlukHesapla(veri, bugunIso());
+  const aranan = aracYalnizPtmMi(veri)
+    ? 'Forkliftte yalnızca periyodik kontrol aranır; kontrol eksik veya süresi geçmiş.'
+    : 'PTM/Ruhsat/ZMS/TÜVTÜRK belgelerinden en az biri eksik veya süresi geçmiş.';
   kutu.innerHTML = uygunluk.uygunMu
     ? '<div class="genel-rozet rozet-uygun" style="font-size:13px; padding:8px 12px;">✓ Genel Durum: Uygun</div>'
-    : '<div class="genel-rozet rozet-uygun-degil" style="font-size:13px; padding:8px 12px;">⛔ Genel Durum: Uygun Değil — PTM/Ruhsat/ZMS/TÜVTÜRK belgelerinden en az biri eksik veya süresi geçmiş.</div>';
+    : `<div class="genel-rozet rozet-uygun-degil" style="font-size:13px; padding:8px 12px;">⛔ Genel Durum: Uygun Değil — ${aranan}</div>`;
 }
 
 function aracFormGonderildi(e) {
