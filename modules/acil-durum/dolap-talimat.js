@@ -3,10 +3,17 @@
 // barkodları bunların üzerine yapalım", "mevcut PDF kalsın, bunu ayrıca
 // barkodlu talimat hazırla butonuyla yapalım". Barkod, ekipman etiketiyle
 // (ui.js ekipmanBarkodlariPdfOlustur) aynı CODE128 / Ekipman No'dur; Barkod
-// Tara ikisini de okur. Talimat metni dolap-talimat-zemin.jpg içindedir;
+// Tara ikisini de okur. Talimat metni dolap tipine göre dolap-talimat-<tip>.jpg içindedir (kaynağı aynı adlı .html);
 // logo, barkod, konum ve iletişim bilgisi burada üzerine çizilir.
 
 const _DT_GEN = 148.5, _DT_YUK = 210, _DT_OLCEK = 12; // mm, mm, piksel/mm
+
+// Kullanıcı bilgisi: 1" dolaplar yarı sert sabit hortumlu; 2" dolaplar dış alan
+// sahra tipi, bir ya da iki yassı hortumlu ve lansı sonradan takılıyor. Her
+// dolaba kendi tipinin talimatı basılır (bkz. model.js YANGIN_DOLABI_TIPLERI).
+function _dtZeminAdi(e) {
+  return { '1': '2inc-cift', '2': '1inc', '3': '2inc-tek' }[(String(e.dolapTipi || '').match(/^(\d)\. Tip/) || [])[1]] || '';
+}
 
 function _dtIletisimAnahtari() { return tenantAnahtar('dolap_talimat_iletisim'); }
 
@@ -75,8 +82,8 @@ function _dtAltSerit(e, iletisim) {
   });
 }
 
-async function dolapTalimatPdfUret(dolaplar, iletisim) {
-  const [zemin, logo] = await Promise.all([_dtGorsel('dolap-talimat-zemin.jpg?v=1'), _dtLogo()]);
+async function _dtZeminHazirla(ad, logo) {
+  const zemin = await _dtGorsel(`dolap-talimat-${ad}.jpg?v=1`);
   if (!zemin) throw new Error('Talimat zemini yüklenemedi; internet bağlantısını kontrol edin.');
   const zeminTuval = document.createElement('canvas');
   zeminTuval.width = zemin.naturalWidth;
@@ -89,13 +96,20 @@ async function dolapTalimatPdfUret(dolaplar, iletisim) {
     const g = logo.naturalWidth * o, y = logo.naturalHeight * o;
     zc.drawImage(logo, (19.55 - g / 2) * k, (16.9 - y / 2) * k, g * k, y * k);
   }
-  const zeminVeri = zeminTuval.toDataURL('image/jpeg', 0.9);
+  return zeminTuval.toDataURL('image/jpeg', 0.9);
+}
+
+async function dolapTalimatPdfUret(dolaplar, iletisim) {
+  const logo = await _dtLogo();
+  const zeminler = {};
+  for (const ad of new Set(dolaplar.map(_dtZeminAdi))) zeminler[ad] = await _dtZeminHazirla(ad, logo);
 
   const pdf = new jspdf.jsPDF('l', 'mm', 'a4');
   dolaplar.forEach((e, i) => {
     if (i && i % 2 === 0) pdf.addPage('a4', 'l');
     const x = (i % 2) * _DT_GEN;
-    pdf.addImage(zeminVeri, 'JPEG', x, 0, _DT_GEN, _DT_YUK, 'dolapTalimatZemin', 'FAST'); // aynı ad: dosyaya bir kez gömülür
+    const ad = _dtZeminAdi(e);
+    pdf.addImage(zeminler[ad], 'JPEG', x, 0, _DT_GEN, _DT_YUK, 'dolapTalimat-' + ad, 'FAST'); // aynı ad: dosyaya bir kez gömülür
     pdf.addImage(_dtAltSerit(e, iletisim).toDataURL('image/png'), 'PNG', x + 7, 181.5, 134.5, 23, 'dolapTalimat' + i, 'FAST');
     if (i % 2 === 0) { // kesim çizgisi (kullanıcı isteği: "A4'ü 2'ye bölecek bir çizgi olsun")
       pdf.setDrawColor(0);
@@ -115,6 +129,13 @@ async function dolapTalimatHazirla(tekId) {
   if (secili) liste = liste.filter(e => secili.has(e.id));
   liste = liste.filter(e => e.tur === 'Yangın Dolabı' && e.ekipmanNo);
   if (!liste.length) { alert(secili ? 'İşaretli satırlarda yangın dolabı yok.' : 'Listede numaralı yangın dolabı yok.'); return; }
+
+  const tipsiz = liste.filter(e => !_dtZeminAdi(e));
+  if (tipsiz.length) {
+    alert('Dolap Tipi girilmemiş dolaplar için talimat hazırlanamaz (Düzenle > Dolap Tipi): ' + tipsiz.map(e => e.ekipmanNo).join(', '));
+    liste = liste.filter(_dtZeminAdi);
+    if (!liste.length) return;
+  }
 
   let iletisim = oku(_dtIletisimAnahtari(), '');
   if (!tekId || !iletisim) { // tek dolapta kayıtlı bilgi varsa sorulmaz
