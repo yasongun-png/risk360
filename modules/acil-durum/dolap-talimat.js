@@ -127,14 +127,18 @@ async function dolapTalimatPdfUret(dolaplar, iletisim) {
   return pdf;
 }
 
-// tekId: satırdaki "Talimat" düğmesi (tek dolap). Verilmezse toplu: işaretli
-// satır varsa onlar, yoksa ekrandaki (bölüm/arama filtreli) tüm yangın dolapları.
+// Kullanıcı isteği: "talimat butonu seçili olanlara talimat hazırlasın" —
+// üstteki düğme yalnız işaretli satırları hazırlar (hepsi için başlıktaki
+// "tümünü seç" kutusu). tekId: satırdaki "Talimat" düğmesi; o satır işaretliyse
+// işaretlilerin hepsi, değilse yalnız o ekipman.
 async function dolapTalimatHazirla(tekId) {
-  let liste = tekId ? [ekipmanIdIleGetirRepo(tekId)].filter(Boolean) : _ekipmanFiltrelenmisListeGetir(document.getElementById('ekipmanAramaKutusu').value);
-  const secili = tekId ? null : _ekipmanSeciliIdler();
-  if (secili) liste = liste.filter(e => secili.has(e.id));
+  const secili = _ekipmanSeciliIdler();
+  if (tekId && secili && secili.size > 1 && secili.has(tekId)) tekId = null;
+  if (!tekId && !secili) { alert('Önce talimat hazırlanacak ekipmanları listeden işaretleyin. Hepsi için tablo başlığındaki kutuyu işaretleyin.'); return; }
+  let liste = tekId ? [ekipmanIdIleGetirRepo(tekId)].filter(Boolean)
+    : _ekipmanFiltrelenmisListeGetir(document.getElementById('ekipmanAramaKutusu').value).filter(e => secili.has(e.id));
   liste = liste.filter(e => EKIPMAN_TALIMAT_TURLERI.includes(e.tur) && e.ekipmanNo);
-  if (!liste.length) { alert((secili ? 'İşaretli satırlarda' : 'Listede') + ' talimatı hazır ekipman yok. Talimatı olan türler: ' + EKIPMAN_TALIMAT_TURLERI.join(', ') + '.'); return; }
+  if (!liste.length) { alert('Seçtikleriniz arasında talimatı hazır ekipman yok. Talimatı olan türler: ' + EKIPMAN_TALIMAT_TURLERI.join(', ') + '.'); return; }
 
   const tipsiz = liste.filter(e => !_dtZeminAdi(e));
   if (tipsiz.length) {
