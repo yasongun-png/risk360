@@ -43,8 +43,9 @@ taşınmaz ve kopyalanmaz. Yalnız üç yeni koleksiyon eklenir:
    ekleme): Kullanıcı oluşturma ve yetki değiştirme bir Cloud Function
    üzerinden yapılır, çünkü yetki belgesini istemci yazamaz. Yeni firma
    oluşturulduğunda firma, oluşturan kişinin yetkisine eklenir.
-4. **İşlem kaydı ve çöp kutusu** (`core/data.js`): her belgeye
-   `uid: firebase.auth().currentUser.uid` eklenir.
+4. **İşlem kaydı, çöp kutusu ve giriş kayıtları** (`core/data.js`, `core/auth.js`):
+   her belgeye `uid: firebase.auth().currentUser.uid` eklenir. Terk edilmiş
+   oturumları kapatma (`_oturumEskiAcikKayitlariKapat`) girişten **sonra** çalışır.
 5. **İşlem kayıtları ve çöp kutusu sayfaları:** sorgulara
    `where('firmaSlug', 'in', [kullanıcının firmaları])` eklenir (sorgu başına
    en fazla 30 firma). Bunun için `(firmaSlug, zaman desc)` bileşik indeksi oluşturulur.

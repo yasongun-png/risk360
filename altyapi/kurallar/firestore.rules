@@ -118,6 +118,32 @@ service cloud.firestore {
       allow update, delete: if false;
     }
 
+    // ---- Giriş kayıtları: her oturum kendi belgesinde (core/auth.js) ----
+    // { id, uid, kullaniciId, kullaniciAdi, adSoyad, girisZamani, sonAktivite,
+    //   cikisZamani, otomatikKapandi }
+    match /giris_kayitlari/{kayitId} {
+      function kendiKaydi() {
+        return resource.data.uid == request.auth.uid;
+      }
+      // Admin tüm geçmişi görür; diğer personel yalnız kendi kaydını ve
+      // (eski oturumları kapatmak için) hâlâ açık görünen kayıtları.
+      allow get: if personel() && (admin() || kendiKaydi() || resource.data.cikisZamani == null);
+      allow list: if admin() || (personel() && resource.data.cikisZamani == null);
+      allow create: if personel()
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.cikisZamani == null;
+      // Kendi oturumu: kalp atışı ve çıkış.
+      allow update: if personel() && kendiKaydi()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['sonAktivite', 'cikisZamani', 'otomatikKapandi']);
+      // Başkasının terk edilmiş oturumu: yalnız "otomatik kapandı" olarak kapatılabilir.
+      allow update: if personel() && !kendiKaydi()
+        && resource.data.cikisZamani == null
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['cikisZamani', 'otomatikKapandi'])
+        && request.resource.data.otomatikKapandi == true
+        && request.resource.data.cikisZamani is string;
+      allow delete: if false;
+    }
+
     // ---- Çöp kutusu: silinen kayıtların tam içeriği ----
     match /cop_kutusu/{belgeId} {
       allow list, get: if firmaErisimi(resource.data.firmaSlug)

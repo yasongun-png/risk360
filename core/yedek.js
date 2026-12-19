@@ -15,6 +15,7 @@ const YEDEK_KOLEKSIYONLARI = [
   { ad: 'buyuk_veri', baslik: 'Tüm firmaların modül kayıtları', varsayilan: true },
   { ad: 'fotograflar', baslik: 'Kayıtlara gömülü fotoğraflar', varsayilan: true },
   { ad: 'cop_kutusu', baslik: 'Çöp kutusu (silinen kayıtlar)', varsayilan: true },
+  { ad: 'giris_kayitlari', baslik: 'Giriş kayıtları (kim ne zaman girdi)', varsayilan: true },
   // Her kaydetmede bir belge oluşur; ücretsiz planda günlük okuma kotasını
   // doldurup uygulamayı o gün için durdurabileceğinden varsayılan kapalı.
   { ad: 'islem_kayitlari', baslik: 'Yapılan işlemler geçmişi', varsayilan: false },

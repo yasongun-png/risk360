@@ -57,6 +57,8 @@ beforeEach(async () => {
     await yaz('islem_kayitlari/i-b', { zaman: '2026-12-01T11:00:00Z', firmaSlug: 'firma-b', uid: AB_PERSONEL, anahtar: 'isg_firma-b_risk' });
     await yaz('islem_kayitlari/i-ortak', { zaman: '2026-12-01T12:00:00Z', firmaSlug: '', uid: A_ADMIN, anahtar: 'isg_kullanicilar' });
 
+    await yaz('giris_kayitlari/g-a', { uid: A_PERSONEL, kullaniciAdi: 'ali', girisZamani: '2026-12-01T09:00:00Z', sonAktivite: '2026-12-01T09:00:00Z', cikisZamani: null, otomatikKapandi: false });
+    await yaz('giris_kayitlari/g-kapali', { uid: A_ADMIN, kullaniciAdi: 'admin', girisZamani: '2026-11-01T09:00:00Z', sonAktivite: '2026-11-01T10:00:00Z', cikisZamani: '2026-11-01T10:00:00Z', otomatikKapandi: false });
     await yaz('cop_kutusu/c-a', { firmaSlug: 'firma-a', uid: A_PERSONEL, kayitlar: [{ id: 'x' }], geriGetirildi: null });
 
     await yaz('acik_formlar/firma-a', { ad: 'Firma A', formlar: ['ramak_kala', 'risk_bildirimi'] });
@@ -228,6 +230,38 @@ describe('işlem kayıtları (denetim izi)', () => {
   test('ortak (firmasız) kayıtları yalnız admin görür', async () => {
     await assertSucceeds(getDoc(doc(personelDb(A_ADMIN), 'islem_kayitlari/i-ortak')));
     await assertFails(getDoc(doc(personelDb(A_PERSONEL), 'islem_kayitlari/i-ortak')));
+  });
+});
+
+describe('giriş kayıtları', () => {
+  test('kendi oturum kaydını açar, kalp atışı yazar, kapatır', async () => {
+    const db = personelDb(AB_PERSONEL);
+    await assertSucceeds(setDoc(doc(db, 'giris_kayitlari/yeni'), { uid: AB_PERSONEL, girisZamani: 'z', sonAktivite: 'z', cikisZamani: null, otomatikKapandi: false }));
+    await assertSucceeds(updateDoc(doc(db, 'giris_kayitlari/yeni'), { sonAktivite: 'z2' }));
+    await assertSucceeds(updateDoc(doc(db, 'giris_kayitlari/yeni'), { cikisZamani: 'z3' }));
+  });
+  test('başkası adına kayıt açamaz, başkasının kaydını değiştiremez', async () => {
+    const db = personelDb(AB_PERSONEL);
+    await assertFails(setDoc(doc(db, 'giris_kayitlari/sahte'), { uid: A_PERSONEL, girisZamani: 'z', cikisZamani: null }));
+    await assertFails(updateDoc(doc(db, 'giris_kayitlari/g-a'), { sonAktivite: 'z9' }));
+    await assertFails(updateDoc(doc(db, 'giris_kayitlari/g-a'), { cikisZamani: 'z9', otomatikKapandi: true, kullaniciAdi: 'x' }));
+    await assertFails(deleteDoc(doc(db, 'giris_kayitlari/g-a')));
+  });
+  test('terk edilmiş açık oturumu yalnız "otomatik kapandı" olarak kapatabilir', async () => {
+    const db = personelDb(AB_PERSONEL);
+    const acik = await assertSucceeds(getDocs(query(collection(db, 'giris_kayitlari'), where('cikisZamani', '==', null))));
+    if (acik.size !== 1) throw new Error('1 açık oturum bekleniyordu');
+    await assertSucceeds(updateDoc(doc(db, 'giris_kayitlari/g-a'), { cikisZamani: '2026-12-01T09:30:00Z', otomatikKapandi: true }));
+    await assertFails(updateDoc(doc(db, 'giris_kayitlari/g-kapali'), { cikisZamani: 'z', otomatikKapandi: true }));
+  });
+  test('tüm geçmişi yalnız admin görür', async () => {
+    await assertSucceeds(getDocs(query(collection(personelDb(A_ADMIN), 'giris_kayitlari'), orderBy('girisZamani', 'desc'), limit(1000))));
+    await assertFails(getDocs(query(collection(personelDb(A_PERSONEL), 'giris_kayitlari'), orderBy('girisZamani', 'desc'), limit(1000))));
+    await assertFails(getDoc(doc(personelDb(AB_PERSONEL), 'giris_kayitlari/g-kapali')));
+  });
+  test('anonim oturum giriş kayıtlarına erişemez', async () => {
+    await assertFails(getDocs(query(collection(anonimDb(), 'giris_kayitlari'), where('cikisZamani', '==', null))));
+    await assertFails(setDoc(doc(anonimDb(), 'giris_kayitlari/x'), { uid: ANONIM, cikisZamani: null }));
   });
 });
 

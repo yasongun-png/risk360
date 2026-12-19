@@ -17,6 +17,7 @@ import 'firebase/compat/firestore';
 
 const require = createRequire(import.meta.url);
 const { yedekOlustur, yedegiFirestoreaYaz } = require('../../core/yedek.js');
+const { gecisAnaliziYap, gecisOzetMetni, yedektenAnalizGirdisi } = require('../../core/gecis-analizi.js');
 const calistir = promisify(execFile);
 const BETIK = n => new URL(`../betikler/${n}`, import.meta.url).pathname;
 const KAYNAK = 'demo-risk360-uyg-kaynak';
@@ -115,6 +116,31 @@ describe('Yedek Al sayfası', () => {
     const dosya = join(gecici, 'yarim.json');
     await writeFile(dosya, JSON.stringify(yedek).slice(0, 5000));
     await assert.rejects(betik('tek-dosyadan-ac.mjs', ['--dosya', dosya, '--cikti', join(gecici, 'yarim')]), /yarım inmiş/);
+  });
+});
+
+describe('Geçiş Hazırlık Raporu (sayfa)', () => {
+  test('yedekten engelleri çıkarır; özet metni kişi adı içermez', async () => {
+    const rapor = gecisAnaliziYap(yedektenAnalizGirdisi(yedek));
+    assert.equal(rapor.kullanicilar.sayi, 1);
+    assert.equal(rapor.kullanicilar.epostasiOlmayan, 1);
+    assert.equal(rapor.firmasizKullanicilar.length, 1, 'firmanın sahibi olmayan admin firmasız görünmeli');
+    assert.ok(rapor.engeller.some(e => /e-posta adresi yok/.test(e)));
+    assert.equal(rapor.buyukVeri.erisilemeyecek.length, 0);
+    assert.equal(rapor.fotograflar.firmaBasina['firma-a'], 1);
+    const ozet = gecisOzetMetni(rapor);
+    assert.match(ozet, /GEÇİŞTEN ÖNCE ÇÖZÜLMESİ GEREKENLER/);
+    assert.doesNotMatch(ozet, /Ali Öztürk|ali\b/);
+  });
+
+  test('Node analiz betiğiyle aynı sonucu verir', async () => {
+    const klasor = await tekKlasor(join(gecici, 'referans'));
+    await betik('veri-analizi.mjs', ['--yedek', klasor]);
+    const dosyadaki = JSON.parse(await readFile(join(klasor, 'analiz', 'analiz-raporu.json'), 'utf8'));
+    const sayfadaki = gecisAnaliziYap(yedektenAnalizGirdisi(yedek));
+    assert.deepEqual(dosyadaki.engeller, sayfadaki.engeller);
+    assert.deepEqual(dosyadaki.kullanicilar, sayfadaki.kullanicilar);
+    assert.deepEqual(dosyadaki.buyukVeri.erisilemeyecek, sayfadaki.buyukVeri.erisilemeyecek);
   });
 });
 
