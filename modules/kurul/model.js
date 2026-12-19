@@ -114,7 +114,9 @@ const KURUL_GOREVLERI = [
   'Sivil Savunma Uzmanı',
   'Formen / Ustabaşı',
   'Çalışan Temsilcisi',
-  'Üye'
+  'Üye',
+  'Asıl Üye',
+  'Yedek Üye'
 ];
 
 // Kullanıcı isteği: "İSG kurulunda olaylardan sonra çalışan temsilcisi görüşleri
