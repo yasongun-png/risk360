@@ -5,7 +5,9 @@ HTML/JS dosyaları) bu klasörü kullanmaz.
 
 | Belge | Ne için |
 |---|---|
-| [YEDEKLEME.md](YEDEKLEME.md) | Canlı verinin tam yedeğini almak, doğrulamak ve analiz etmek |
+| **Uygulamadaki 💾 Yedek Al sayfası** | En kolay yol: admin olarak tek tıkla yedek (dosya + isteğe bağlı yedek Firebase projesi) |
+| [YEDEK-PROJESI.md](YEDEK-PROJESI.md) | Yedeklerin yazılacağı ayrı Firebase projesinin kurulumu |
+| [YEDEKLEME.md](YEDEKLEME.md) | Komut satırından tam yedek (Storage dosyaları dahil), doğrulama ve analiz |
 | [TEST-ORTAMI.md](TEST-ORTAMI.md) | Canlı verinin kopyasıyla ayrı bir test projesi kurmak |
 | [FAZ0-KURALLAR.md](FAZ0-KURALLAR.md) | Yeni (firma bazlı) güvenlik kuralları; canlıya almadan önce uygulamada yapılması gerekenler |
 
@@ -18,10 +20,13 @@ altyapi/
     yedek-dogrula.mjs   Yedeğin bütünlük kontrolü (SHA-256, belge sayısı, MD5)
     veri-analizi.mjs    Yedekten Faz 0 geçiş raporu (ağ bağlantısı gerekmez)
     geri-yukle.mjs      Yedeği TEST projesine yükler; canlı projeye yüklemeyi reddeder
+    tek-dosyadan-ac.mjs Yedek Al sayfasının indirdiği dosyayı klasör biçimine açar ve doğrular
+    firestore-yedeginden-indir.mjs  Yedek projesindeki bir yedeği indirir ve doğrular
   kurallar/
     firestore.rules     Faz 0 hedef Firestore kuralları (TASLAK — canlıya deploy etmeyin)
     storage.rules       Faz 0 hedef Storage kuralları (TASLAK)
-  testler/              Emülatör testleri (46 test)
+    yedek-projesi.rules Yedek projesinin kuralları (yalnız ekleme)
+  testler/              Emülatör testleri (54 test)
   firebase.json         Yalnız yerel emülatör ayarı
 ```
 

@@ -1,5 +1,12 @@
 # Canlı verinin yedeğini almak
 
+> **Kolay yol:** Uygulamada admin olarak **Kontrol Paneli → 💾 Yedek Al**.
+> Kurulum gerekmez. Aşağıdaki komut satırı yolu, Storage'daki fotoğraf ve
+> belge dosyalarını da almak gerektiğinde kullanılır.
+>
+> Yedek Al sayfasının dosyasını analiz etmek için önce klasöre açın:
+> `node betikler/tek-dosyadan-ac.mjs --dosya risk360-yedek_....json`
+
 Yedek alma betiği canlı projede **yalnızca okuma** yapar. Bunu yetki
 düzeyinde de garanti etmek için aşağıda salt-okunur bir servis hesabı
 kullanılır: bu hesapla yazma yapılamaz.

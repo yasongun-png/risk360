@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#1d4ed8">
+<link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="İSG Platform">
+<link rel="icon" href="assets/icons/favicon-32.png">
+<title>İSG Platform - Yedek Al</title>
+<link rel="stylesheet" href="assets/style.css">
+<style>
+  .yd-kart { background: var(--kart-bg); border-radius: 8px; box-shadow: var(--golge); padding: 18px 20px; margin-top: 14px; max-width: 720px; }
+  .yd-secim { display: flex; align-items: flex-start; gap: 10px; padding: 7px 0; font-size: 14px; }
+  .yd-secim input { width: auto; margin: 3px 0 0; }
+  .yd-secim small { display: block; color: var(--metin-soluk); font-size: 12px; }
+  .yd-ilerleme { font-size: 13px; margin-top: 12px; }
+  .yd-ilerleme div { padding: 2px 0; }
+  .yd-tamam { background: #dcfce7; color: #15803d; border-radius: 8px; padding: 12px 14px; margin-top: 14px; font-size: 14px; }
+  .yd-hata { background: #fee2e2; color: #b91c1c; border-radius: 8px; padding: 12px 14px; margin-top: 14px; font-size: 14px; }
+  .yd-not { color: var(--metin-soluk); font-size: 13px; line-height: 1.55; }
+  .yd-not li { margin-bottom: 4px; }
+</style>
+</head>
+<body>
+  <div class="ust-cubuk">
+    <div class="marka" role="link" title="Ana sayfaya dön" style="cursor:pointer;" onclick="location.href='dashboard.html'">🛡️ İSG Yönetim Platformu</div>
+    <div class="kullanici-bilgi">
+      <span id="kullaniciEtiketi"></span>
+      <a class="cikis-linki" id="cikisLinki">Çıkış Yap</a>
+    </div>
+  </div>
+
+  <div class="icerik">
+    <a href="dashboard.html" class="geri-link">← Kontrol Paneline Dön</a>
+    <h2 style="margin-top:14px;">💾 Yedek Al</h2>
+    <p class="yd-not" style="margin-top:-6px;">
+      Tüm firmaların kayıtlarını tek bir dosya olarak seçtiğiniz yere (bilgisayar diski, USB bellek, Drive klasörü) kaydeder; isterseniz ayrıca yedek Firebase projesine de yazar.
+      Bu sayfa verileri yalnızca <b>okur</b>; hiçbir kaydı değiştirmez veya silmez.
+    </p>
+
+    <div class="yd-kart">
+      <div id="ydSecimler"></div>
+      <label class="yd-secim" style="border-top:1px solid var(--kenarlik); margin-top:8px; padding-top:12px;">
+        <input type="checkbox" id="ydFirestoreaDa">
+        <span>Ayrıca <b>yedek Firebase projesine</b> de yaz
+          <small id="ydFirestoreDurum"></small></span>
+      </label>
+      <button type="button" id="ydBaslatBtn" style="margin-top:12px;">💾 Yedeği Al</button>
+      <div class="yd-ilerleme" id="ydIlerleme"></div>
+      <div id="ydSonuc"></div>
+      <p class="yd-not" id="ydSonYedek" style="margin-top:12px;"></p>
+    </div>
+
+    <div class="yd-kart">
+      <b style="font-size:14px;">Yedek Firebase projesi</b>
+      <p class="yd-not" style="margin:6px 0 10px;">
+        Canlı projeden <b>ayrı</b> bir Firebase projesi. Yedek oraya yalnızca <b>eklenir</b>: uygulama yazdığı yedeği
+        okuyamaz, değiştiremez, silemez; böylece eski yedekler her durumda korunur. Kurulumu bir kez yapılır
+        (bkz. <code>altyapi/YEDEK-PROJESI.md</code>). Projenin <code>firebaseConfig</code> bilgisini buraya yapıştırın:
+      </p>
+      <textarea id="ydConfigMetni" rows="6" style="width:100%; font-family:monospace; font-size:12px;" placeholder='{ "apiKey": "...", "authDomain": "...", "projectId": "...", ... }'></textarea>
+      <div style="display:flex; gap:8px; margin-top:8px;">
+        <button type="button" id="ydConfigKaydetBtn">Kaydet</button>
+        <button type="button" class="ikincil" id="ydConfigSilBtn">Kaldır</button>
+      </div>
+      <div id="ydConfigSonuc"></div>
+    </div>
+
+    <div class="yd-kart">
+      <b style="font-size:14px;">Yedek dosyasıyla ne yapmalı?</b>
+      <ul class="yd-not" style="padding-left:18px; margin:8px 0 0;">
+        <li>Butona basınca nereye kaydedileceği sorulur: <b>USB bellek, harici disk</b> ya da bilgisayarınızdaki <b>OneDrive / Google Drive</b> klasörü seçilebilir. (Chrome ve Edge'de. Diğer tarayıcılarda dosya İndirilenler klasörüne iner.)</li>
+        <li>En iyisi iki ayrı yerde tutmak: örneğin biri USB bellekte, biri Drive'da. Tek kopya yedek sayılmaz.</li>
+        <li>Dosyada kişisel ve sağlık bilgileri var. E-postayla göndermeyin, kimseyle paylaşmayın.</li>
+        <li>Sayfa açıkken yedek sürer; bitene kadar sekmeyi kapatmayın. Mesai dışında almak en iyisidir.</li>
+        <li>Ayrıca Storage'da tutulan büyük fotoğraf ve belge dosyaları bu dosyaya girmez; onlar Google'da durmaya devam eder.</li>
+      </ul>
+    </div>
+  </div>
+
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+  <script src="core/data.js?v=9"></script>
+  <script src="core/auth.js?v=20261211a"></script>
+  <script src="core/tenant.js"></script>
+  <script src="core/yedek.js?v=20261219a"></script>
+  <script>
+    // Anahtarlar bilerek 'isg_<kelime>_' kalıbında değil: firma silinirken
+    // isg_<slug>_* anahtarları temizleniyor (core/tenant.js), ör. 'yedek' adlı bir firma.
+    const _YD_SON_YEDEK = 'isg-son-yedek-bilgisi';
+    const _YD_YEDEK_CONFIG = 'isg-yedek-firebase-config';
+
+    // JSON ya da Firebase Console'un verdiği "const firebaseConfig = {...};" biçimini kabul eder.
+    function _ydConfigCoz(metin) {
+      const eslesme = String(metin || '').match(/\{[\s\S]*\}/);
+      if (!eslesme) return null;
+      let govde = eslesme[0];
+      try { return JSON.parse(govde); } catch (e) { /* JS nesne biçimi */ }
+      govde = govde.replace(/\/\/.*$/gm, '').replace(/'/g, '"').replace(/([{,]\s*)([A-Za-z_][A-Za-z0-9_]*)\s*:/g, '$1"$2":').replace(/,\s*}/g, '}');
+      try { return JSON.parse(govde); } catch (e) { return null; }
+    }
+    function _ydYedekConfig() {
+      try { const c = JSON.parse(localStorage.getItem(_YD_YEDEK_CONFIG) || 'null'); return c && c.apiKey && c.projectId ? c : null; } catch (e) { return null; }
+    }
+    function _ydConfigDurumunuGoster() {
+      const c = _ydYedekConfig();
+      const kutu = document.getElementById('ydFirestoreaDa');
+      kutu.disabled = !c;
+      if (!c) kutu.checked = false;
+      document.getElementById('ydFirestoreDurum').textContent = c
+        ? `Yedek projesi: ${c.projectId}`
+        : 'Henüz yedek projesi tanımlanmadı (aşağıdaki bölüm).';
+      document.getElementById('ydConfigMetni').value = c ? JSON.stringify(c, null, 2) : '';
+    }
+    function _ydConfigKaydet() {
+      const sonuc = document.getElementById('ydConfigSonuc');
+      const c = _ydConfigCoz(document.getElementById('ydConfigMetni').value);
+      if (!c || !c.apiKey || !c.projectId) { sonuc.innerHTML = '<div class="yd-hata">Yapılandırma okunamadı. Firebase Console\'daki firebaseConfig bilgisini olduğu gibi yapıştırın.</div>'; return; }
+      if (c.projectId === bulutDurumu().projeId) { sonuc.innerHTML = '<div class="yd-hata">Bu, canlı projenin kendisi. Yedek projesi ayrı bir proje olmalı.</div>'; return; }
+      localStorage.setItem(_YD_YEDEK_CONFIG, JSON.stringify(c));
+      sonuc.innerHTML = `<div class="yd-tamam">Kaydedildi: ${_ydKacir(c.projectId)}. Bu ayar yalnız bu tarayıcıda geçerlidir.</div>`;
+      _ydConfigDurumunuGoster();
+      document.getElementById('ydFirestoreaDa').checked = true;
+    }
+    async function _ydYedekProjesiDb() {
+      const c = _ydYedekConfig();
+      if (!c) throw new Error('Yedek projesi tanımlı değil.');
+      if (c.projectId === bulutDurumu().projeId) throw new Error('Yedek projesi canlı proje ile aynı olamaz.');
+      let app = firebase.apps.find(a => a.name === 'risk360-yedek');
+      if (app && app.options.projectId !== c.projectId) { await app.delete(); app = null; }
+      if (!app) app = firebase.initializeApp(c, 'risk360-yedek');
+      if (!app.auth().currentUser) await app.auth().signInAnonymously();
+      return app.firestore();
+    }
+    let _ydCalisiyor = false;
+
+    function _ydKacir(v) {
+      return String(v ?? '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+    }
+    function _ydBoyut(bayt) {
+      return bayt > 1048576 ? (bayt / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(bayt / 1024)) + ' KB';
+    }
+    function _ydSonYedegiGoster() {
+      let bilgi = null;
+      try { bilgi = JSON.parse(localStorage.getItem(_YD_SON_YEDEK) || 'null'); } catch (e) { bilgi = null; }
+      document.getElementById('ydSonYedek').textContent = bilgi
+        ? `Bu tarayıcıdan alınan son yedek: ${new Date(bilgi.zaman).toLocaleString('tr-TR')} · ${bilgi.belge} kayıt · ${bilgi.boyut}`
+        : 'Bu tarayıcıdan henüz yedek alınmadı.';
+    }
+
+    window.addEventListener('beforeunload', e => {
+      if (_ydCalisiyor) { e.preventDefault(); e.returnValue = ''; }
+    });
+
+    async function _ydBaslat() {
+      const secilen = YEDEK_KOLEKSIYONLARI.filter(k => document.getElementById('yd_' + k.ad).checked).map(k => k.ad);
+      const sonuc = document.getElementById('ydSonuc');
+      const ilerleme = document.getElementById('ydIlerleme');
+      const btn = document.getElementById('ydBaslatBtn');
+      sonuc.innerHTML = '';
+      if (!secilen.length) { sonuc.innerHTML = '<div class="yd-hata">En az bir bölüm seçin.</div>'; return; }
+
+      const durum = bulutDurumu();
+      if (!durum.aktif || !_bulutDb) {
+        sonuc.innerHTML = '<div class="yd-hata">Bulut bağlantısı yok. İnternet bağlantınızı kontrol edip sayfayı yenileyin.</div>';
+        return;
+      }
+
+      // Kaydedilecek yer (USB bellek, harici disk, OneDrive / Google Drive
+      // klasörü...) EN BAŞTA sorulur: tarayıcı bu pencereyi yalnız tıklama
+      // anında açmaya izin verir, okuma bittikten sonra açamaz. Desteklemeyen
+      // tarayıcılarda (Firefox, Safari, telefon) dosya İndirilenler'e iner.
+      const ad = `risk360-yedek_${durum.projeId}_${new Date().toISOString().replace(/[:]/g, '-').replace(/\..+$/, '')}.json`;
+      let kayitYeri = null;
+      if (window.showSaveFilePicker) {
+        try {
+          kayitYeri = await window.showSaveFilePicker({
+            suggestedName: ad,
+            types: [{ description: 'Risk360 yedeği', accept: { 'application/json': ['.json'] } }],
+          });
+        } catch (e) {
+          if (e && e.name === 'AbortError') { sonuc.innerHTML = '<div class="yd-hata">Kayıt yeri seçilmedi; yedek alınmadı.</div>'; return; }
+          console.warn('Kayıt yeri penceresi açılamadı, İndirilenler kullanılacak:', e);
+        }
+      }
+
+      _ydCalisiyor = true;
+      btn.disabled = true;
+      btn.textContent = 'Yedek alınıyor…';
+      const satir = {};
+      ilerleme.innerHTML = secilen.map(ad => {
+        const k = YEDEK_KOLEKSIYONLARI.find(x => x.ad === ad);
+        return `<div id="ydIl_${ad}">⏳ ${_ydKacir(k.baslik)}</div>`;
+      }).join('');
+
+      try {
+        const kullanici = oturumdakiKullanici();
+        const yedek = await yedekOlustur(_bulutDb, firebase, {
+          koleksiyonlar: secilen,
+          proje: durum.projeId,
+          alan: kullanici ? (kullanici.adSoyad || kullanici.kullaniciAdi || '') : '',
+          ilerleme: (ad, sayi) => {
+            const k = YEDEK_KOLEKSIYONLARI.find(x => x.ad === ad);
+            satir[ad] = sayi;
+            document.getElementById('ydIl_' + ad).textContent = `⏳ ${k.baslik}: ${sayi} kayıt okundu…`;
+          },
+        });
+        secilen.forEach(ad => {
+          const k = YEDEK_KOLEKSIYONLARI.find(x => x.ad === ad);
+          document.getElementById('ydIl_' + ad).textContent = `✅ ${k.baslik}: ${yedek.koleksiyonlar[ad].belgeSayisi} kayıt`;
+        });
+
+        const dosya = new Blob([JSON.stringify(yedek)], { type: 'application/json' });
+        let nereye;
+        if (kayitYeri) {
+          const yazici = await kayitYeri.createWritable();
+          await yazici.write(dosya);
+          await yazici.close();
+          nereye = 'Dosya seçtiğiniz yere kaydedildi.';
+        } else {
+          const baglanti = document.createElement('a');
+          baglanti.href = URL.createObjectURL(dosya);
+          baglanti.download = ad;
+          document.body.appendChild(baglanti);
+          baglanti.click();
+          baglanti.remove();
+          setTimeout(() => URL.revokeObjectURL(baglanti.href), 60000);
+          nereye = 'Dosya İndirilenler klasörüne indi. Şimdi bir kopyasını USB belleğe veya harici diske alın.';
+        }
+
+        let firestoreSonucu = '';
+        if (document.getElementById('ydFirestoreaDa').checked) {
+          const satirFs = document.createElement('div');
+          ilerleme.appendChild(satirFs);
+          satirFs.textContent = '⏳ Yedek projesine yazılıyor…';
+          try {
+            const hedef = await _ydYedekProjesiDb();
+            const r = await yedegiFirestoreaYaz(hedef, yedek, n => { satirFs.textContent = `⏳ Yedek projesine yazılıyor… ${n} parça`; });
+            satirFs.textContent = `✅ Yedek projesine yazıldı (${_ydYedekConfig().projectId}, yedek no: ${r.yedekId})`;
+            firestoreSonucu = '<br>Yedek projesine de yazıldı.';
+          } catch (e) {
+            console.error('Yedek projesine yazılamadı:', e);
+            satirFs.textContent = '❌ Yedek projesine yazılamadı: ' + (e && e.message ? e.message : e);
+            firestoreSonucu = '<br><b>Dikkat:</b> dosya kaydedildi ama yedek projesine yazılamadı (yukarıdaki hata).';
+          }
+        }
+
+        const toplam = secilen.reduce((t, a) => t + yedek.koleksiyonlar[a].belgeSayisi, 0);
+        try { localStorage.setItem(_YD_SON_YEDEK, JSON.stringify({ zaman: yedek.bitis, belge: toplam, boyut: _ydBoyut(dosya.size) })); } catch (e) { /* kota dolu: önemli değil */ }
+        _ydSonYedegiGoster();
+        sonuc.innerHTML = `<div class="yd-tamam">✅ Yedek hazır: <b>${_ydKacir(ad)}</b> (${_ydBoyut(dosya.size)}, ${toplam} kayıt).<br>${_ydKacir(nereye)}${firestoreSonucu}</div>`;
+      } catch (e) {
+        console.error('Yedek alınamadı:', e);
+        const kota = e && (e.code === 'resource-exhausted' || /quota/i.test(e.message || ''));
+        sonuc.innerHTML = `<div class="yd-hata">❌ Yedek alınamadı, dosya indirilmedi.<br>${kota
+          ? 'Firebase günlük okuma sınırı doldu. Yarın tekrar deneyin ya da "Yapılan işlemler geçmişi" seçeneğini kapatın.'
+          : _ydKacir(e && e.message ? e.message : String(e))}</div>`;
+      } finally {
+        _ydCalisiyor = false;
+        btn.disabled = false;
+        btn.textContent = '💾 Yedeği Al';
+      }
+    }
+
+    const session = girisGerekliAdmin();
+    if (session) {
+      document.getElementById('kullaniciEtiketi').textContent = '👤 ' + session.adSoyad;
+      document.getElementById('cikisLinki').addEventListener('click', () => {
+        cikisYap();
+        window.location.href = 'index.html';
+      });
+      document.getElementById('ydSecimler').innerHTML = YEDEK_KOLEKSIYONLARI.map(k => `
+        <label class="yd-secim">
+          <input type="checkbox" id="yd_${k.ad}" ${k.varsayilan ? 'checked' : ''}>
+          <span>${_ydKacir(k.baslik)}${k.ad === 'islem_kayitlari'
+            ? '<small>Çok sayıda kayıt olabilir. Ücretsiz Firebase planında günlük okuma sınırını doldurup uygulamayı o gün için yavaşlatabilir; gerekmedikçe kapalı bırakın.</small>'
+            : ''}</span>
+        </label>`).join('');
+      _ydSonYedegiGoster();
+      _ydConfigDurumunuGoster();
+      document.getElementById('ydConfigKaydetBtn').addEventListener('click', _ydConfigKaydet);
+      document.getElementById('ydConfigSilBtn').addEventListener('click', () => {
+        localStorage.removeItem(_YD_YEDEK_CONFIG);
+        document.getElementById('ydConfigSonuc').innerHTML = '';
+        _ydConfigDurumunuGoster();
+      });
+      const btn = document.getElementById('ydBaslatBtn');
+      btn.disabled = true;
+      btn.textContent = 'Bağlanıyor…';
+      const hazir = () => {
+        btn.disabled = false;
+        btn.textContent = '💾 Yedeği Al';
+        btn.addEventListener('click', _ydBaslat);
+      };
+      // Bulut kapalıysa beklenecek oturum yok; buton açılır, tıklanınca uyarı verir.
+      bulutHazirOlduğunda(() => (_bulutAktif ? bulutKimlikHazirOlduğunda(hazir) : hazir()));
+    }
+  </script>
+</body>
+</html>

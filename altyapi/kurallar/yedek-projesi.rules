@@ -1,0 +1,32 @@
+// Firestore Security Rules — Risk360 YEDEK PROJESİ
+//
+// Bu kurallar canlı projeye DEĞİL, yalnızca ayrı kurulan yedek projesine
+// yapıştırılır (bkz. altyapi/YEDEK-PROJESI.md).
+//
+// Uygulamadaki "Yedek Al" sayfası buraya anonim oturumla yalnızca YENİ yedek
+// EKLEYEBİLİR. Hiç kimse uygulama üzerinden yedekleri okuyamaz, değiştiremez
+// ya da silemez: uygulamadaki bir hata veya ele geçirilmiş bir tarayıcı eski
+// yedekleri bozamaz. Yedekler Firebase Console'dan ya da servis hesabıyla
+// (altyapi/betikler/firestore-yedeginden-indir.mjs) okunur; bunlar bu
+// kurallara tabi değildir.
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /yedekler/{yedekId} {
+      allow create: if request.auth != null
+        && request.resource.data.bicim == 'risk360-yedek-firestore/1'
+        && request.resource.data.koleksiyonlar is map;
+      allow read, update, delete: if false;
+
+      match /belgeler/{parcaId} {
+        allow create: if request.auth != null
+          && request.resource.data.keys().hasOnly(['k', 's', 'p', 'n', 'm'])
+          && request.resource.data.m is string;
+        allow read, update, delete: if false;
+      }
+    }
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
